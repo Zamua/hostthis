@@ -44,6 +44,8 @@ let vm;
 let booted;
 const booting = new Promise((resolve) => (booted = resolve));
 let applied = null;
+let watching;
+let stopping = false;
 
 // Runs hostthis-config as root, retrying while the guest's terminal service starts.
 async function config(...args) {
@@ -89,6 +91,7 @@ function ready(name) {
   qr.addData(url);
   qr.make();
   $("qr").innerHTML = qr.createSvgTag({ cellSize: 4, margin: 0, scalable: true });
+  $("leave").hidden = local;
   show("ready");
   bar(`Running in this tab at ${name}. Keep it open.`, "up");
   watch();
@@ -96,7 +99,7 @@ function ready(name) {
 
 // The status bar follows the stack for as long as the tab runs.
 function watch() {
-  setInterval(async () => {
+  watching = setInterval(async () => {
     const s = await config("status").catch(() => "");
     if (/worker=up/.test(s) && /ssh=up/.test(s)) {
       bar(`Running in this tab at ${applied}. Keep it open.`, "up");
@@ -108,17 +111,40 @@ function watch() {
 
 function onStatus(status) {
   if (status.state === "running" && status.name) {
-    step("step-tailnet", "done");
-    show("progress");
     const full = status.name.replace(/\.$/, "").toLowerCase();
     const short = full.split(".")[0];
+    // Status repeats while the node runs; only a new name needs setting up.
+    if (applied === short) return;
+    step("step-tailnet", "done");
+    show("progress");
     useName(short, ...(full === short ? [] : [full])).catch((e) => fail(String(e?.message ?? e)));
   } else if (status.state === "needs-machine-auth") {
     bar("Waiting for an admin to approve this machine in Tailscale");
   }
 }
 
+// Leave the tailnet now (the node key is expired at control, so the node goes
+// at once rather than when Tailscale notices it is gone), and stop.
+async function disconnect() {
+  $("disconnect").disabled = true;
+  bar("Disconnecting", "");
+  stopping = true;
+  try {
+    await vm.tailscale?.logout();
+  } finally {
+    localStorage.removeItem(STATE_KEY);
+    clearInterval(watching);
+    // A clean power-off, so the data disk is left consistent; stop() if it hangs.
+    vm.exec("/sbin/poweroff", [], { user: "root" }).catch(() => {});
+    const timeout = new Promise((r) => setTimeout(r, 15000, "timeout"));
+    if ((await Promise.race([vm.exited, timeout])) === "timeout") await vm.stop();
+    show("disconnected");
+    bar("Disconnected. Not running.", "down");
+  }
+}
+
 function fail(why) {
+  if (stopping) return;
   $("failed-why").textContent = why;
   show("failed");
   bar("Stopped", "down");
@@ -186,6 +212,8 @@ async function main() {
     return;
   }
   $("reload").onclick = () => location.reload();
+  $("reconnect").onclick = () => location.reload();
+  $("disconnect").onclick = () => disconnect().catch((e) => fail(String(e?.message ?? e)));
   const go = () => start($("authkey").value.trim()).catch((e) => fail(String(e?.message ?? e)));
   // Back with a saved node (or testing locally): no need to ask again.
   if (local || savedState()) {

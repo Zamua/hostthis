@@ -70,5 +70,13 @@ opens it), keeps the node's identity in the page's storage so a reload
 reconnects, and once the machine has its name, points hostthis at it and
 shows the commands and a QR code for a phone.
 
+There are two ways in, and the page explains both. Logging in makes the tab a
+device of the visitor's own account, with the access their devices have. A
+pre-auth key with a tag gives it only what the tailnet's access rules grant
+that tag, which is nothing unless a rule names it; their devices still reach
+it. "Disconnect" logs the node out, so it leaves the tailnet at once instead
+of lingering as an offline (ephemeral) node, and powers the machine off.
+Closing the tab instead leaves the node to Tailscale's own cleanup.
+
 Every paste is served from one origin (path mode), so an HTML paste can read
 the others. The page says so before it starts.
