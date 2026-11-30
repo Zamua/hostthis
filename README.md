@@ -176,16 +176,25 @@ they were. Earlier versions stay where they were, and pod versions stay in the
 pod after unlink. hostthis can read and write `<pod>/hostthis/` only. Unsharing
 that folder revokes it, and the versions stored there then fail to load.
 
-## SELF-HOST IN A BROWSER TAB
+## SELF-HOSTING
 
-[unkernel.hostthis.dev](https://unkernel.hostthis.dev) runs a private hostthis
-inside your browser tab: a small Linux machine that joins your own Tailscale
-network, so your devices paste to it with `ssh` and read it by name. Nothing
-is published; pastes live in the browser's storage.
+**In a browser tab.** [unkernel.hostthis.dev](https://unkernel.hostthis.dev)
+runs a private hostthis inside your tab: a small Linux machine that joins your
+own Tailscale network, so your devices paste to it with `ssh` and read it by
+name. Nothing is published; pastes live in the browser's storage. Join with a
+tagged pre-auth key where you can: the tab then gets only what your access
+rules grant the tag. Logging in instead makes it a device of your account,
+with the access your devices have. See [tab/README.md](tab/README.md).
 
-Join with a tagged pre-auth key where you can: the tab then gets only what
-your access rules grant the tag. Logging in instead makes it a device of your
-account, with the access your devices have. See [tab/README.md](tab/README.md).
+**Traditional.** Run hostthisd (SSH, the apex pages) and the Worker (every
+read, the rooms) yourself. `docker compose up --build` starts both in path
+mode (`/p/<slug>` on one host, ssh on 12222, http on 18080): see
+[docker-compose.yml](docker-compose.yml). Path mode puts every paste on one
+origin, so it is for local use only. Production runs subdomain mode, which
+needs a wildcard domain (`*.<apex>` in DNS and TLS) and a TLS-terminating
+front proxy; the Worker runs on Cloudflare or on celld. See
+[worker/README.md](worker/README.md) for its settings and
+[docs/SPEC.md](docs/SPEC.md) for the full design.
 
 ## LIMITS
 
