@@ -68,7 +68,10 @@ and reports the boot in a fixed, scrolling log box: one line per stage
 and bytes.
 
 `page/app.js` downloads the image whole in one streaming request, checks it
-against the sha256 in `image.json` (written by `page/build.sh`), and keeps
+against the sha256 in `image.json` (written by `page/build.sh`, which also
+records the tree the image was built from as `version`, and a sha256 of the
+landing page, `llms.txt` and `manpage.css` it carries as `docs`, so a deploy
+can tell a stale tab from a current one), and keeps
 it in the browser's Cache Storage under that hash, so a later visit skips
 the download. The kernel always reads the image's own URL, and a service
 worker (`page/sw.js`) answers those reads from the cache. A `blob:` URL

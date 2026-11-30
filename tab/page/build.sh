@@ -24,5 +24,7 @@ cp "$tab/node_modules/qrcode-generator/dist/qrcode.mjs" "$site/vendor/qrcode/"
 cp "$out/hostthis.erofs" "$site/"
 # The image's identity: the page caches it under this hash and checks it.
 if command -v sha256sum >/dev/null; then sum=$(sha256sum "$site/hostthis.erofs"); else sum=$(shasum -a 256 "$site/hostthis.erofs"); fi
-printf '{"sha256":"%s","size":%s}\n' "${sum%% *}" "$(wc -c < "$site/hostthis.erofs" | tr -d ' ')" > "$site/image.json"
+# version and docs (from image/build.sh) say what the image was built from.
+inputs=$(cat "$out/hostthis.inputs" 2>/dev/null || printf '"version":"","docs":""')
+printf '{"sha256":"%s","size":%s,%s}\n' "${sum%% *}" "$(wc -c < "$site/hostthis.erofs" | tr -d ' ')" "$inputs" > "$site/image.json"
 echo "$site"

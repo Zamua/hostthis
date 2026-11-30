@@ -34,6 +34,10 @@ cp -R "$here/rootfs" "$here/pack.sh" "$work/"
 mkdir -p "$work/web"
 cp "$repo/web/landing.html" "$repo/web/llms.txt" "$work/web/"
 git -C "$repo" describe --tags --always --dirty > "$work/version"
+# What the release check compares (page/build.sh puts it in image.json): the
+# tree the image was built from, and a hash of the docs it carries.
+printf '"version":"%s","docs":"%s"' "$(cat "$work/version")" \
+  "$(cat "$repo/web/landing.html" "$repo/web/llms.txt" "$repo/web/manpage.css" | sha256 /dev/stdin)" > "$out/hostthis.inputs"
 
 (cd "$tab" && [ -d node_modules/unkernel ] || npm ci --silent --no-audit --no-fund)
 node "$here/pack.mjs" "$work"
