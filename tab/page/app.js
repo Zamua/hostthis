@@ -22,10 +22,11 @@ const mb = (n) => (n / 1e6).toFixed(1);
 // the backend itself, so the tab talks to no one else.
 const OFFLINE = { kind: "wisp", servers: "wss://offline.invalid/" };
 
-// ---- the log: one line per stage, stamped with the time since the page began.
-// A line that updates (a download) restamps, so its clock runs while it works.
+// ---- the log: one line per stage, stamped with the time since the boot began
+// (connect, or the page opening when it boots by itself). A line that updates
+// (a download) restamps, so its clock runs while it works.
 
-const t0 = performance.now();
+let t0 = performance.now();
 
 // The log box follows its newest line, unless the reader has scrolled up.
 function follow(change) {
@@ -94,7 +95,6 @@ const booting = new Promise((resolve) => (booted = resolve));
 let applied = null;
 let watching;
 let stopping = false;
-let firstUp;
 
 // ---- the image: the page downloads it, so the log can show its bytes, into
 // Cache Storage under its sha256 (image.json, written by build.sh), and sw.js
@@ -237,13 +237,10 @@ async function useName(name, ...aliases) {
   if (applied === name) return;
   applied = name;
   await booting;
-  await firstUp;
-  const current = await config("status").catch(() => "");
-  if (!current.includes(`apex=${name}`)) {
-    line("hostthis", `name ${name}; restarting the services`);
-    await config("apex", name, ...aliases);
-    await waitForStack();
-  }
+  line("hostthis", `starting as ${name}`);
+  state("starting");
+  await config("apex", name, ...aliases);
+  await waitForStack();
   ready(name);
 }
 
@@ -338,6 +335,7 @@ async function disconnect() {
 }
 
 async function start(authKey) {
+  t0 = performance.now();
   $("synopsis").hidden = true;
   $("status").hidden = false;
   state("booting");
@@ -382,8 +380,9 @@ async function start(authKey) {
   });
   window.hostthisTab = { vm };
   vm.exited.then((r) => fail(`the machine exited (${r.kind ?? r.code}); pastes kept`));
-  line("linux", "running; init starts celld and hostthisd", "ok");
-  firstUp = waitForStack();
+  line("linux", local ? "running" : "running; hostthis starts once the tab has joined your tailnet", "ok");
+  // Unless Tailscale already said it waits on a login.
+  if (!local && $("state").textContent === "booting") state("joining tailnet");
   booted();
   if (local) {
     line("tailscale", "skipped (?local)");
@@ -421,6 +420,7 @@ async function main() {
     return;
   }
   $("synopsis").hidden = false;
+  state("waiting for connect");
   $("connect").onclick = () => go();
   const withKey = () => {
     const key = $("authkey").value.trim();

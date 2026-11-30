@@ -2,7 +2,8 @@
 # hostthis-config apex NAME [ALIAS...]
 #                             set the host name devices use, and other names
 #                             (its full one) that serve the same pages;
-#                             restarts both services
+#                             starts both services the first time in a
+#                             boot, restarts them on a later change
 # hostthis-config status      one line: whether the Worker and the SSH listener
 #                             answer, and hostkey=renewed if this boot replaced
 #                             an unreadable ssh host key
@@ -19,13 +20,18 @@ apex)
   done
   shift
   aliases=$(echo "$@" | tr ' ' ',')
-  mkdir -p "$state"
-  [ "$(cat "$state/apex" 2>/dev/null)" = "$name" ] && [ "$(cat "$state/aliases" 2>/dev/null)" = "$aliases" ] && exit 0
-  put "$state/aliases" "$aliases"
-  put "$state/apex" "$name"
-  # init respawns both with the new name.
-  pkill -f '^/opt/hostthis/bin/hostthisd' || true
-  pkill -f '^/opt/hostthis/bin/celld' || true
+  mkdir -p "$state" /run/hostthis
+  if [ "$(cat "$state/apex" 2>/dev/null)" != "$name" ] || [ "$(cat "$state/aliases" 2>/dev/null)" != "$aliases" ]; then
+    put "$state/aliases" "$aliases"
+    put "$state/apex" "$name"
+    # Running under another name: init respawns both with the new one.
+    if [ -e /run/hostthis/named ]; then
+      pkill -f '^/opt/hostthis/bin/hostthisd' || true
+      pkill -f '^/opt/hostthis/bin/celld' || true
+    fi
+  fi
+  # The services wait for this before their first start.
+  : > /run/hostthis/named
   ;;
 status)
   worker=down ssh=down
