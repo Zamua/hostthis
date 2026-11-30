@@ -1,51 +1,68 @@
-:root {
-  color-scheme: light dark;
-  --fg: #1d2024; --muted: #5d636b; --bg: #fbfbf9; --card: #ffffff; --code: #eef0ec;
-  --line: #d9dcd5; --accent: #2f6f4f; --accent-fg: #ffffff; --warn: #9a5b13;
-}
+/* The look of hostthis.dev's own page: a man page in a terminal. */
+:root { --bg: #ffffff; --ink: #111111; --ink-soft: #555555; --accent: #111111; --bad: #b00020; }
 @media (prefers-color-scheme: dark) {
-  :root {
-    --fg: #e6e8e3; --muted: #9aa19a; --bg: #141615; --card: #1a1d1b; --code: #1f2321;
-    --line: #2c312e; --accent: #7fc49d; --accent-fg: #0f1a14; --warn: #e0a458;
-  }
+  :root { --bg: #0a0a0a; --ink: #f0f0f0; --ink-soft: #999999; --accent: #f0f0f0; --bad: #ff6b6b; }
 }
 * { box-sizing: border-box; }
-body { margin: 0; background: var(--bg); color: var(--fg); font: 16px/1.55 ui-sans-serif, system-ui, -apple-system, sans-serif; }
-main { max-width: 38rem; margin: 0 auto; padding: 2rem 1.25rem 3rem; }
-header { margin-bottom: 1.25rem; }
-h1 { font-size: 1.7rem; margin: 0; letter-spacing: -.01em; }
-h2 { font-size: 1.15rem; margin: 1.5rem 0 .5rem; }
-.tag { color: var(--accent); font-weight: 600; font-size: .8rem; text-transform: uppercase; letter-spacing: .06em; }
-p { margin: .6rem 0; }
-.muted { color: var(--muted); }
-.facts { padding: 0; list-style: none; margin: 1rem 0 1.5rem; }
-.facts li { background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: .7rem .85rem; margin: .5rem 0; }
-button, a.primary { font: inherit; cursor: pointer; }
-.primary {
-  display: inline-block; background: var(--accent); color: var(--accent-fg); border: 0; border-radius: 10px;
-  padding: .75rem 1.1rem; font-weight: 600; text-decoration: none;
-}
-.primary:disabled { opacity: .6; cursor: default; }
-button:not(.primary) { background: var(--card); color: var(--fg); border: 1px solid var(--line); border-radius: 10px; padding: .6rem 1rem; }
-.advanced { margin-top: 1.25rem; }
-.advanced summary { color: var(--muted); cursor: pointer; }
-.advanced input { width: 100%; font: 14px ui-monospace, SFMono-Regular, Menlo, monospace; padding: .6rem .7rem; border: 1px solid var(--line); border-radius: 8px; background: var(--card); color: var(--fg); }
-pre { background: var(--code); border: 1px solid var(--line); border-radius: 8px; padding: .7rem .9rem; overflow-x: auto; margin: .5rem 0; font: 14px/1.5 ui-monospace, SFMono-Regular, Menlo, monospace; }
-a { color: var(--accent); }
-.steps { padding-left: 1.4rem; }
-.steps li { margin: .4rem 0; color: var(--muted); }
-.steps li.active { color: var(--fg); font-weight: 600; }
-.steps li.done { color: var(--fg); }
-.steps li.done::after { content: " - done"; color: var(--accent); font-weight: 400; }
-.qr { display: flex; gap: 1rem; align-items: center; margin-top: 1.25rem; }
-.qr #qr { background: #fff; padding: 8px; border-radius: 8px; line-height: 0; }
-.qr #qr img, .qr #qr svg { width: 132px; height: 132px; }
-.bar {
-  position: sticky; top: 0; z-index: 1; display: flex; gap: .55rem; align-items: center; justify-content: center;
-  background: var(--card); border-bottom: 1px solid var(--line); padding: .5rem 1rem; font-size: .9rem;
-}
-.bar .dot { width: .6rem; height: .6rem; border-radius: 50%; background: var(--warn); }
-.bar.up .dot { background: var(--accent); box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 25%, transparent); }
-.bar.down .dot { background: #c0392b; }
 [hidden] { display: none !important; }
-.leave { margin-top: 1.75rem; border-top: 1px solid var(--line); padding-top: 1rem; }
+html, body { background: var(--bg); color: var(--ink); }
+body {
+  font: 14px/1.5 ui-monospace, SFMono-Regular, "JetBrains Mono", Menlo, Consolas, monospace;
+  max-width: 80ch; margin: 0 auto; padding: 0 1.2rem 3rem;
+}
+.titleline, .footline {
+  display: flex; justify-content: space-between; align-items: baseline; gap: 1rem;
+  font-weight: 700; text-transform: uppercase; letter-spacing: 0.02em;
+}
+/* The title line stays in view: its middle is the machine's state. */
+.titleline {
+  position: sticky; top: 0; background: var(--bg);
+  border-bottom: 1px solid currentColor; padding: 1.6rem 0 0.4rem; margin-bottom: 1.6rem;
+}
+.footline { border-top: 1px solid currentColor; padding-top: 0.4rem; margin-top: 2.4rem; }
+.titleline .center, .footline .center { color: var(--ink-soft); font-weight: 600; }
+.titleline .center.up { color: var(--ink); }
+.titleline .center.bad { color: var(--bad); }
+h2 { font-size: 1rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.04em; margin: 1.6rem 0 0.4rem; }
+.indent { padding-left: 4ch; }
+p { margin: 0.3rem 0 0.5rem; }
+pre { margin: 0.3rem 0 0.6rem; white-space: pre-wrap; word-break: break-word; font: inherit; }
+dl { margin: 0.3rem 0; }
+dt { font-weight: 700; margin-top: 0.55rem; }
+dd { margin: 0.1rem 0 0 4ch; color: var(--ink-soft); }
+a { color: var(--accent); }
+.ink-soft { color: var(--ink-soft); }
+/* Commands are what you act on: underlined words, like links. */
+button.cmd {
+  font: inherit; font-weight: 700; color: var(--accent); background: none; border: 0; padding: 0;
+  text-decoration: underline; text-underline-offset: 0.2em; cursor: pointer;
+}
+button.cmd:disabled { color: var(--ink-soft); text-decoration: none; cursor: default; }
+button.cmd::before { content: "$ "; color: var(--ink-soft); font-weight: 400; }
+input {
+  font: inherit; color: var(--ink); background: transparent; border: 0;
+  border-bottom: 1px solid var(--ink-soft); padding: 0 0.2ch; width: 32ch; max-width: 100%;
+}
+input:focus { outline: none; border-bottom-color: var(--ink); }
+#log { color: var(--ink-soft); }
+/* stamp, stage, message: a wrapped message stays in its column. */
+#log > div { display: grid; grid-template-columns: max-content 9ch 1fr; column-gap: 1ch; }
+#log .t { opacity: 0.7; }
+#log .ok { color: var(--ink); }
+#log .bad { color: var(--bad); }
+.facts { display: grid; grid-template-columns: 7ch 1fr; gap: 0.1rem 1ch; margin: 0.8rem 0; }
+.facts dt { margin: 0; }
+.facts dd { margin: 0; color: var(--ink); overflow-wrap: anywhere; }
+.qr { display: flex; gap: 2ch; align-items: center; margin: 0.8rem 0; }
+.qr #qr { background: #fff; padding: 6px; line-height: 0; }
+.qr #qr svg { width: 112px; height: 112px; }
+.qr p { margin: 0; }
+@media (max-width: 540px) {
+  body { padding: 0 0.7rem 2.5rem; font-size: 13px; }
+  .titleline { padding-top: 1rem; }
+  .titleline, .footline { font-size: 0.8rem; }
+  .titleline > :first-child, .titleline > :last-child { display: none; }
+  .titleline { justify-content: center; }
+  .indent { padding-left: 2ch; }
+  dd { margin-left: 2ch; }
+}
