@@ -2698,10 +2698,14 @@ The bytes shipped on the public instance live in
 [`web/landing.html`](../web/landing.html); the binary loads them at
 startup (`HOSTTHIS_LANDING` path) and a reverse proxy in front can
 serve the same bytes directly for efficiency. Single file, no JS,
-no external assets. It is a template: `{{APEX}}` stands wherever a hostname
-appears and `{{SCHEME}}` before each URL on it, filled from
-`HOSTTHIS_APEX_DOMAIN` and `HOSTTHIS_PUBLIC_SCHEME`, so a deployment never
-advertises a domain or scheme it does not serve. `hostthisd -render-pages DIR`
+no external assets. Its style is `web/manpage.css`, the look the tab page
+shares, copied inline by `make styles` (a test fails while they differ). It
+is a template, so a deployment never advertises a domain, scheme or URL shape
+it does not serve: `{{APEX}}` stands wherever a hostname appears,
+`{{SCHEME}}` before each URL on the apex, and `{{PASTE_URL}}` for a paste's
+URL with `<slug>` as its slug, in the deployment's URL mode
+(`<scheme>://<slug><suffix>`, or `<scheme>://<apex>/p/<slug>` in path mode),
+the same rule hostthisd prints URLs by. `hostthisd -render-pages DIR`
 writes the filled-in page and the agent notes (`index.html`, `llms.txt`) to a
 directory and exits, for a front that serves them as static files.
 

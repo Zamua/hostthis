@@ -55,7 +55,8 @@ func main() {
 
 	logger := log.New(os.Stderr, "hostthis ", log.LstdFlags|log.LUTC)
 	if *pagesDir != "" {
-		if err := renderPages(*pagesDir, *landingPath, *apexDomain, *scheme); err != nil {
+		vars := pageVars{Apex: *apexDomain, Scheme: *scheme, Mode: *urlMode, Suffix: slugHostSuffix(*apexDomain, *slugSuffix)}
+		if err := renderPages(*pagesDir, *landingPath, vars); err != nil {
 			logger.Fatalf("%v", err)
 		}
 		return
@@ -158,12 +159,13 @@ func main() {
 		logger.Printf("config: ssh allow-list with %d entries", sshAllow.Len())
 	}
 
-	landing, err := readTemplate(*landingPath, *apexDomain, *scheme)
+	vars := pageVars{Apex: *apexDomain, Scheme: *scheme, Mode: *urlMode, Suffix: slugHostSuffix(*apexDomain, *slugSuffix)}
+	landing, err := readTemplate(*landingPath, vars)
 	if err != nil {
 		logger.Printf("warn: landing not loaded from %q: %v (apex will serve a stub)", *landingPath, err)
 	}
 	notesPath := notesPathFor(*landingPath)
-	notes, err := readTemplate(notesPath, *apexDomain, *scheme)
+	notes, err := readTemplate(notesPath, vars)
 	if err != nil {
 		logger.Printf("warn: agent notes not loaded from %q: %v (/llms.txt will 404)", notesPath, err)
 	}
@@ -433,20 +435,30 @@ func slugHostSuffix(apex, flat string) string {
 // apex. Subdomain mode is required in production; path mode is dev-only (SPEC
 // "Dev-only path mode").
 func buildURL(scheme, suffix, apex, mode string, logger *log.Logger) hostssh.URLBuilder {
-	switch strings.ToLower(mode) {
-	case "subdomain":
-		return func(slug domain.Slug) string {
-			return scheme + "://" + slug.String() + suffix
-		}
-	case "path":
+	if _, err := pasteURL(scheme, suffix, apex, mode, ""); err != nil {
+		logger.Fatalf("%v", err)
+	}
+	if strings.EqualFold(mode, "path") {
 		logger.Printf("WARN running in path mode - origin isolation is dev-only. " +
 			"Production deploys MUST use --mode subdomain.")
-		return func(slug domain.Slug) string {
-			return scheme + "://" + apex + "/p/" + slug.String()
-		}
+	}
+	return func(slug domain.Slug) string {
+		u, _ := pasteURL(scheme, suffix, apex, mode, slug.String())
+		return u
+	}
+}
+
+// pasteURL is the URL of the paste called slug: its own host in subdomain
+// mode, a path on the apex in path mode. The landing page's examples use it
+// too, with a placeholder for the slug.
+func pasteURL(scheme, suffix, apex, mode, slug string) (string, error) {
+	switch strings.ToLower(mode) {
+	case "subdomain":
+		return scheme + "://" + slug + suffix, nil
+	case "path":
+		return scheme + "://" + apex + "/p/" + slug, nil
 	default:
-		logger.Fatalf("unknown --mode %q (want subdomain|path)", mode)
-		return nil
+		return "", fmt.Errorf("unknown --mode %q (want subdomain|path)", mode)
 	}
 }
 

@@ -1,6 +1,6 @@
 .PHONY: help build bundle test smoke dev run docker-build docker-up docker-down \
         e2e e2e-ci check require-node \
-        fmt fmt-check vet fix-check vuln clean data-dir-perms rebuild-site-fixtures
+        fmt fmt-check vet fix-check vuln clean data-dir-perms rebuild-site-fixtures styles
 
 # Default goal: show the help text rather than silently no-op.
 .DEFAULT_GOAL := help
@@ -28,6 +28,7 @@ help:
 	@echo "  make docker-down   tear it down"
 	@echo "  make fmt / vet     gofmt / go vet"
 	@echo "  make rebuild-site-fixtures  rebuild the vite SPA test fixtures (needs npm)"
+	@echo "  make styles        copy web/manpage.css into web/landing.html (after editing it)"
 	@echo "  make clean         remove ./bin, ./data, the Worker bundle and the e2e output"
 	@echo
 	@echo "Deploy targets live in the operator's private deploy repo."
@@ -136,6 +137,9 @@ vuln:
 # (internal/sitevalidation) byte-compares the served bytes against these
 # committed snapshots WITHOUT running npm, so CI needs no Node toolchain;
 # this target is the developer-side way to refresh the snapshots.
+styles:
+	./scripts/styles.sh
+
 rebuild-site-fixtures:
 	./testdata/sitefixtures/rebuild.sh
 

@@ -11,7 +11,10 @@ site=$out/site
 (cd "$tab" && [ -d node_modules/unkernel ] || npm ci --silent --no-audit --no-fund)
 
 rm -rf "$site" && mkdir -p "$site/vendor/unkernel/_chunks" "$site/vendor/qrcode"
-cp "$here/index.html" "$here/app.js" "$here/style.css" "$here/sw.js" "$site/"
+cp "$here/index.html" "$here/app.js" "$here/sw.js" "$site/"
+# The look is hostthis's own man page (web/manpage.css, which the landing page
+# carries inline), then this page's additions.
+cat "$(dirname "$tab")/web/manpage.css" "$here/style.css" > "$site/style.css"
 sdk=$tab/node_modules/unkernel/dist
 # The browser entry and what it loads without GL or Vulkan.
 cp "$sdk/web.mjs" "$sdk/unkernel.wasm" "$site/vendor/unkernel/"
