@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>hostthis (private)</title>
+<style>
+  :root { color-scheme: light dark; --fg: #1d2024; --muted: #5d636b; --bg: #fbfbf9; --code: #eef0ec; --line: #d9dcd5; --accent: #2f6f4f; }
+  @media (prefers-color-scheme: dark) { :root { --fg: #e6e8e3; --muted: #9aa19a; --bg: #141615; --code: #1f2321; --line: #2c312e; --accent: #7fc49d; } }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--fg); font: 16px/1.55 ui-sans-serif, system-ui, -apple-system, sans-serif; }
+  main { max-width: 38rem; margin: 0 auto; padding: 2.5rem 1.25rem 3rem; }
+  h1 { font-size: 1.6rem; margin: 0 0 .25rem; letter-spacing: -.01em; }
+  .tag { color: var(--accent); font-weight: 600; font-size: .85rem; text-transform: uppercase; letter-spacing: .06em; }
+  p { margin: .6rem 0; }
+  .muted { color: var(--muted); }
+  h2 { font-size: 1rem; margin: 2rem 0 .5rem; }
+  pre { background: var(--code); border: 1px solid var(--line); border-radius: 8px; padding: .75rem .9rem; overflow-x: auto; margin: .5rem 0; font: 14px/1.5 ui-monospace, SFMono-Regular, Menlo, monospace; }
+  ul { padding-left: 1.2rem; }
+  li { margin: .3rem 0; }
+</style>
+</head>
+<body>
+<main>
+  <div class="tag">Private instance</div>
+  <h1>hostthis</h1>
+  <p class="muted">This hostthis runs in a browser tab on one of your devices, and only your tailnet can reach it. It is up while that tab is open.</p>
+
+  <h2>Make a paste</h2>
+  <p>Pipe markdown, HTML or a diff to it over SSH. It prints a link.</p>
+  <pre><code>cat notes.md | ssh <span class="host">hostthis</span></code></pre>
+
+  <h2>Host a site</h2>
+  <pre><code>tar czf - dist/ | ssh <span class="host">hostthis</span></code></pre>
+
+  <h2>Your pastes</h2>
+  <pre><code>ssh <span class="host">hostthis</span> list</code></pre>
+  <p class="muted">Pastes are tied to the SSH key that made them. <code>ssh <span class="host">hostthis</span> help</code> lists every command.</p>
+
+  <h2>Good to know</h2>
+  <ul>
+    <li>Every paste shares this one address, so an HTML paste can read the others. Paste only what you would show anyone on your tailnet.</li>
+    <li>The data stays in the tab's browser storage. Clearing the site's data deletes every paste.</li>
+  </ul>
+</main>
+<script>
+  // The host this page was reached by, so the commands match what this device uses.
+  for (const el of document.querySelectorAll(".host")) el.textContent = location.hostname;
+</script>
+</body>
+</html>

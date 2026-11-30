@@ -49,6 +49,19 @@ export function slugOfHost(host, suffix) {
   return parseSlug(host.slice(0, -suffix.length));
 }
 
+// The host as the routers see it: a name HOSTTHIS_APEX_ALIASES lists (comma
+// separated) is answered exactly as the apex, so one deployment can be reached
+// by a short name and a full one. Only the name itself: what lies under an
+// alias is not the apex's. host normalized.
+export function apexAliasOf(host, env) {
+  const apex = normalizeHost(env?.HOSTTHIS_APEX_DOMAIN ?? "");
+  if (!apex) {
+    return host;
+  }
+  const aliases = String(env?.HOSTTHIS_APEX_ALIASES ?? "").split(",").map(normalizeHost).filter(Boolean);
+  return aliases.includes(host) ? apex : host;
+}
+
 // A host the public router serves: the apex, a name under it, or an app's host.
 export function publicHost(host, apex, suffix) {
   return withinApex(host, apex) || slugOfHost(host, suffix) !== null;

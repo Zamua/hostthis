@@ -1,0 +1,74 @@
+# hostthis in a tab
+
+A static page that runs a private hostthis inside a browser tab. It boots a
+small Linux machine in the page with [unkernel](https://unkernel.dev) (Linux
+compiled to WebAssembly), and the machine runs the whole service: `hostthisd`
+for SSH, and the Worker on [celld](https://celld.dev) for the web pages. The
+machine joins the visitor's own [Tailscale](https://tailscale.com) network, so
+their devices reach it by name:
+
+```sh
+cat notes.md | ssh hostthis      # prints http://hostthis/p/<slug>
+```
+
+It runs only while the tab is open, and keeps its data in the browser's
+storage. Nothing is published on the internet: the machine has no network
+beyond the tailnet.
+
+## Build
+
+Needs Go, Node 24+ and curl.
+
+```sh
+npm ci                      # from this directory: the unkernel SDK, a QR encoder
+image/build.sh              # out/hostthis.erofs, the machine's root image
+page/build.sh               # out/site, the page with the SDK and the image
+```
+
+Serve `out/site` from any static host that answers Range requests (the image
+is read lazily). The browser needs JSPI: Chrome or Edge 137+, Firefox 153+,
+Safari 27+. `?local` boots the machine without Tailscale, to try the page on
+one computer.
+
+## The image
+
+`image/build.sh` derives the image from unkernel's stock Alpine image, with
+the inputs pinned in `image/pins.sh`:
+
+| path | holds |
+| --- | --- |
+| `/opt/hostthis/bin/hostthisd` | the service, built static for linux/arm64 |
+| `/opt/hostthis/bin/celld` | the Workers runtime, a glibc build pointed at `/opt/glibc` |
+| `/opt/glibc` | glibc from Debian's packages; Alpine is musl |
+| `/opt/hostthis/worker` | the Worker bundle and its celld config, with static assets (the renderer assets and the landing page) |
+| `/etc/inittab` | Alpine's, plus the two services, respawned by init |
+
+The packing runs inside an unkernel VM (`image/pack.mjs` boots the stock
+Debian image, whose `mkfs.erofs` writes zstd, and runs `image/pack.sh`), so it
+needs no Linux tools on the build machine. Nothing installs at boot.
+
+`hostthis-run` starts each service. celld runs `celld dev --no-watch`, its
+local single-node runtime, on port 80; `hostthisd` serves SSH on port 22 and
+reaches the Worker on the loopback with a token made on the first boot. Their
+state lives on the data disk under `/data/hostthis`, so it survives a reload.
+`hostthis-config apex NAME [ALIAS...]` sets the host name the service prints
+in its URLs, and other names the Worker answers the same way (the page sets
+the short name the machine got on the tailnet, and its full name) and restarts
+both;
+`hostthis-config status` says whether they answer.
+
+The data shell's DuckDB module (about 35 MB) is left out of the image, so
+data pastes do not render.
+
+## The page
+
+`page/app.js` boots the image (fetched whole in one streaming request at
+start, rather than range by range) with a persistent data disk in IndexedDB, and a
+network that refuses everything except the Tailscale tunnel. "Connect to my
+tailnet" starts unkernel's Tailscale client: it shows the login link (it never
+opens it), keeps the node's identity in the page's storage so a reload
+reconnects, and once the machine has its name, points hostthis at it and
+shows the commands and a QR code for a phone.
+
+Every paste is served from one origin (path mode), so an HTML paste can read
+the others. The page says so before it starts.

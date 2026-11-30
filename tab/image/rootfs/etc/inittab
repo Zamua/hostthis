@@ -1,0 +1,13 @@
+# unkernel: the user's shell on the console, and kwtty for the host's
+# terminal sessions over vsock (it sleeps when there is no vsock device).
+::sysinit:/usr/lib/kw/rc
+::sysinit:/usr/lib/kw/welcome
+::sysinit:/usr/lib/kw/net
+::sysinit:/etc/kw-binfmt.sh
+hvc0::respawn:/usr/bin/kwbox tty login
+::respawn:/usr/bin/kwbox tty serve
+# hostthis: the Worker on celld, then hostthisd in front of it.
+::respawn:/opt/hostthis/bin/hostthis-run celld
+::respawn:/opt/hostthis/bin/hostthis-run hostthisd
+::ctrlaltdel:/sbin/reboot
+::shutdown:/usr/lib/kw/shutdown

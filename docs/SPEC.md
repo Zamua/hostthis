@@ -4453,6 +4453,12 @@ nested `<slug>.<apex>` is then no app's host. hostthisd takes the same setting
 for the URLs it prints, the Worker for routing, room origins, purges and the
 pod address check.
 
+`HOSTTHIS_APEX_ALIASES` names other hosts for the apex, for a deployment
+reached by more than one name (a short name and its full one). The Worker
+reads such a host as the apex before classifying it, so it serves the apex's
+pages, path-mode pastes included. Only the names themselves: a host under an
+alias is not under the apex. hostthisd prints the apex.
+
 `HOSTTHIS_APEX_DOMAIN` on the Worker turns the split on. Unset or empty, the
 Worker runs only the internal router, exactly as above, whatever the Host and
 headers, and serves nothing public (see "Real-time room relay" for its Room
@@ -5595,6 +5601,7 @@ HOSTTHIS_APEX_DOMAIN   public apex; turns on the public/internal host split     
 HOSTTHIS_WORKER_TOKEN   bearer token for the internal routes; required with an apex   (unset)
 HOSTTHIS_URL_MODE      path also serves /p/<slug> on the apex host (dev only)   (subdomain)
 HOSTTHIS_SLUG_HOST_SUFFIX  what follows the slug in an app's host           (.<apex>)
+HOSTTHIS_APEX_ALIASES  comma-separated hosts answered exactly as the apex       (unset)
 ASSETS                 static assets binding for /_hostthis/; absent serves them from PAYLOADS
 HOSTTHIS_EDGE_CACHE_TTL_S      edge TTL of cached read responses; 0 is off      (0)
 HOSTTHIS_EDGE_CACHE_MAX_BYTES  largest read response the edge cache stores      (8388608)

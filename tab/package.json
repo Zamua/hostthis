@@ -1,0 +1,10 @@
+{
+  "name": "hostthis-tab",
+  "private": true,
+  "type": "module",
+  "description": "hostthis in a browser tab: the image build and the page",
+  "dependencies": {
+    "qrcode-generator": "2.0.4",
+    "unkernel": "0.3.0-261129-61519ce"
+  }
+}
