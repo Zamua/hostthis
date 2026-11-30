@@ -176,6 +176,17 @@ they were. Earlier versions stay where they were, and pod versions stay in the
 pod after unlink. hostthis can read and write `<pod>/hostthis/` only. Unsharing
 that folder revokes it, and the versions stored there then fail to load.
 
+## SELF-HOST IN A BROWSER TAB
+
+[unkernel.hostthis.dev](https://unkernel.hostthis.dev) runs a private hostthis
+inside your browser tab: a small Linux machine that joins your own Tailscale
+network, so your devices paste to it with `ssh` and read it by name. Nothing
+is published; pastes live in the browser's storage.
+
+Join with a tagged pre-auth key where you can: the tab then gets only what
+your access rules grant the tag. Logging in instead makes it a device of your
+account, with the access your devices have. See [tab/README.md](tab/README.md).
+
 ## LIMITS
 
 ```
