@@ -48,11 +48,18 @@ func main() {
 		landingPath     = flag.String("landing", envOr("HOSTTHIS_LANDING", "web/landing.html"), "path to apex landing HTML")
 		freshKeysLimit  = flag.Int("fresh-keys-per-subnet", envParse("HOSTTHIS_FRESH_KEYS_PER_SUBNET", 20, strconv.Atoi, "an integer"), "max distinct new key fingerprints admitted per IP subnet per window")
 		freshKeysWindow = flag.Duration("fresh-keys-window", envParse("HOSTTHIS_FRESH_KEYS_WINDOW", 24*time.Hour, time.ParseDuration, "a duration"), "rolling window for the Sybil rate limit on fresh keys")
+		pagesDir        = flag.String("render-pages", "", "write the apex pages (index.html, llms.txt), filled in for -apex-domain and -scheme, to this directory and exit")
 		cpuProfile      = flag.String("cpuprofile", "", "write a CPU profile to this file until shutdown (local file; opens no network surface)")
 	)
 	flag.Parse()
 
 	logger := log.New(os.Stderr, "hostthis ", log.LstdFlags|log.LUTC)
+	if *pagesDir != "" {
+		if err := renderPages(*pagesDir, *landingPath, *apexDomain, *scheme); err != nil {
+			logger.Fatalf("%v", err)
+		}
+		return
+	}
 	abuse := abuselog.New(logger.Printf)
 
 	// Deliberately a file, not a /debug/pprof endpoint: a profiling handler on
@@ -151,22 +158,14 @@ func main() {
 		logger.Printf("config: ssh allow-list with %d entries", sshAllow.Len())
 	}
 
-	landing, err := os.ReadFile(*landingPath)
+	landing, err := readTemplate(*landingPath, *apexDomain, *scheme)
 	if err != nil {
 		logger.Printf("warn: landing not loaded from %q: %v (apex will serve a stub)", *landingPath, err)
 	}
-	// The landing template carries {{APEX}} everywhere a hostname appears, so
-	// the page never advertises a domain this deploy does not serve.
-	if len(landing) > 0 {
-		landing = []byte(strings.ReplaceAll(string(landing), "{{APEX}}", *apexDomain))
-	}
-	notesPath := filepath.Join(filepath.Dir(*landingPath), "llms.txt")
-	notes, err := os.ReadFile(notesPath)
+	notesPath := notesPathFor(*landingPath)
+	notes, err := readTemplate(notesPath, *apexDomain, *scheme)
 	if err != nil {
 		logger.Printf("warn: agent notes not loaded from %q: %v (/llms.txt will 404)", notesPath, err)
-	}
-	if len(notes) > 0 {
-		notes = []byte(strings.ReplaceAll(string(notes), "{{APEX}}", *apexDomain))
 	}
 
 	uploadGate, err := buildUploadAdmission(logger)
