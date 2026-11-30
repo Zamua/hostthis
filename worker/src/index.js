@@ -7,7 +7,7 @@ import { BLOB_PATH, handleBlob } from "./blobs.js";
 import { DENYLIST_CELL, denylistPoll } from "./cells/denylist.js";
 import { purgeRoute } from "./cells/purge.js";
 import { TURN_CELL } from "./cells/turn.js";
-import { FORWARDED_HOST, isHostname, normalizeHost, publicHost, slugHostSuffix } from "./public/host.js";
+import { apexAliasOf, FORWARDED_HOST, isHostname, normalizeHost, publicHost, slugHostSuffix } from "./public/host.js";
 import { CONTENT_CACHE_CONTROL } from "./public/reads.js";
 import { publicRouter } from "./public/router.js";
 import { publicReads } from "./public/surface.js";
@@ -135,7 +135,7 @@ export default {
       return internalRouter.fetch(request, env, ctx);
     }
     const suffix = slugHostSuffix(env);
-    const host = normalizeHost(new URL(request.url).hostname);
+    const host = apexAliasOf(normalizeHost(new URL(request.url).hostname), env);
     if (publicHost(host, apex, suffix)) {
       // Direct reads only: hostthisd answers a forwarded read's reader itself.
       return publicRouter(request, env, host, false, { ctx, reads: countingPageReads(publicReads(env), CONTENT_CACHE_CONTROL) });
