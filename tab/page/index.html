@@ -4,19 +4,19 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="color-scheme" content="light dark">
-<title>hostthis-tab(1)</title>
+<title>hostthis-unkernel(1)</title>
 <link rel="stylesheet" href="style.css">
 <script type="module" src="app.js"></script>
 </head>
 <body>
 <header class="titleline">
-  <span>HOSTTHIS-TAB(1)</span>
+  <span>HOSTTHIS-UNKERNEL(1)</span>
   <span class="center" id="state">idle</span>
-  <span>HOSTTHIS-TAB(1)</span>
+  <span>HOSTTHIS-UNKERNEL(1)</span>
 </header>
 
 <h2>Name</h2>
-<div class="indent"><p>hostthis-tab - a private hostthis, running in this browser tab</p></div>
+<div class="indent"><p>hostthis-unkernel - a private hostthis, running in this browser tab</p></div>
 
 <section id="synopsis" hidden>
 <h2>Synopsis</h2>
@@ -68,7 +68,8 @@ your Tailscale network.</p>
   <dt>lifetime</dt><dd>runs while this tab is open. Open the page again to
   resume; your pastes are kept.</dd>
   <dt>storage</dt><dd>this site's browser data. Clearing it deletes your
-  pastes.</dd>
+  pastes. Keeping them in your own Solid pod (pod link), so they outlive the
+  browser, is coming.</dd>
   <dt>origin</dt><dd>every paste shares one web origin, so an HTML paste can
   read the others. Paste only what anyone on your tailnet may see.</dd>
 </dl>
@@ -82,7 +83,7 @@ your Tailscale network.</p>
 <footer class="footline">
   <span>hostthis</span>
   <span class="center">unkernel</span>
-  <span>HOSTTHIS-TAB(1)</span>
+  <span>HOSTTHIS-UNKERNEL(1)</span>
 </footer>
 </body>
 </html>
