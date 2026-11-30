@@ -67,13 +67,14 @@ async function waitForStack() {
   }
 }
 
-// Point hostthis at the name devices use, then wait until it answers.
-async function useName(name) {
+// Point hostthis at the name devices use (and its full name, served the same),
+// then wait until it answers.
+async function useName(name, ...aliases) {
   if (applied === name) return;
   applied = name;
   await booting;
   step("step-stack", "active");
-  await config("apex", name);
+  await config("apex", name, ...aliases);
   await waitForStack();
   step("step-stack", "done");
   ready(name);
@@ -109,7 +110,9 @@ function onStatus(status) {
   if (status.state === "running" && status.name) {
     step("step-tailnet", "done");
     show("progress");
-    useName(status.name.replace(/\.$/, "").split(".")[0]).catch((e) => fail(String(e?.message ?? e)));
+    const full = status.name.replace(/\.$/, "").toLowerCase();
+    const short = full.split(".")[0];
+    useName(short, ...(full === short ? [] : [full])).catch((e) => fail(String(e?.message ?? e)));
   } else if (status.state === "needs-machine-auth") {
     bar("Waiting for an admin to approve this machine in Tailscale");
   }
@@ -135,7 +138,9 @@ async function start(authKey) {
   vm = await createKernel({
     // The kernel runs in a worker, so the page stays responsive.
     worker: true,
-    distro: new URL("hostthis.erofs", location.href).href,
+    // The whole image in one streaming request at open: boot reads much of
+    // it, and lazy reads would each be a round trip.
+    distro: { kind: "http", url: new URL("hostthis.erofs", location.href).href, prefetch: Number.MAX_SAFE_INTEGER },
     disks: [{ kind: "data", template: "bundled", name: "hostthis" }],
     net: { kind: "net", backend: OFFLINE, tailscale },
     onTailscale: (e) => {

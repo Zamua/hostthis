@@ -14,11 +14,13 @@ fi
 token=$(cat "$state/token")
 # The host name devices reach this instance by (hostthis-config apex NAME).
 apex=$(cat "$state/apex" 2>/dev/null || echo hostthis)
+# Other names for it, comma separated: the Worker serves them as the apex.
+aliases=$(cat "$state/aliases" 2>/dev/null || true)
 
 case "$1" in
 celld)
   printf '%s\n' "HOSTTHIS_WORKER_TOKEN=$token" "HOSTTHIS_APEX_DOMAIN=$apex" \
-    HOSTTHIS_URL_MODE=path HOSTTHIS_PUBLIC_SCHEME=http > /run/hostthis/dev.vars
+    "HOSTTHIS_APEX_ALIASES=$aliases" HOSTTHIS_URL_MODE=path HOSTTHIS_PUBLIC_SCHEME=http > /run/hostthis/dev.vars
   cd /opt/hostthis/worker
   exec /opt/hostthis/bin/celld dev --no-watch --logs --host 0.0.0.0 --port 80 >"$log" 2>&1
   ;;

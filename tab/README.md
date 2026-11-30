@@ -51,8 +51,10 @@ needs no Linux tools on the build machine. Nothing installs at boot.
 local single-node runtime, on port 80; `hostthisd` serves SSH on port 22 and
 reaches the Worker on the loopback with a token made on the first boot. Their
 state lives on the data disk under `/data/hostthis`, so it survives a reload.
-`hostthis-config apex NAME` sets the host name the service prints in its URLs
-(the page sets the name the machine got on the tailnet) and restarts both;
+`hostthis-config apex NAME [ALIAS...]` sets the host name the service prints
+in its URLs, and other names the Worker answers the same way (the page sets
+the short name the machine got on the tailnet, and its full name) and restarts
+both;
 `hostthis-config status` says whether they answer.
 
 The data shell's DuckDB module (about 35 MB) is left out of the image, so
@@ -60,7 +62,8 @@ data pastes do not render.
 
 ## The page
 
-`page/app.js` boots the image with a persistent data disk in IndexedDB, and a
+`page/app.js` boots the image (fetched whole in one streaming request at
+start, rather than range by range) with a persistent data disk in IndexedDB, and a
 network that refuses everything except the Tailscale tunnel. "Connect to my
 tailnet" starts unkernel's Tailscale client: it shows the login link (it never
 opens it), keeps the node's identity in the page's storage so a reload
