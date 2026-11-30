@@ -1,6 +1,6 @@
 #!/bin/sh
 # hostthis-run celld|hostthisd: one service in the foreground; init respawns
-# it when it exits. State lives on the data disk under /data/hostthis.
+# it when it exits, and starts it at boot, where it waits for its name. State lives on the data disk under /data/hostthis.
 set -eu
 state=/data/hostthis
 mkdir -p "$state/celld" "$state/daemon" /run/hostthis
@@ -15,6 +15,11 @@ if [ ! -s "$state/token" ]; then
   put "$state/token" "$(od -An -tx1 -N24 /dev/urandom | tr -d ' \n')"
 fi
 token=$(cat "$state/token")
+# Both services start once the page has named this boot's instance
+# (hostthis-config apex, run when the tab has joined the tailnet), so they
+# start once, under the name devices use, rather than restart into it.
+until [ -e /run/hostthis/named ]; do sleep 0.2; done
+
 # The host name devices reach this instance by (hostthis-config apex NAME).
 apex=$(cat "$state/apex" 2>/dev/null || true)
 [ -n "$apex" ] || apex=hostthis
