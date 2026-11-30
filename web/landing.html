@@ -202,6 +202,21 @@ any other value is a string. 256 KiB and 256 keys per room, 64 MiB per app.</p>
 <p class="ink-soft">64 sockets per room; frames up to 32 KiB.</p>
 </div>
 
+<h2>WebRTC</h2>
+<div class="indent">
+<p>Peers connect browser to browser: data channels, audio, video, screen share.
+Signal over the room socket: send offers, answers and ICE candidates as your own
+frames, addressed with a per-tab id since every peer receives every frame. Pages
+you upload may call getUserMedia and getDisplayMedia; the browser still asks the
+visitor.</p>
+<dl>
+  <dt>GET /api/rooms/&lt;id&gt;/ice</dt><dd>{"iceServers": [...], "ttl": 3600}; pass
+  iceServers to new RTCPeerConnection. STUN always, a TURN credential when the
+  operator set one up and its monthly budget allows; ttl only with TURN: fetch
+  again before it runs out</dd>
+</dl>
+</div>
+
 <h2>Push</h2>
 <div class="indent">
 <dl>
@@ -235,6 +250,25 @@ pod after unlink. hostthis can read and write &lt;pod&gt;/hostthis/ only. Unshar
 folder revokes it, and the versions stored there then fail to load.</p>
 </div>
 
+<h2>Self-hosting</h2>
+<div class="indent">
+<dl>
+  <dt>in a browser tab</dt><dd><a href="https://unkernel.hostthis.dev">unkernel.hostthis.dev</a>
+  runs a private hostthis inside your tab: a small Linux machine that joins your
+  own Tailscale network, so your devices paste to it with ssh and read it by
+  name. Nothing is published; pastes live in the browser's storage. Join with a
+  tagged pre-auth key where you can: the tab then gets only what your access
+  rules grant the tag. Logging in instead makes it a device of your account,
+  with the access your devices have.</dd>
+  <dt>traditional</dt><dd>run hostthisd (ssh, these pages) and the Worker (every
+  read, the rooms) yourself. docker compose up --build starts both in path mode,
+  every paste on one host and so one origin: for local use only. Production runs subdomain mode, which needs a wildcard domain (DNS and
+  TLS) and a TLS-terminating front proxy; the Worker runs on Cloudflare or on
+  celld.</dd>
+</dl>
+<p class="ink-soft">Details: the <a href="https://github.com/Zamua/hostthis#self-hosting">README</a>.</p>
+</div>
+
 <h2>Limits</h2>
 <div class="indent">
 <dl>
@@ -253,6 +287,9 @@ folder revokes it, and the versions stored there then fail to load.</p>
 
 <h2>Environment</h2>
 <div class="indent"><p>NO_COLOR or TERM=dumb disables color.</p></div>
+
+<h2>License</h2>
+<div class="indent"><p>MIT: <a href="https://github.com/Zamua/hostthis/blob/main/LICENSE">LICENSE</a>.</p></div>
 
 <h2>See Also</h2>
 <div class="indent"><p><a href="https://github.com/Zamua/hostthis">github.com/Zamua/hostthis</a></p></div>

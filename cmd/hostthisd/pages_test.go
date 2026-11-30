@@ -3,6 +3,7 @@ package main
 import (
 	"os"
 	"path/filepath"
+	"regexp"
 	"strings"
 	"testing"
 )
@@ -32,6 +33,8 @@ func renderShipped(t *testing.T, v pageVars) map[string]string {
 func TestShippedPagesFillForAPathModeDeployment(t *testing.T) {
 	v := pageVars{Apex: "hostthis-1", Scheme: "http", Mode: "path", Suffix: ".hostthis-1"}
 	for name, page := range renderShipped(t, v) {
+		// The browser-tab instance is a fixed public link, as the repo is.
+		page = strings.ReplaceAll(page, "unkernel.hostthis.dev", "")
 		for _, bad := range []string{"hostthis.dev", "https://hostthis-1", "https://&lt;slug", "https://<slug", "slug>.hostthis-1", "slug&gt;.hostthis-1"} {
 			if strings.Contains(page, bad) {
 				t.Errorf("%s contains %q", name, bad)
@@ -93,5 +96,57 @@ func TestLandingCarriesTheSharedStyle(t *testing.T) {
 	}
 	if inline != string(css) {
 		t.Fatal("web/landing.html's style differs from web/manpage.css: run make styles")
+	}
+}
+
+// The README, the landing page and llms.txt describe the same service, so they
+// carry the same sections in the same order (AGENTS.md "Docs parity"). Each
+// intentional difference is listed here, with its reason.
+var sectionsOnlyIn = map[string]map[string]string{
+	"web/landing.html": {"see also": "the landing links back to the repo"},
+	"web/llms.txt": {
+		"acceptable use": "the rules an agent checks before publishing",
+		"for ai agents":  "instructions addressed to agents",
+	},
+}
+
+var sectionsLeftOut = map[string]map[string]string{
+	"web/llms.txt": {"name": "its title and summary are the name"},
+}
+
+func docSections(t *testing.T, path string, heading *regexp.Regexp) []string {
+	t.Helper()
+	b, err := os.ReadFile(filepath.Join("..", "..", path))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var out []string
+	for _, m := range heading.FindAllStringSubmatch(string(b), -1) {
+		out = append(out, strings.ToLower(strings.TrimSpace(m[1])))
+	}
+	return out
+}
+
+func TestDocsCarryTheSameSections(t *testing.T) {
+	markdown := regexp.MustCompile(`(?m)^## (.+)$`)
+	readme := docSections(t, "README.md", markdown)
+	for path, heading := range map[string]*regexp.Regexp{
+		"web/landing.html": regexp.MustCompile(`<h2>([^<]+)</h2>`),
+		"web/llms.txt":     markdown,
+	} {
+		var want, got []string
+		for _, s := range readme {
+			if _, out := sectionsLeftOut[path][s]; !out {
+				want = append(want, s)
+			}
+		}
+		for _, s := range docSections(t, path, heading) {
+			if _, only := sectionsOnlyIn[path][s]; !only {
+				got = append(got, s)
+			}
+		}
+		if strings.Join(got, "|") != strings.Join(want, "|") {
+			t.Errorf("%s sections differ from README.md's (add the section, or list it with a reason):\n got  %q\n want %q", path, got, want)
+		}
 	}
 }
