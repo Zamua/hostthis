@@ -7,20 +7,32 @@ import (
 	"testing"
 )
 
-// The shipped templates carry no hostname or scheme of their own: filled for
-// a private http deployment, neither page names the public one.
-func TestShippedPagesFillForAnotherDeployment(t *testing.T) {
+func renderShipped(t *testing.T, v pageVars) map[string]string {
+	t.Helper()
 	dir := t.TempDir()
-	if err := renderPages(dir, "../../web/landing.html", "hostthis-1", "http"); err != nil {
+	if err := renderPages(dir, "../../web/landing.html", v); err != nil {
 		t.Fatal(err)
 	}
+	pages := map[string]string{}
 	for _, name := range []string{"index.html", "llms.txt"} {
 		b, err := os.ReadFile(filepath.Join(dir, name))
 		if err != nil {
 			t.Fatal(err)
 		}
-		page := string(b)
-		for _, bad := range []string{"{{", "hostthis.dev", "https://hostthis-1", "https://<slug>"} {
+		pages[name] = string(b)
+		if strings.Contains(pages[name], "{{") {
+			t.Errorf("%s keeps a placeholder", name)
+		}
+	}
+	return pages
+}
+
+// A private path-mode deployment over http: the shipped pages name only it,
+// and show pastes under /p/ on the apex.
+func TestShippedPagesFillForAPathModeDeployment(t *testing.T) {
+	v := pageVars{Apex: "hostthis-1", Scheme: "http", Mode: "path", Suffix: ".hostthis-1"}
+	for name, page := range renderShipped(t, v) {
+		for _, bad := range []string{"hostthis.dev", "https://hostthis-1", "https://&lt;slug", "https://<slug", "slug>.hostthis-1", "slug&gt;.hostthis-1"} {
 			if strings.Contains(page, bad) {
 				t.Errorf("%s contains %q", name, bad)
 			}
@@ -29,10 +41,57 @@ func TestShippedPagesFillForAnotherDeployment(t *testing.T) {
 			t.Errorf("%s never says ssh hostthis-1", name)
 		}
 	}
+	pages := renderShipped(t, v)
+	if !strings.Contains(pages["llms.txt"], "http://hostthis-1/p/<slug>") {
+		t.Error("llms.txt does not show a path-mode paste URL")
+	}
+	if !strings.Contains(pages["index.html"], "http://hostthis-1/p/&lt;slug&gt;") {
+		t.Error("index.html does not show a path-mode paste URL")
+	}
 }
 
-func TestRenderPagesNeedsAnApex(t *testing.T) {
-	if err := renderPages(t.TempDir(), "../../web/landing.html", "", "https"); err == nil {
-		t.Fatal("rendered with no apex")
+// The public deployment's pages show a paste on its own host, as before.
+func TestShippedPagesFillForTheSubdomainDeployment(t *testing.T) {
+	pages := renderShipped(t, pageVars{Apex: "hostthis.dev", Scheme: "https", Mode: "subdomain", Suffix: ".hostthis.dev"})
+	if !strings.Contains(pages["llms.txt"], "`https://<slug>.hostthis.dev`") {
+		t.Error("llms.txt does not show a subdomain paste URL")
+	}
+	if !strings.Contains(pages["index.html"], "https://&lt;slug&gt;.hostthis.dev/api/") {
+		t.Error("index.html does not show the rooms URL on a paste's host")
+	}
+	if strings.Contains(pages["index.html"], "/p/") {
+		t.Error("index.html shows a path-mode URL")
+	}
+}
+
+func TestRenderPagesRefusesAnIncompleteConfig(t *testing.T) {
+	for _, v := range []pageVars{
+		{Apex: "", Scheme: "https", Mode: "subdomain"},
+		{Apex: "x.test", Scheme: "https", Mode: "bogus"},
+	} {
+		if err := renderPages(t.TempDir(), "../../web/landing.html", v); err == nil {
+			t.Errorf("rendered with %+v", v)
+		}
+	}
+}
+
+// The landing page's inline style is web/manpage.css, the look it shares with
+// the tab page; `make styles` copies it in.
+func TestLandingCarriesTheSharedStyle(t *testing.T) {
+	page, err := os.ReadFile("../../web/landing.html")
+	if err != nil {
+		t.Fatal(err)
+	}
+	css, err := os.ReadFile("../../web/manpage.css")
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, after, ok := strings.Cut(string(page), "<style>\n")
+	inline, _, closed := strings.Cut(after, "</style>")
+	if !ok || !closed {
+		t.Fatal("web/landing.html has no <style> block")
+	}
+	if inline != string(css) {
+		t.Fatal("web/landing.html's style differs from web/manpage.css: run make styles")
 	}
 }

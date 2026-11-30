@@ -34,7 +34,7 @@ celld)
   # the project, and the image is read-only. Its state stays on the data disk.
   project=/run/hostthis/worker
   rm -rf "$project" && cp -a /opt/hostthis/worker "$project"
-  /opt/hostthis/bin/hostthisd -render-pages "$project/dist/assets" -apex-domain "$apex" -scheme http \
+  /opt/hostthis/bin/hostthisd -render-pages "$project/dist/assets" -apex-domain "$apex" -scheme http -mode path \
     -landing /opt/hostthis/web/landing.html
   cp "$project/dist/assets/llms.txt" "$project/dist/assets/AGENTS.md"
   printf '%s\n' "HOSTTHIS_WORKER_TOKEN=$token" "HOSTTHIS_APEX_DOMAIN=$apex" \

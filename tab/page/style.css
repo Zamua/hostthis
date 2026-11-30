@@ -1,37 +1,15 @@
-/* The look of hostthis.dev's own page: a man page in a terminal. */
-:root { --bg: #ffffff; --ink: #111111; --ink-soft: #555555; --accent: #111111; --bad: #b00020; }
-@media (prefers-color-scheme: dark) {
-  :root { --bg: #0a0a0a; --ink: #f0f0f0; --ink-soft: #999999; --accent: #f0f0f0; --bad: #ff6b6b; }
-}
-* { box-sizing: border-box; }
+/* The tab page: web/manpage.css, which page/build.sh puts first, plus what
+   only this page has. */
+:root { --bad: #b00020; }
+@media (prefers-color-scheme: dark) { :root { --bad: #ff6b6b; } }
 [hidden] { display: none !important; }
-html, body { background: var(--bg); color: var(--ink); }
-body {
-  font: 14px/1.5 ui-monospace, SFMono-Regular, "JetBrains Mono", Menlo, Consolas, monospace;
-  max-width: 80ch; margin: 0 auto; padding: 0 1.2rem 3rem;
-}
-.titleline, .footline {
-  display: flex; justify-content: space-between; align-items: baseline; gap: 1rem;
-  font-weight: 700; text-transform: uppercase; letter-spacing: 0.02em;
-}
+body { padding: 0 1.2rem 3rem; }
 /* The title line stays in view: its middle is the machine's state. */
-.titleline {
-  position: sticky; top: 0; background: var(--bg);
-  border-bottom: 1px solid currentColor; padding: 1.6rem 0 0.4rem; margin-bottom: 1.6rem;
-}
-.footline { border-top: 1px solid currentColor; padding-top: 0.4rem; margin-top: 2.4rem; }
-.titleline .center, .footline .center { color: var(--ink-soft); font-weight: 600; min-width: 0; overflow-wrap: anywhere; text-align: center; }
+.titleline { position: sticky; top: 0; background: var(--bg); padding-top: 1.6rem; }
+.titleline .center, .footline .center { min-width: 0; overflow-wrap: anywhere; text-align: center; }
 .titleline .center.up { color: var(--ink); }
 .titleline .center.bad { color: var(--bad); }
-h2 { font-size: 1rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.04em; margin: 1.6rem 0 0.4rem; }
-.indent { padding-left: 4ch; }
-p { margin: 0.3rem 0 0.5rem; }
-pre { margin: 0.3rem 0 0.6rem; white-space: pre-wrap; word-break: break-word; font: inherit; }
-dl { margin: 0.3rem 0; }
-dt { font-weight: 700; margin-top: 0.55rem; }
-dd { margin: 0.1rem 0 0 4ch; color: var(--ink-soft); }
-a { color: var(--accent); }
-.ink-soft { color: var(--ink-soft); }
+pre { font: inherit; }
 /* Commands are what you act on: underlined words, like links. */
 button.cmd {
   font: inherit; font-weight: 700; color: var(--accent); background: none; border: 0; padding: 0;
@@ -50,9 +28,8 @@ input:focus { outline: none; border-bottom-color: var(--ink); }
   color: var(--ink-soft); height: calc(12 * 1.5em + 1rem); overflow-y: auto; overscroll-behavior: contain;
   border: 1px solid color-mix(in srgb, var(--ink-soft) 50%, transparent); padding: 0.5rem 1ch; margin: 0.5rem 0;
 }
-/* stamp, stage, message: a wrapped message stays in its column. */
-/* minmax(0, 1fr) and anywhere: a long name (a tailnet FQDN) wraps in its
-   column instead of widening the page. */
+/* stamp, stage, message. minmax(0, 1fr) and anywhere: a long name (a tailnet
+   FQDN) wraps in its column instead of widening the page. */
 #log > div { display: grid; grid-template-columns: max-content 9ch minmax(0, 1fr); column-gap: 1ch; }
 #log > div > span:last-child { overflow-wrap: anywhere; }
 #log .t { opacity: 0.7; }
@@ -66,11 +43,7 @@ input:focus { outline: none; border-bottom-color: var(--ink); }
 .qr #qr svg { width: 112px; height: 112px; }
 .qr p { margin: 0; min-width: 0; }
 @media (max-width: 540px) {
-  body { padding: 0 0.7rem 2.5rem; font-size: 13px; }
-  .titleline { padding-top: 1rem; }
-  .titleline, .footline { font-size: 0.8rem; }
+  body { padding: 0 0.7rem 2.5rem; }
+  .titleline { padding-top: 1rem; justify-content: center; }
   .titleline > :first-child, .titleline > :last-child { display: none; }
-  .titleline { justify-content: center; }
-  .indent { padding-left: 2ch; }
-  dd { margin-left: 2ch; }
 }

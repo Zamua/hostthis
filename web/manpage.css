@@ -1,0 +1,68 @@
+/* The man-page look shared by hostthis's own pages: the apex landing page
+   (web/landing.html, which carries a copy inline: run `make styles` after an
+   edit here) and the tab page (tab/page/build.sh prepends it to style.css). */
+:root {
+  --bg: #ffffff;
+  --ink: #111111;
+  --ink-soft: #555555;
+  --accent: #111111;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #0a0a0a;
+    --ink: #f0f0f0;
+    --ink-soft: #999999;
+    --accent: #f0f0f0;
+  }
+}
+* { box-sizing: border-box; }
+html, body { background: var(--bg); color: var(--ink); }
+body {
+  font: 14px/1.5 ui-monospace, SFMono-Regular, "JetBrains Mono", Menlo, Consolas, monospace;
+  max-width: 80ch;
+  margin: 0 auto;
+  padding: 1.6rem 1.2rem 3rem;
+}
+.titleline, .footline {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.02em;
+  gap: 1rem;
+}
+.titleline {
+  border-bottom: 1px solid currentColor;
+  padding-bottom: 0.4rem;
+  margin-bottom: 1.6rem;
+}
+.footline {
+  border-top: 1px solid currentColor;
+  padding-top: 0.4rem;
+  margin-top: 2.4rem;
+}
+.titleline .center, .footline .center { color: var(--ink-soft); font-weight: 600; }
+h2 {
+  font-size: 1rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  margin: 1.6rem 0 0.4rem;
+}
+.indent { padding-left: 4ch; }
+p { margin: 0.3rem 0 0.5rem; }
+pre { margin: 0.3rem 0 0.6rem; white-space: pre-wrap; word-break: break-word; }
+code { font-family: inherit; }
+dl { margin: 0.3rem 0; }
+dt { font-weight: 700; margin-top: 0.55rem; }
+dd { margin: 0.1rem 0 0 4ch; color: var(--ink-soft); }
+strong, b { font-weight: 700; color: var(--ink); }
+a { color: var(--accent); }
+.ink-soft { color: var(--ink-soft); }
+@media (max-width: 540px) {
+  body { padding: 1rem 0.7rem 2.5rem; font-size: 13px; }
+  .titleline, .footline { font-size: 0.8rem; }
+  .indent { padding-left: 2ch; }
+  dd { margin-left: 2ch; }
+}
