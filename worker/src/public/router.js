@@ -9,7 +9,7 @@ import { serveSolid } from "../solid/link.js";
 import { byteStringBytes, goText } from "../rooms/wire.js";
 import { isAssetPath, serveAsset } from "./assets.js";
 import { serveHealth } from "./health.js";
-import { FORWARDED_HOST, normalizeHost, parseSlug, slugHostSuffix, slugOfHost } from "./host.js";
+import { appSlugOfHost, FORWARDED_HOST, normalizeHost, parseSlug, slugHostSuffix } from "./host.js";
 import { cleanRedirect, decodePath, subtreeRedirect } from "./path.js";
 import { queryFlags } from "./request.js";
 import { notFound } from "./responses.js";
@@ -24,12 +24,14 @@ function badRequest() {
   });
 }
 
-// The app a request addresses, { slug, path, mount } with path decoded and
-// mount the URL path it is served under ("" on its own host), or null.
-function appOf(host, apex, suffix, urlMode, path) {
-  const slug = slugOfHost(host, suffix);
+// The app a request addresses, { slug, path, mount, host } with path decoded,
+// mount the URL path it is served under ("" on its own host) and host the
+// app's own host: a site name reads as its slug's, so the edge cache and the
+// slug's purges cover both names. Null for no app.
+function appOf(host, apex, suffix, urlMode, path, env) {
+  const slug = appSlugOfHost(host, suffix, env);
   if (slug) {
-    return { slug, path, mount: "" };
+    return { slug, path, mount: "", host: `${slug}${suffix}` };
   }
   if (urlMode !== "path" || host !== apex || !path.startsWith("/p/")) {
     return null;
@@ -37,7 +39,7 @@ function appOf(host, apex, suffix, urlMode, path) {
   const after = path.slice(3);
   const slash = after.indexOf("/");
   const pathSlug = parseSlug(slash < 0 ? after : after.slice(0, slash));
-  return pathSlug && { slug: pathSlug, path: `/${slash < 0 ? "" : after.slice(slash + 1)}`, mount: `/p/${pathSlug}` };
+  return pathSlug && { slug: pathSlug, path: `/${slash < 0 ? "" : after.slice(slash + 1)}`, mount: `/p/${pathSlug}`, host };
 }
 
 const CLIENT_IP_SOURCES = ["cf-connecting-ip", "xff-rightmost"];
@@ -98,7 +100,8 @@ async function route(request, env, host, forwarded, surface) {
       return solid;
     }
   }
-  const app = appOf(host, apex, slugHostSuffix(env), pathMode ? "path" : "subdomain", path);
+  const suffix = slugHostSuffix(env);
+  const app = appOf(host, apex, suffix, pathMode ? "path" : "subdomain", path, env);
   if (!app) {
     return notFound();
   }
@@ -114,7 +117,7 @@ async function route(request, env, host, forwarded, surface) {
   return surface.reads(request, env, surface.ctx, {
     slug: app.slug,
     path: goText(byteStringBytes(app.path)),
-    host,
+    host: app.host,
     mount: app.mount,
     flags: queryFlags(url.search.slice(1)),
     // For the read path's error log only.

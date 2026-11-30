@@ -4468,6 +4468,17 @@ reads such a host as the apex before classifying it, so it serves the apex's
 pages, path-mode pastes included. Only the names themselves: a host under an
 alias is not under the apex. hostthisd prints the apex.
 
+`HOSTTHIS_SITE_NAMES` (`<name>=<slug>,...`) gives an app a fixed name:
+`<name><suffix>` serves that slug's app exactly as `<slug><suffix>` does, for
+an app meant to keep one memorable address while it is redeployed in place. A
+name is one DNS label that does not parse as a slug, so no generated or
+claimed slug can ever take it (the slug alphabet has no `l`, `o`, `0` or `1`,
+and a name of any other length never parses); an entry that breaks a rule is
+skipped with a warning. Reads under a name are keyed and purged as the slug's
+own host, the pod address check refuses a name's host as it does a slug's,
+and a room checks the page's origin against the name it was opened on. The
+name never appears in hostthisd's output; the slug's own URL keeps working.
+
 `HOSTTHIS_APEX_DOMAIN` on the Worker turns the split on. Unset or empty, the
 Worker runs only the internal router, exactly as above, whatever the Host and
 headers, and serves nothing public (see "Real-time room relay" for its Room
@@ -5611,6 +5622,7 @@ HOSTTHIS_WORKER_TOKEN   bearer token for the internal routes; required with an a
 HOSTTHIS_URL_MODE      path also serves /p/<slug> on the apex host (dev only)   (subdomain)
 HOSTTHIS_SLUG_HOST_SUFFIX  what follows the slug in an app's host           (.<apex>)
 HOSTTHIS_APEX_ALIASES  comma-separated hosts answered exactly as the apex       (unset)
+HOSTTHIS_SITE_NAMES    <name>=<slug>,... fixed app hosts <name><suffix>          (unset)
 ASSETS                 static assets binding for /_hostthis/; absent serves them from PAYLOADS
 HOSTTHIS_EDGE_CACHE_TTL_S      edge TTL of cached read responses; 0 is off      (0)
 HOSTTHIS_EDGE_CACHE_MAX_BYTES  largest read response the edge cache stores      (8388608)

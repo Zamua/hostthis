@@ -49,6 +49,42 @@ export function slugOfHost(host, suffix) {
   return parseSlug(host.slice(0, -suffix.length));
 }
 
+// HOSTTHIS_SITE_NAMES, "<name>=<slug>,...": a name serves that slug's app at
+// "<name><suffix>", as "<slug><suffix>" does. A name is one DNS label that
+// never parses as a slug (so no generated or claimed slug can take it); an
+// entry that breaks a rule is skipped with a warning. Parsed once per value.
+let namesFor = { raw: null, names: new Map() };
+export function siteNames(env) {
+  const raw = String(env?.HOSTTHIS_SITE_NAMES ?? "");
+  if (namesFor.raw === raw) {
+    return namesFor.names;
+  }
+  const names = new Map();
+  for (const entry of raw.split(",").map((e) => e.trim()).filter(Boolean)) {
+    const eq = entry.indexOf("=");
+    const name = normalizeHost(entry.slice(0, eq));
+    const slug = parseSlug(entry.slice(eq + 1).trim());
+    if (eq < 0 || !/^[a-z0-9]([a-z0-9-]*[a-z0-9])?$/.test(name) || parseSlug(name) || !slug || names.has(name)) {
+      console.warn(`warn: HOSTTHIS_SITE_NAMES entry ${JSON.stringify(entry)} skipped: want <name>=<slug>, `
+        + "a unique DNS label that is not itself a slug");
+      continue;
+    }
+    names.set(name, slug);
+  }
+  namesFor = { raw, names };
+  return names;
+}
+
+// The slug an app host addresses: "<slug><suffix>", or a site name's
+// "<name><suffix>". Null for any other host. host normalized.
+export function appSlugOfHost(host, suffix, env) {
+  const slug = slugOfHost(host, suffix);
+  if (slug || !suffix || !host.endsWith(suffix)) {
+    return slug;
+  }
+  return siteNames(env).get(host.slice(0, -suffix.length)) ?? null;
+}
+
 // The host as the routers see it: a name HOSTTHIS_APEX_ALIASES lists (comma
 // separated) is answered exactly as the apex, so one deployment can be reached
 // by a short name and a full one. Only the name itself: what lies under an
@@ -63,6 +99,6 @@ export function apexAliasOf(host, env) {
 }
 
 // A host the public router serves: the apex, a name under it, or an app's host.
-export function publicHost(host, apex, suffix) {
-  return withinApex(host, apex) || slugOfHost(host, suffix) !== null;
+export function publicHost(host, apex, suffix, env) {
+  return withinApex(host, apex) || appSlugOfHost(host, suffix, env) !== null;
 }
