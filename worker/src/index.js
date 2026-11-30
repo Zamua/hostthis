@@ -136,7 +136,7 @@ export default {
     }
     const suffix = slugHostSuffix(env);
     const host = apexAliasOf(normalizeHost(new URL(request.url).hostname), env);
-    if (publicHost(host, apex, suffix)) {
+    if (publicHost(host, apex, suffix, env)) {
       // Direct reads only: hostthisd answers a forwarded read's reader itself.
       return publicRouter(request, env, host, false, { ctx, reads: countingPageReads(publicReads(env), CONTENT_CACHE_CONTROL) });
     }
@@ -149,7 +149,7 @@ export default {
     const forwarded = request.headers.get(FORWARDED_HOST);
     if (forwarded !== null && forwardPermitted(await credentialScope(request, env), request.method)) {
       const target = normalizeHost(forwarded);
-      if (!isHostname(target) || !publicHost(target, apex, suffix)) {
+      if (!isHostname(target) || !publicHost(target, apex, suffix, env)) {
         return new Response("forwarded host outside the apex\n", { status: 400 });
       }
       return publicRouter(request, env, target, true, { ctx, reads: publicReads(env) });

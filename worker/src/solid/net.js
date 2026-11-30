@@ -5,7 +5,7 @@
 // under a cap, so a profile cannot point the Worker at a private network or
 // at hostthis itself, nor exhaust its memory.
 
-import { normalizeHost, slugHostSuffix, slugOfHost } from "../public/host.js";
+import { appSlugOfHost, normalizeHost, slugHostSuffix } from "../public/host.js";
 
 // Larger than any profile, provider document, token answer or container
 // listing a real pod sends.
@@ -50,7 +50,7 @@ export function allowedPodUrl(raw, env) {
   if (apex && (host === apex || host.endsWith(`.${apex}`))) {
     return false;
   }
-  return slugOfHost(host, slugHostSuffix(env)) === null;
+  return appSlugOfHost(host, slugHostSuffix(env), env) === null;
 }
 
 // fetch() for a profile-named address: refuses a disallowed one, and follows
