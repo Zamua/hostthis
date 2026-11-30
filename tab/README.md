@@ -40,7 +40,7 @@ the inputs pinned in `image/pins.sh`:
 | `/opt/hostthis/bin/hostthisd` | the service, built static for linux/arm64 |
 | `/opt/hostthis/bin/celld` | the Workers runtime, a glibc build pointed at `/opt/glibc` |
 | `/opt/glibc` | glibc from Debian's packages; Alpine is musl |
-| `/opt/hostthis/worker` | the Worker bundle and its celld config, with static assets (the renderer assets and the landing page) |
+| `/opt/hostthis/worker` | the Worker bundle and its celld config, with static assets (the renderer assets). hostthis-run copies it to /run at each start, adding hostthis's own landing page and agent notes rendered for this instance's name |
 | `/etc/inittab` | Alpine's, plus the two services, respawned by init |
 
 The packing runs inside an unkernel VM (`image/pack.mjs` boots the stock

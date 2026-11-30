@@ -28,9 +28,18 @@ aliases=$(cat "$state/aliases" 2>/dev/null || true)
 
 case "$1" in
 celld)
+  # The Worker project, with hostthis's own apex pages (web/landing.html,
+  # web/llms.txt) among its static assets, filled in for this name by
+  # hostthisd. A copy in /run: celld wants its assets as plain files inside
+  # the project, and the image is read-only. Its state stays on the data disk.
+  project=/run/hostthis/worker
+  rm -rf "$project" && cp -a /opt/hostthis/worker "$project"
+  /opt/hostthis/bin/hostthisd -render-pages "$project/dist/assets" -apex-domain "$apex" -scheme http \
+    -landing /opt/hostthis/web/landing.html
+  cp "$project/dist/assets/llms.txt" "$project/dist/assets/AGENTS.md"
   printf '%s\n' "HOSTTHIS_WORKER_TOKEN=$token" "HOSTTHIS_APEX_DOMAIN=$apex" \
     "HOSTTHIS_APEX_ALIASES=$aliases" HOSTTHIS_URL_MODE=path HOSTTHIS_PUBLIC_SCHEME=http > /run/hostthis/dev.vars
-  cd /opt/hostthis/worker
+  cd "$project"
   exec /opt/hostthis/bin/celld dev --no-watch --logs --host 0.0.0.0 --port 80 >"$log" 2>&1
   ;;
 hostthisd)
@@ -45,7 +54,7 @@ hostthisd)
   until wget -q -O /dev/null http://127.0.0.1:80/healthz 2>/dev/null; do sleep 0.5; done
   export HOSTTHIS_SSH_ADDR=:22 HOSTTHIS_HTTP_ADDR=127.0.0.1:8080 HOSTTHIS_METRICS_ADDR=127.0.0.1:9091 \
     HOSTTHIS_URL_MODE=path HOSTTHIS_PUBLIC_SCHEME=http HOSTTHIS_APEX_DOMAIN="$apex" \
-    HOSTTHIS_DATA_DIR="$state/daemon" HOSTTHIS_WORKER_ENDPOINT=http://127.0.0.1:80 \
+    HOSTTHIS_DATA_DIR="$state/daemon" HOSTTHIS_LANDING=/opt/hostthis/web/landing.html HOSTTHIS_WORKER_ENDPOINT=http://127.0.0.1:80 \
     HOSTTHIS_WORKER_TOKEN="$token"
   exec /opt/hostthis/bin/hostthisd >"$log" 2>&1
   ;;

@@ -21,6 +21,7 @@ import { fstatSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, s
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
+import { readWranglerConfig } from "../build/wrangler-config.mjs";
 
 // Everything this run writes to temp storage, Miniflare's own stores included,
 // lives under one directory removed on exit. A run killed before it could
@@ -52,8 +53,7 @@ process.env.TMPDIR = runTmp;
 
 const here = dirname(fileURLToPath(import.meta.url));
 const workerDir = join(here, "..");
-const config = JSON.parse(readFileSync(join(workerDir, "wrangler.jsonc"), "utf8")
-  .split("\n").filter((line) => !line.trim().startsWith("//")).join("\n"));
+const config = readWranglerConfig(join(workerDir, "wrangler.jsonc"));
 
 // A stale bundle would run old code while the source under test looks current.
 function mtime(path) {

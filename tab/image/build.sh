@@ -29,7 +29,10 @@ make -C "$repo" --no-print-directory bundle >/dev/null
 mkdir -p "$work/worker"
 cp -R "$repo/worker/dist" "$work/worker/dist"
 node "$here/wrangler-tab.mjs" "$repo/worker/wrangler.jsonc" > "$work/worker/wrangler.json"
-cp -R "$here/rootfs" "$here/landing" "$here/pack.sh" "$work/"
+cp -R "$here/rootfs" "$here/pack.sh" "$work/"
+# The apex pages are hostthis's own templates; hostthis-run fills them in.
+mkdir -p "$work/web"
+cp "$repo/web/landing.html" "$repo/web/llms.txt" "$work/web/"
 git -C "$repo" describe --tags --always --dirty > "$work/version"
 
 (cd "$tab" && [ -d node_modules/unkernel ] || npm ci --silent --no-audit --no-fund)

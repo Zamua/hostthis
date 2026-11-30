@@ -2698,7 +2698,12 @@ The bytes shipped on the public instance live in
 [`web/landing.html`](../web/landing.html); the binary loads them at
 startup (`HOSTTHIS_LANDING` path) and a reverse proxy in front can
 serve the same bytes directly for efficiency. Single file, no JS,
-no external assets.
+no external assets. It is a template: `{{APEX}}` stands wherever a hostname
+appears and `{{SCHEME}}` before each URL on it, filled from
+`HOSTTHIS_APEX_DOMAIN` and `HOSTTHIS_PUBLIC_SCHEME`, so a deployment never
+advertises a domain or scheme it does not serve. `hostthisd -render-pages DIR`
+writes the filled-in page and the agent notes (`index.html`, `llms.txt`) to a
+directory and exits, for a front that serves them as static files.
 
 ### Notes for agents
 
@@ -2707,7 +2712,7 @@ note in the llms.txt shape for AI agents: what hostthis is, how to use it, and
 its acceptable-use terms (personal and commercial content are welcome, a tip or
 donation link included; no page that takes payment or personal data from its
 visitors through a working checkout or a form, no search-ranking link
-placement, nothing illegal, deceptive or harmful). It is `web/llms.txt` beside the landing page, `{{APEX}}` filled in the
+placement, nothing illegal, deceptive or harmful). It is `web/llms.txt` beside the landing page, filled in the
 same way, served `text/markdown; charset=utf-8` with the landing page's cache
 lifetime, on the apex and every host that is not a slug's. The landing page
 points to it for agents that read raw HTML (`<link rel="alternate"
