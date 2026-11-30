@@ -1,4 +1,4 @@
-// hostthis in a tab: boots the tab image (Alpine with hostthisd and the
+// hostthis-unkernel: boots the tab image (Alpine with hostthisd and the
 // Worker on celld, started by its init) in an unkernel VM in this page, joins
 // the visitor's own tailnet, and points hostthis at the name it got there.
 // The page reads as a man page; STATUS is the boot, logged as it happens.
@@ -27,6 +27,14 @@ const OFFLINE = { kind: "wisp", servers: "wss://offline.invalid/" };
 
 const t0 = performance.now();
 
+// The log box follows its newest line, unless the reader has scrolled up.
+function follow(change) {
+  const box = $("log");
+  const atEnd = box.scrollTop + box.clientHeight >= box.scrollHeight - 8;
+  change();
+  if (atEnd) box.scrollTop = box.scrollHeight;
+}
+
 function line(stage, text, cls = "") {
   const el = document.createElement("div");
   const stamp = document.createElement("span");
@@ -35,14 +43,27 @@ function line(stage, text, cls = "") {
   name.textContent = stage;
   const body = document.createElement("span");
   el.append(stamp, name, body);
-  $("log").append(el);
-  const set = (t, c = "") => {
+  follow(() => $("log").append(el));
+  const set = (t, c = "") => follow(() => {
     stamp.textContent = `[${((performance.now() - t0) / 1000).toFixed(1).padStart(5)}s]`;
     body.className = c;
     body.replaceChildren(...(Array.isArray(t) ? t : [t]));
-  };
+  });
   set(text, cls);
   return { set };
+}
+
+// An error's message with its causes, and what a bare network error means.
+function describe(e) {
+  const parts = [];
+  for (let x = e, i = 0; x && i < 4; x = x.cause, i++) {
+    const m = String(x?.message ?? x);
+    if (!parts.some((p) => p.includes(m))) parts.push(m);
+  }
+  const s = parts.join(": ");
+  return /Load failed|Failed to fetch|NetworkError/i.test(s)
+    ? `${s} (a request was refused: the network is down, or a content security policy blocks it)`
+    : s;
 }
 
 function state(text, cls = "") {
@@ -75,51 +96,74 @@ let watching;
 let stopping = false;
 let firstUp;
 
-// ---- the image: fetched by the page, so the log can show its bytes, and kept
-// in the Cache Storage, so the next visit boots without downloading it again.
-// The kernel reads it through a blob: URL, which answers Range requests.
+// ---- the image: the page downloads it, so the log can show its bytes, into
+// Cache Storage under its sha256 (image.json, written by build.sh), and sw.js
+// answers the kernel's reads from there, so a later visit boots without the
+// download. The kernel always reads the image's own URL: a blob: URL would
+// fail a connect-src 'self' policy. With no service worker it reads the server.
+
+async function serviceWorker() {
+  if (!("serviceWorker" in navigator)) return false;
+  try {
+    await navigator.serviceWorker.register("sw.js");
+    if (navigator.serviceWorker.controller) return true;
+    // A first visit: the worker claims this page once it activates.
+    const claimed = new Promise((r) => navigator.serviceWorker.addEventListener("controllerchange", r, { once: true }));
+    await Promise.race([claimed, sleep(5000)]);
+    return Boolean(navigator.serviceWorker.controller);
+  } catch {
+    return false;
+  }
+}
+
+const hex = (buf) => [...new Uint8Array(buf)].map((b) => b.toString(16).padStart(2, "0")).join("");
 
 async function loadImage() {
   const url = new URL("hostthis.erofs", location.href).href;
   const l = line("image", "checking");
   try {
-    const head = await fetch(url, { method: "HEAD", cache: "no-cache" });
-    const version = head.headers.get("etag") ?? head.headers.get("last-modified") ?? head.headers.get("content-length");
-    const key = `${url}?v=${encodeURIComponent(version ?? "")}`;
-    const cache = await caches.open(IMAGE_CACHE);
-    const hit = await cache.match(key);
-    if (hit) {
-      const blob = await hit.blob();
-      l.set(`${mb(blob.size)} MB, from this browser's cache`, "ok");
-      return URL.createObjectURL(blob);
+    if (!(await serviceWorker())) {
+      l.set("read from the server as needed (no service worker in this browser)");
+      return url;
     }
+    const meta = await fetch("image.json", { cache: "no-store" });
+    if (!meta.ok) throw new Error(`image.json: HTTP ${meta.status}`);
+    const want = await meta.json();
+    const key = `${url}?sha256=${want.sha256}`;
+    const cache = await caches.open(IMAGE_CACHE);
+    if (await cache.match(key)) {
+      l.set(`${mb(want.size)} MB, from this browser's cache`, "ok");
+      return url;
+    }
+    // Another version, or none: drop it first, so a failed download leaves
+    // sw.js nothing stale to serve and the kernel reads the server instead.
+    for (const old of await cache.keys()) await cache.delete(old);
     const started = performance.now();
-    const res = await fetch(url);
-    if (!res.ok) throw new Error(`HTTP ${res.status}`);
-    const total = Number(res.headers.get("content-length")) || 0;
+    const res = await fetch(url, { cache: "no-store" });
+    if (!res.ok) throw new Error(`${url}: HTTP ${res.status}`);
+    const bytes = new Uint8Array(want.size);
     const reader = res.body.getReader();
-    const chunks = [];
     let got = 0;
     let shown = 0;
     for (;;) {
       const { done, value } = await reader.read();
       if (done) break;
-      chunks.push(value);
+      if (got + value.length > bytes.length) throw new Error(`${url}: longer than image.json says`);
+      bytes.set(value, got);
       got += value.length;
       if (performance.now() - shown > 100) {
         shown = performance.now();
-        l.set(total ? `${mb(got)}/${mb(total)} MB` : `${mb(got)} MB`);
+        l.set(`${mb(got)}/${mb(want.size)} MB`);
       }
     }
-    const blob = new Blob(chunks);
-    l.set(`${mb(blob.size)} MB in ${((performance.now() - started) / 1000).toFixed(1)}s`, "ok");
-    // Keep only this version.
-    for (const old of await cache.keys()) await cache.delete(old);
-    await cache.put(key, new Response(blob)).catch(() => {});
-    return URL.createObjectURL(blob);
+    if (got !== want.size) throw new Error(`${url}: ${got} bytes, image.json says ${want.size}`);
+    const sum = hex(await crypto.subtle.digest("SHA-256", bytes));
+    if (sum !== want.sha256) throw new Error(`${url}: sha256 ${sum.slice(0, 12)}, image.json says ${want.sha256.slice(0, 12)}`);
+    await cache.put(key, new Response(bytes, { headers: { etag: `"sha256-${sum}"`, "content-length": String(got) } }));
+    l.set(`${mb(got)} MB in ${((performance.now() - started) / 1000).toFixed(1)}s, sha256 checked`, "ok");
+    return url;
   } catch (e) {
-    // The kernel can still read the image from the server, range by range.
-    l.set(`read from the server as needed (${e?.message ?? e})`);
+    l.set(`read from the server as needed (${describe(e)})`);
     return url;
   }
 }
@@ -227,7 +271,7 @@ function onStatus(status) {
   if (status.state === "running" && status.name) {
     const full = status.name.replace(/\.$/, "").toLowerCase();
     const short = full.split(".")[0];
-    useName(short, ...(full === short ? [] : [full])).catch((e) => fail(String(e?.message ?? e)));
+    useName(short, ...(full === short ? [] : [full])).catch((e) => fail(describe(e)));
   }
 }
 
@@ -284,8 +328,8 @@ async function start(authKey) {
   vm = await createKernel({
     // The kernel runs in a worker, so the page stays responsive.
     worker: true,
-    // Read whole at open: boot reads much of it, and from a blob: URL it costs
-    // a copy, not a download.
+    // Read whole at open: boot reads much of it, and from the cache sw.js
+    // answers it costs a copy, not a download.
     distro: { kind: "http", url: distro, prefetch: Number.MAX_SAFE_INTEGER },
     disks: [{ kind: "data", template: "bundled", name: "hostthis" }],
     net: { kind: "net", backend: OFFLINE, tailscale },
@@ -342,8 +386,8 @@ async function main() {
     fail("already running in another tab of this browser; use that one");
     return;
   }
-  $("disconnect").onclick = () => disconnect().catch((e) => fail(String(e?.message ?? e)));
-  const go = (key = "") => start(key).catch((e) => fail(String(e?.message ?? e)));
+  $("disconnect").onclick = () => disconnect().catch((e) => fail(describe(e)));
+  const go = (key = "") => start(key).catch((e) => fail(describe(e)));
   // Back with a saved node (or testing locally): no need to ask again.
   if (local || savedState()) {
     go();

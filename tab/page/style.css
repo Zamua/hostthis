@@ -44,7 +44,11 @@ input {
   border-bottom: 1px solid var(--ink-soft); padding: 0 0.2ch; width: 32ch; max-width: 100%;
 }
 input:focus { outline: none; border-bottom-color: var(--ink); }
-#log { color: var(--ink-soft); }
+/* A fixed box, so the page below it stays put while the boot prints. */
+#log {
+  color: var(--ink-soft); height: calc(12 * 1.5em + 1rem); overflow-y: auto; overscroll-behavior: contain;
+  border: 1px solid color-mix(in srgb, var(--ink-soft) 50%, transparent); padding: 0.5rem 1ch; margin: 0.5rem 0;
+}
 /* stamp, stage, message: a wrapped message stays in its column. */
 #log > div { display: grid; grid-template-columns: max-content 9ch 1fr; column-gap: 1ch; }
 #log .t { opacity: 0.7; }

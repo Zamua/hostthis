@@ -1,6 +1,6 @@
-# hostthis in a tab
+# hostthis-unkernel
 
-A static page that runs a private hostthis inside a browser tab. It boots a
+hostthis in a browser tab: a static page that runs a private hostthis inside a browser tab. It boots a
 small Linux machine in the page with [unkernel](https://unkernel.dev) (Linux
 compiled to WebAssembly), and the machine runs the whole service: `hostthisd`
 for SSH, and the Worker on [celld](https://celld.dev) for the web pages. The
@@ -63,13 +63,20 @@ data pastes do not render.
 ## The page
 
 The page is laid out like a man page, in the style of hostthis.dev's own,
-and reports the boot as a log: one line per stage (image, kernel, Linux,
-Tailscale, celld, hostthisd), with the elapsed time and bytes.
+and reports the boot in a fixed, scrolling log box: one line per stage
+(image, kernel, Linux, Tailscale, celld, hostthisd), with the elapsed time
+and bytes.
 
-`page/app.js` boots the image (fetched whole in one streaming request at
-start, rather than range by range, and kept in the browser's Cache Storage
-so a later visit skips the download) with a persistent data disk in IndexedDB, and a
-network that refuses everything except the Tailscale tunnel. "connect" starts unkernel's Tailscale client: it shows the login link (it never
+`page/app.js` downloads the image whole in one streaming request, checks it
+against the sha256 in `image.json` (written by `page/build.sh`), and keeps
+it in the browser's Cache Storage under that hash, so a later visit skips
+the download. The kernel always reads the image's own URL, and a service
+worker (`page/sw.js`) answers those reads from the cache. A `blob:` URL
+would be simpler but fails under a `connect-src 'self'` content security
+policy (WebKit enforces it in the kernel's worker). Without a service
+worker the kernel reads the image from the server. The machine has a
+persistent data disk in IndexedDB, and a network that refuses everything
+except the Tailscale tunnel. "connect" starts unkernel's Tailscale client: it shows the login link (it never
 opens it), keeps the node's identity in the page's storage so a reload
 reconnects, and once the machine has its name, points hostthis at it and
 shows the commands and a QR code for a phone.
