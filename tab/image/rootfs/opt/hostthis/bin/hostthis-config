@@ -3,9 +3,13 @@
 #                             set the host name devices use, and other names
 #                             (its full one) that serve the same pages;
 #                             restarts both services
-# hostthis-config status      one line: whether the Worker and the SSH listener answer
+# hostthis-config status      one line: whether the Worker and the SSH listener
+#                             answer, and hostkey=renewed if this boot replaced
+#                             an unreadable ssh host key
 set -eu
 state=/data/hostthis
+# Written whole or not at all (see hostthis-run).
+put() { printf '%s\n' "$2" > "$1.new" && sync && mv "$1.new" "$1"; }
 case "${1:-}" in
 apex)
   shift
@@ -17,8 +21,8 @@ apex)
   aliases=$(echo "$@" | tr ' ' ',')
   mkdir -p "$state"
   [ "$(cat "$state/apex" 2>/dev/null)" = "$name" ] && [ "$(cat "$state/aliases" 2>/dev/null)" = "$aliases" ] && exit 0
-  printf '%s\n' "$aliases" > "$state/aliases"
-  printf '%s\n' "$name" > "$state/apex"
+  put "$state/aliases" "$aliases"
+  put "$state/apex" "$name"
   # init respawns both with the new name.
   pkill -f '^/opt/hostthis/bin/hostthisd' || true
   pkill -f '^/opt/hostthis/bin/celld' || true
@@ -27,7 +31,10 @@ status)
   worker=down ssh=down
   wget -q -O /dev/null http://127.0.0.1:80/healthz 2>/dev/null && worker=up
   netstat -ltn 2>/dev/null | grep -q ':22 ' && ssh=up
-  echo "worker=$worker ssh=$ssh apex=$(cat "$state/apex" 2>/dev/null || echo hostthis)"
+  apex=$(cat "$state/apex" 2>/dev/null || true)
+  hostkey=
+  [ -e /run/hostthis/hostkey-renewed ] && hostkey=" hostkey=renewed"
+  echo "worker=$worker ssh=$ssh apex=${apex:-hostthis}$hostkey"
   ;;
 *)
   echo "usage: hostthis-config apex NAME | status" >&2
