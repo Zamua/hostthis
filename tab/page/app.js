@@ -186,9 +186,13 @@ async function config(...args) {
 
 const isUp = (s) => /worker=up/.test(s) && /ssh=up/.test(s);
 
-// Logs each service as it first answers, until both do.
+// Logs each service as it first answers, until both do. One that has not
+// answered after 30 s, and every minute after, gets its log's last lines
+// printed, so a stall says why.
 async function waitForStack() {
   const seen = { worker: false, ssh: false };
+  const started = performance.now();
+  let next = 30000;
   for (;;) {
     const s = await config("status").catch(() => "");
     if (!seen.worker && /worker=up/.test(s)) {
@@ -200,8 +204,25 @@ async function waitForStack() {
       line("hostthisd", "up on :22 (ssh)", "ok");
     }
     if (seen.worker && seen.ssh) return;
+    if (performance.now() - started > next) {
+      next += 60000;
+      for (const [svc, up] of [["celld", seen.worker], ["hostthisd", seen.ssh]]) {
+        if (!up) await stalled(svc, Math.round((performance.now() - started) / 1000));
+      }
+    }
     await sleep(500);
   }
+}
+
+// What a service that will not come up is doing: running or not, and the
+// last lines it wrote.
+async function stalled(svc, secs) {
+  const r = await vm
+    .exec("/bin/sh", ["-c", `pgrep -f '^/opt/hostthis/bin/${svc}' >/dev/null && echo running || echo 'not running (init restarts it)'; tail -n 8 /run/hostthis/${svc}.log 2>&1`], { user: "root" })
+    .catch((e) => ({ stdout: `cannot read its log: ${describe(e)}` }));
+  const [how, ...tail] = r.stdout.trimEnd().split("\n");
+  line(svc, `not up after ${secs}s; ${how}${tail.length ? "; its log ends:" : ""}`, "bad");
+  for (const t of tail) line("", t);
 }
 
 // Point hostthis at the name devices use (and its full name, served the same),
