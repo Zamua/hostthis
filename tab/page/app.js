@@ -184,6 +184,8 @@ async function config(...args) {
   }
 }
 
+let toldRenewed = false; // the host key notice, shown once a visit
+
 const isUp = (s) => /worker=up/.test(s) && /ssh=up/.test(s);
 
 // Logs each service as it first answers, until both do. One that has not
@@ -202,6 +204,10 @@ async function waitForStack() {
     if (!seen.ssh && /ssh=up/.test(s)) {
       seen.ssh = true;
       line("hostthisd", "up on :22 (ssh)", "ok");
+    }
+    if (!toldRenewed && /hostkey=renewed/.test(s)) {
+      toldRenewed = true;
+      line("hostthisd", "ssh host key was unreadable; made a new one, so your ssh will warn once", "bad");
     }
     if (seen.worker && seen.ssh) return;
     if (performance.now() - started > next) {
