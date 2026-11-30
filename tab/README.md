@@ -62,10 +62,14 @@ data pastes do not render.
 
 ## The page
 
+The page is laid out like a man page, in the style of hostthis.dev's own,
+and reports the boot as a log: one line per stage (image, kernel, Linux,
+Tailscale, celld, hostthisd), with the elapsed time and bytes.
+
 `page/app.js` boots the image (fetched whole in one streaming request at
-start, rather than range by range) with a persistent data disk in IndexedDB, and a
-network that refuses everything except the Tailscale tunnel. "Connect to my
-tailnet" starts unkernel's Tailscale client: it shows the login link (it never
+start, rather than range by range, and kept in the browser's Cache Storage
+so a later visit skips the download) with a persistent data disk in IndexedDB, and a
+network that refuses everything except the Tailscale tunnel. "connect" starts unkernel's Tailscale client: it shows the login link (it never
 opens it), keeps the node's identity in the page's storage so a reload
 reconnects, and once the machine has its name, points hostthis at it and
 shows the commands and a QR code for a phone.
@@ -74,7 +78,7 @@ There are two ways in, and the page explains both. Logging in makes the tab a
 device of the visitor's own account, with the access their devices have. A
 pre-auth key with a tag gives it only what the tailnet's access rules grant
 that tag, which is nothing unless a rule names it; their devices still reach
-it. "Disconnect" logs the node out, so it leaves the tailnet at once instead
+it. "disconnect" logs the node out, so it leaves the tailnet at once instead
 of lingering as an offline (ephemeral) node, and powers the machine off.
 Closing the tab instead leaves the node to Tailscale's own cleanup.
 

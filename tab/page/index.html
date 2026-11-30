@@ -2,87 +2,87 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>hostthis in a tab</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>hostthis-tab(1)</title>
 <link rel="stylesheet" href="style.css">
 <script type="module" src="app.js"></script>
 </head>
 <body>
-<div id="bar" class="bar" hidden>
-  <span class="dot"></span>
-  <span id="bar-text">Starting in this tab</span>
+<header class="titleline">
+  <span>HOSTTHIS-TAB(1)</span>
+  <span class="center" id="state">idle</span>
+  <span>HOSTTHIS-TAB(1)</span>
+</header>
+
+<h2>Name</h2>
+<div class="indent"><p>hostthis-tab - a private hostthis, running in this browser tab</p></div>
+
+<section id="synopsis" hidden>
+<h2>Synopsis</h2>
+<div class="indent">
+<dl>
+  <dt><button class="cmd" id="connect">connect</button></dt>
+  <dd>log in to Tailscale; this tab joins your tailnet as a device of your
+  account, with the access your devices have</dd>
+  <dt><button class="cmd" id="connect-key">connect --auth-key</button>
+    <input id="authkey" type="password" autocomplete="off" spellcheck="false" placeholder="tskey-auth-..." aria-label="auth key" hidden></dt>
+  <dd>join with a pre-auth key instead. A tagged key gets only what your
+  access rules grant the tag: nothing, unless a rule names it. Your devices
+  still reach it. Used once, kept only in this browser.</dd>
+</dl>
 </div>
-<main>
-  <header>
-    <div class="tag">Self-hosted, in this tab</div>
-    <h1>hostthis</h1>
-  </header>
+</section>
 
-  <section id="unsupported" hidden>
-    <h2>This browser cannot run it</h2>
-    <p id="unsupported-why" class="muted"></p>
-    <p>It needs a current Chrome or Edge (137 or later), Firefox 153 or later, or Safari 27 or later.</p>
-  </section>
+<section id="status" hidden>
+<h2>Status</h2>
+<div class="indent">
+<pre id="log" aria-live="polite"></pre>
+<div id="ready" hidden>
+<dl class="facts">
+  <dt>NAME</dt><dd class="name"></dd>
+  <dt>URL</dt><dd><a id="http-link" target="_blank" rel="noopener"></a></dd>
+  <dt>PASTE</dt><dd>cat notes.md | ssh <span class="name"></span></dd>
+  <dt>SITE</dt><dd>tar czf - dist/ | ssh <span class="name"></span></dd>
+  <dt>LIST</dt><dd>ssh <span class="name"></span> list</dd>
+</dl>
+<div class="qr"><div id="qr"></div><p class="ink-soft">scan with a phone on your tailnet</p></div>
+<dl id="leave">
+  <dt><button class="cmd" id="disconnect">disconnect</button></dt>
+  <dd>leave your tailnet now and power off. Pastes stay in this browser;
+  connecting again needs a new login.</dd>
+</dl>
+</div>
+<p id="again" hidden><button class="cmd" id="restart">retry</button></p>
+</div>
+</section>
 
-  <section id="intro" hidden>
-    <p>This page boots a small Linux machine inside this tab and runs your own copy of hostthis in it: the SSH paste service and the web pages it serves.</p>
-    <ul class="facts">
-      <li><strong>Private.</strong> It joins your Tailscale network, so only your devices can reach it. Nothing is published on the internet. It has no internet access of its own: it talks only over your tailnet.</li>
-      <li><strong>Only while this tab is open.</strong> Close the tab or let the device sleep, and it stops. Open the page again and it comes back with your pastes.</li>
-      <li><strong>Stored in this browser.</strong> Pastes live in this site's browser storage. Clearing the site's data deletes them.</li>
-      <li><strong>One address for every paste.</strong> All pastes share one web address, so an HTML paste can read the others. Paste only what you would show anyone on your tailnet.</li>
-    </ul>
-    <button id="connect" class="primary">Connect to my tailnet</button>
-    <p class="muted">You log in to Tailscale, and this tab joins as a device of your own account, with the access your devices normally have on your tailnet.</p>
-    <details class="advanced">
-      <summary>Use an auth key instead</summary>
-      <p class="muted">A pre-auth key from the Tailscale admin console skips the login. Give it a tag, and the tab gets only what your access rules allow that tag: none at all, unless a rule names it. Your devices still reach it. The key is used once and kept only in this browser.</p>
-      <input id="authkey" type="password" autocomplete="off" spellcheck="false" placeholder="tskey-auth-...">
-    </details>
-  </section>
+<h2>Description</h2>
+<div class="indent">
+<p>Boots a small Linux machine inside this tab and runs hostthis in it: the
+ssh paste service and the pages it serves. Your devices reach it by name over
+your Tailscale network.</p>
+<dl>
+  <dt>private</dt><dd>only your tailnet reaches it; nothing is published. It
+  has no internet access of its own.</dd>
+  <dt>lifetime</dt><dd>runs while this tab is open. Open the page again to
+  resume; your pastes are kept.</dd>
+  <dt>storage</dt><dd>this site's browser data. Clearing it deletes your
+  pastes.</dd>
+  <dt>origin</dt><dd>every paste shares one web origin, so an HTML paste can
+  read the others. Paste only what anyone on your tailnet may see.</dd>
+</dl>
+</div>
 
-  <section id="login" hidden>
-    <h2>Log in to Tailscale</h2>
-    <p>Approve this machine in your tailnet. The link opens Tailscale's login in a new tab.</p>
-    <a id="login-link" class="primary" target="_blank" rel="noopener">Open the Tailscale login</a>
-    <p class="muted">The machine keeps booting while you log in.</p>
-  </section>
+<h2>See Also</h2>
+<div class="indent"><p><a href="https://hostthis.dev">hostthis(1)</a>,
+<a href="https://github.com/Zamua/hostthis/tree/main/tab">source</a>,
+<a href="https://tailscale.com/kb/1068/acl-tags">tailscale tags</a></p></div>
 
-  <section id="progress" hidden>
-    <ol class="steps">
-      <li id="step-boot">Boot the machine</li>
-      <li id="step-tailnet">Join your tailnet</li>
-      <li id="step-stack">Start hostthis</li>
-    </ol>
-  </section>
-
-  <section id="ready" hidden>
-    <h2>Ready at <span class="name"></span></h2>
-    <p>From any device on your tailnet:</p>
-    <pre><code>cat notes.md | ssh <span class="name"></span></code></pre>
-    <pre><code>tar czf - dist/ | ssh <span class="name"></span></code></pre>
-    <p>Pastes open at <a id="http-link" target="_blank" rel="noopener"></a>.</p>
-    <div class="qr">
-      <div id="qr"></div>
-      <p class="muted">Scan on your phone (Tailscale on) to open this instance.</p>
-    </div>
-    <div id="leave" class="leave">
-      <button id="disconnect">Disconnect from my tailnet</button>
-      <p class="muted">Disconnecting removes this tab from your tailnet now and stops it. Your pastes stay in this browser; connecting again needs a new login.</p>
-    </div>
-  </section>
-
-  <section id="disconnected" hidden>
-    <h2>Disconnected</h2>
-    <p class="muted">This tab has left your tailnet and stopped. Your pastes are kept in this browser.</p>
-    <button id="reconnect" class="primary">Connect again</button>
-  </section>
-
-  <section id="failed" hidden>
-    <h2>It stopped</h2>
-    <p id="failed-why" class="muted"></p>
-    <button id="reload">Start again</button>
-  </section>
-</main>
+<footer class="footline">
+  <span>hostthis</span>
+  <span class="center">unkernel</span>
+  <span>HOSTTHIS-TAB(1)</span>
+</footer>
 </body>
 </html>

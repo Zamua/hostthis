@@ -1,36 +1,63 @@
 // hostthis in a tab: boots the tab image (Alpine with hostthisd and the
 // Worker on celld, started by its init) in an unkernel VM in this page, joins
 // the visitor's own tailnet, and points hostthis at the name it got there.
+// The page reads as a man page; STATUS is the boot, logged as it happens.
 import { checkSupport, createKernel } from "./vendor/unkernel/web.mjs";
 import qrcode from "./vendor/qrcode/qrcode.mjs";
 
 const HOSTNAME = "hostthis";
 const STATE_KEY = "hostthis-tab:tailscale";
+const IMAGE_CACHE = "hostthis-tab-image";
 const CONFIG = "/opt/hostthis/bin/hostthis-config";
 // ?local: no tailnet, for trying the page (and testing it) on one machine.
 const local = new URLSearchParams(location.search).has("local");
 
 const $ = (id) => document.getElementById(id);
-const show = (...ids) => {
-  for (const s of document.querySelectorAll("main > section")) s.hidden = !ids.includes(s.id);
-};
-const bar = (text, state = "") => {
-  $("bar").hidden = false;
-  $("bar").className = `bar ${state}`;
-  $("bar-text").textContent = text;
-};
-const step = (id, state) => {
-  const order = ["step-boot", "step-tailnet", "step-stack"];
-  for (const s of order) $(s).classList.remove("active");
-  if (state === "active") $(id).classList.add("active");
-  if (state === "done") $(id).classList.add("done");
-};
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+const mb = (n) => (n / 1e6).toFixed(1);
 
 // The guest reaches nothing but the tailnet. Its other traffic would go to a
 // Wisp proxy, and this one does not exist: the backend only dials it when the
 // guest opens a connection, which then fails, and its DNS answers come from
 // the backend itself, so the tab talks to no one else.
 const OFFLINE = { kind: "wisp", servers: "wss://offline.invalid/" };
+
+// ---- the log: one line per stage, stamped with the time since the page began.
+// A line that updates (a download) restamps, so its clock runs while it works.
+
+const t0 = performance.now();
+
+function line(stage, text, cls = "") {
+  const el = document.createElement("div");
+  const stamp = document.createElement("span");
+  stamp.className = "t";
+  const name = document.createElement("span");
+  name.textContent = stage;
+  const body = document.createElement("span");
+  el.append(stamp, name, body);
+  $("log").append(el);
+  const set = (t, c = "") => {
+    stamp.textContent = `[${((performance.now() - t0) / 1000).toFixed(1).padStart(5)}s]`;
+    body.className = c;
+    body.replaceChildren(...(Array.isArray(t) ? t : [t]));
+  };
+  set(text, cls);
+  return { set };
+}
+
+function state(text, cls = "") {
+  $("state").textContent = text;
+  $("state").className = `center ${cls}`;
+}
+
+function fail(why) {
+  if (stopping) return;
+  line("error", why, "bad");
+  state("stopped", "bad");
+  $("ready").hidden = true;
+  $("restart").textContent = "retry";
+  $("again").hidden = false;
+}
 
 function savedState() {
   try {
@@ -46,6 +73,58 @@ const booting = new Promise((resolve) => (booted = resolve));
 let applied = null;
 let watching;
 let stopping = false;
+let firstUp;
+
+// ---- the image: fetched by the page, so the log can show its bytes, and kept
+// in the Cache Storage, so the next visit boots without downloading it again.
+// The kernel reads it through a blob: URL, which answers Range requests.
+
+async function loadImage() {
+  const url = new URL("hostthis.erofs", location.href).href;
+  const l = line("image", "checking");
+  try {
+    const head = await fetch(url, { method: "HEAD", cache: "no-cache" });
+    const version = head.headers.get("etag") ?? head.headers.get("last-modified") ?? head.headers.get("content-length");
+    const key = `${url}?v=${encodeURIComponent(version ?? "")}`;
+    const cache = await caches.open(IMAGE_CACHE);
+    const hit = await cache.match(key);
+    if (hit) {
+      const blob = await hit.blob();
+      l.set(`${mb(blob.size)} MB, from this browser's cache`, "ok");
+      return URL.createObjectURL(blob);
+    }
+    const started = performance.now();
+    const res = await fetch(url);
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    const total = Number(res.headers.get("content-length")) || 0;
+    const reader = res.body.getReader();
+    const chunks = [];
+    let got = 0;
+    let shown = 0;
+    for (;;) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      chunks.push(value);
+      got += value.length;
+      if (performance.now() - shown > 100) {
+        shown = performance.now();
+        l.set(total ? `${mb(got)}/${mb(total)} MB` : `${mb(got)} MB`);
+      }
+    }
+    const blob = new Blob(chunks);
+    l.set(`${mb(blob.size)} MB in ${((performance.now() - started) / 1000).toFixed(1)}s`, "ok");
+    // Keep only this version.
+    for (const old of await cache.keys()) await cache.delete(old);
+    await cache.put(key, new Response(blob)).catch(() => {});
+    return URL.createObjectURL(blob);
+  } catch (e) {
+    // The kernel can still read the image from the server, range by range.
+    l.set(`read from the server as needed (${e?.message ?? e})`);
+    return url;
+  }
+}
+
+// ---- the machine
 
 // Runs hostthis-config as root, retrying while the guest's terminal service starts.
 async function config(...args) {
@@ -56,16 +135,28 @@ async function config(...args) {
       throw new Error(r.stderr.trim() || `exit ${r.exitCode}`);
     } catch (e) {
       if (i >= 30) throw e;
-      await new Promise((r) => setTimeout(r, 500));
+      await sleep(500);
     }
   }
 }
 
+const isUp = (s) => /worker=up/.test(s) && /ssh=up/.test(s);
+
+// Logs each service as it first answers, until both do.
 async function waitForStack() {
+  const seen = { worker: false, ssh: false };
   for (;;) {
     const s = await config("status").catch(() => "");
-    if (/worker=up/.test(s) && /ssh=up/.test(s)) return;
-    await new Promise((r) => setTimeout(r, 1000));
+    if (!seen.worker && /worker=up/.test(s)) {
+      seen.worker = true;
+      line("celld", "up on :80 (the Worker)", "ok");
+    }
+    if (!seen.ssh && /ssh=up/.test(s)) {
+      seen.ssh = true;
+      line("hostthisd", "up on :22 (ssh)", "ok");
+    }
+    if (seen.worker && seen.ssh) return;
+    await sleep(500);
   }
 }
 
@@ -75,10 +166,13 @@ async function useName(name, ...aliases) {
   if (applied === name) return;
   applied = name;
   await booting;
-  step("step-stack", "active");
-  await config("apex", name, ...aliases);
-  await waitForStack();
-  step("step-stack", "done");
+  await firstUp;
+  const current = await config("status").catch(() => "");
+  if (!current.includes(`apex=${name}`)) {
+    line("hostthis", `name ${name}; restarting the services`);
+    await config("apex", name, ...aliases);
+    await waitForStack();
+  }
   ready(name);
 }
 
@@ -92,112 +186,148 @@ function ready(name) {
   qr.make();
   $("qr").innerHTML = qr.createSvgTag({ cellSize: 4, margin: 0, scalable: true });
   $("leave").hidden = local;
-  show("ready");
-  bar(`Running in this tab at ${name}. Keep it open.`, "up");
+  line("ready", url, "ok");
+  $("ready").hidden = false;
+  state(`running: ${name}`, "up");
   watch();
 }
 
-// The status bar follows the stack for as long as the tab runs.
+// The title follows the services for as long as the tab runs.
 function watch() {
+  let up = true;
   watching = setInterval(async () => {
-    const s = await config("status").catch(() => "");
-    if (/worker=up/.test(s) && /ssh=up/.test(s)) {
-      bar(`Running in this tab at ${applied}. Keep it open.`, "up");
-    } else {
-      bar("hostthis is restarting in this tab", "");
-    }
+    const now = isUp(await config("status").catch(() => ""));
+    if (now === up) return;
+    up = now;
+    line("hostthis", now ? "up again" : "not answering; init restarts it", now ? "ok" : "bad");
+    state(now ? `running: ${applied}` : "restarting", now ? "up" : "bad");
   }, 10000);
 }
 
+let tsState = "";
+
 function onStatus(status) {
+  if (status.state !== tsState) {
+    tsState = status.state;
+    const said = {
+      starting: "starting",
+      "needs-login": "waiting for you to log in",
+      "needs-machine-auth": "waiting for an admin to approve this machine",
+      connecting: "connecting",
+      stopped: "stopped",
+      "logged-out": "logged out",
+    }[status.state];
+    if (status.state === "running" && status.name) {
+      line("tailscale", `joined as ${status.name.replace(/\.$/, "")}`, "ok");
+    } else if (said) {
+      line("tailscale", said);
+      if (status.state === "needs-login" || status.state === "needs-machine-auth") state("waiting for login");
+    }
+  }
   if (status.state === "running" && status.name) {
     const full = status.name.replace(/\.$/, "").toLowerCase();
     const short = full.split(".")[0];
-    // Status repeats while the node runs; only a new name needs setting up.
-    if (applied === short) return;
-    step("step-tailnet", "done");
-    show("progress");
     useName(short, ...(full === short ? [] : [full])).catch((e) => fail(String(e?.message ?? e)));
-  } else if (status.state === "needs-machine-auth") {
-    bar("Waiting for an admin to approve this machine in Tailscale");
   }
+}
+
+function onLogin(url) {
+  // A link, never opened for the visitor.
+  const a = document.createElement("a");
+  a.href = url;
+  a.target = "_blank";
+  a.rel = "noopener";
+  a.textContent = "log in to Tailscale";
+  line("tailscale", [a, " (opens a new tab)"]);
 }
 
 // Leave the tailnet now (the node key is expired at control, so the node goes
 // at once rather than when Tailscale notices it is gone), and stop.
 async function disconnect() {
   $("disconnect").disabled = true;
-  bar("Disconnecting", "");
   stopping = true;
+  state("disconnecting");
+  line("tailscale", "logging out");
   try {
     await vm.tailscale?.logout();
+    line("tailscale", "logged out; the node has left your tailnet", "ok");
   } finally {
     localStorage.removeItem(STATE_KEY);
     clearInterval(watching);
     // A clean power-off, so the data disk is left consistent; stop() if it hangs.
     vm.exec("/sbin/poweroff", [], { user: "root" }).catch(() => {});
-    const timeout = new Promise((r) => setTimeout(r, 15000, "timeout"));
+    const timeout = sleep(15000).then(() => "timeout");
     if ((await Promise.race([vm.exited, timeout])) === "timeout") await vm.stop();
-    show("disconnected");
-    bar("Disconnected. Not running.", "down");
+    line("machine", "powered off; pastes kept in this browser", "ok");
+    $("ready").hidden = true;
+    $("restart").textContent = "connect";
+    $("again").hidden = false;
+    state("disconnected");
   }
 }
 
-function fail(why) {
-  if (stopping) return;
-  $("failed-why").textContent = why;
-  show("failed");
-  bar("Stopped", "down");
-}
-
 async function start(authKey) {
-  show("progress");
-  step("step-boot", "active");
-  bar("Starting in this tab");
-  window.addEventListener("beforeunload", (e) => e.preventDefault());
+  $("synopsis").hidden = true;
+  $("status").hidden = false;
+  state("booting");
+  window.addEventListener("beforeunload", (e) => {
+    if (!stopping) e.preventDefault();
+  });
 
+  const distro = await loadImage();
   const tailscale = local ? undefined : {
     hostname: HOSTNAME,
     state: savedState(),
     authKey: authKey || undefined,
   };
+  let kernelLine;
   vm = await createKernel({
     // The kernel runs in a worker, so the page stays responsive.
     worker: true,
-    // The whole image in one streaming request at open: boot reads much of
-    // it, and lazy reads would each be a round trip.
-    distro: { kind: "http", url: new URL("hostthis.erofs", location.href).href, prefetch: Number.MAX_SAFE_INTEGER },
+    // Read whole at open: boot reads much of it, and from a blob: URL it costs
+    // a copy, not a download.
+    distro: { kind: "http", url: distro, prefetch: Number.MAX_SAFE_INTEGER },
     disks: [{ kind: "data", template: "bundled", name: "hostthis" }],
     net: { kind: "net", backend: OFFLINE, tailscale },
     onTailscale: (e) => {
       if (e.type === "state") localStorage.setItem(STATE_KEY, JSON.stringify(e.state));
-      if (e.type === "authurl") {
-        // Shown as a link, never opened for the visitor.
-        $("login-link").href = e.url;
-        show("login", "progress");
-      }
+      if (e.type === "authurl") onLogin(e.url);
       if (e.type === "status") onStatus(e.status);
     },
     memoryMiB: 768,
-    onProgress: (p) => ($("step-boot").textContent = `Boot the machine (${p.stage})`),
+    onProgress: (p) => {
+      if (p.stage === "download" && p.what === "kernel") {
+        kernelLine ??= line("kernel", "");
+        const n = p.total ? `${mb(p.loaded)}/${mb(p.total)} MB` : `${mb(p.loaded)} MB`;
+        kernelLine.set(p.done ? `${mb(p.loaded)} MB` : n, p.done ? "ok" : "");
+      } else if (p.stage === "compiled") {
+        line("kernel", `compiled in ${Math.round(p.ms)} ms`, "ok");
+      } else if (p.stage === "memory") {
+        line("memory", "768 MiB");
+      } else if (p.stage === "start") {
+        line("linux", "starting");
+      }
+    },
   });
   window.hostthisTab = { vm };
-  vm.exited.then((r) => fail(`The machine exited (${r.kind ?? r.code}). Your pastes are kept.`));
-  $("step-boot").textContent = "Boot the machine";
-  step("step-boot", "done");
-  step(local ? "step-stack" : "step-tailnet", "active");
+  vm.exited.then((r) => fail(`the machine exited (${r.kind ?? r.code}); pastes kept`));
+  line("linux", "running; init starts celld and hostthisd", "ok");
+  firstUp = waitForStack();
   booted();
   if (local) {
-    step("step-tailnet", "done");
+    line("tailscale", "skipped (?local)");
     await useName(HOSTNAME);
   }
 }
 
 async function main() {
+  $("restart").onclick = () => location.reload();
   const support = await checkSupport();
   if (!support.ok) {
-    $("unsupported-why").textContent = support.problems.join(" ");
-    show("unsupported");
+    $("status").hidden = false;
+    line("browser", support.problems.join(" "), "bad");
+    line("browser", "needs Chrome or Edge 137+, Firefox 153+ or Safari 27+", "bad");
+    state("unsupported", "bad");
     return;
   }
   // One tab owns the data disk.
@@ -208,22 +338,34 @@ async function main() {
     });
   });
   if (!held) {
-    fail("hostthis is already running in another tab of this browser. Use that one.");
+    $("status").hidden = false;
+    fail("already running in another tab of this browser; use that one");
     return;
   }
-  $("reload").onclick = () => location.reload();
-  $("reconnect").onclick = () => location.reload();
   $("disconnect").onclick = () => disconnect().catch((e) => fail(String(e?.message ?? e)));
-  const go = () => start($("authkey").value.trim()).catch((e) => fail(String(e?.message ?? e)));
+  const go = (key = "") => start(key).catch((e) => fail(String(e?.message ?? e)));
   // Back with a saved node (or testing locally): no need to ask again.
   if (local || savedState()) {
     go();
     return;
   }
-  show("intro");
-  $("connect").onclick = () => {
-    $("connect").disabled = true;
-    go();
+  $("synopsis").hidden = false;
+  $("connect").onclick = () => go();
+  const withKey = () => {
+    const key = $("authkey").value.trim();
+    if (key) go(key);
+    else $("authkey").focus();
+  };
+  $("connect-key").onclick = () => {
+    if ($("authkey").hidden) {
+      $("authkey").hidden = false;
+      $("authkey").focus();
+    } else {
+      withKey();
+    }
+  };
+  $("authkey").onkeydown = (e) => {
+    if (e.key === "Enter") withKey();
   };
 }
 
