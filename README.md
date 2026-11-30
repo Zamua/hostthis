@@ -15,7 +15,8 @@ ssh hostthis.dev <command> [<args>]
 ## DESCRIPTION
 
 Renders HTML, Markdown, diffs, Mermaid, PDF, CSV, JSON, folded stacks (flame
-graph), NDJSON logs and plain text at a random subdomain. A gzip-tar is a
+graph), NDJSON logs and plain text at a random URL,
+`https://<slug>.hostthis.dev`. A gzip-tar is a
 static site. No signup: your ssh key is your identity, and only it can change
 what it uploaded. Everything persists until you delete it.
 
@@ -94,8 +95,8 @@ grep -vFxf held local | cut -c67- | tar czf - -C dist -T - .hostthis-keep | ssh 
 
 ## PERSISTENCE
 
-Key-value rooms at `https://<slug>.hostthis.dev/api/`, on your page's own origin
-(not the apex). No auth: a room id, issued by POST, is the only key. Rooms are
+Key-value rooms at `https://<slug>.hostthis.dev/api/`, under your page's own
+URL. No auth: a room id, issued by POST, is the only key. Rooms are
 deleted with their site.
 
 ```

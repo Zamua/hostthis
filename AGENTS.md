@@ -80,6 +80,18 @@ fix(http): set Content-Disposition: attachment on unknown content types
 docs(spec): clarify version pinning for keyed pastes
 ```
 
+### Docs parity
+
+`README.md`, `web/landing.html` (the apex page) and `web/llms.txt` (for
+agents) describe the same service in three voices, so they carry the same
+sections in the same order. A change to one section's content goes to all
+three in the same commit. `TestDocsCarryTheSameSections`
+(`cmd/hostthisd/pages_test.go`) fails when a heading is missing or extra in
+any of them; an intentional difference goes in its allowlist with a reason.
+The landing and llms.txt are templates (`{{APEX}}`, `{{SCHEME}}`,
+`{{PASTE_URL}}`), so they read right for every deployment, path mode
+included; the README names the public instance.
+
 ## Engineering principles
 
 Standing design rules for this codebase. They bind every change; a PR that

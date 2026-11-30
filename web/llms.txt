@@ -2,14 +2,72 @@
 
 > hostthis is a free drop service, driven entirely over SSH. Pipe in a document or a static site and get back a public link. There is no account and no login: your SSH key is your identity.
 
-## How to use it
+## Synopsis
 
-- Paste a document (Markdown, HTML, a diff, CSV, JSON, a PDF and more), rendered as a page: `cat notes.md | ssh {{APEX}}`
-- Host a static site from a gzip tarball, with SPA fallback: `tar czf - dist/ | ssh {{APEX}}`
-- Redeploy in place, keeping the same link: `tar czf - dist/ | ssh {{APEX}} <slug>`
+- Paste a document, rendered as a page: `cat notes.md | ssh -T {{APEX}}`
+- Host a static site from a gzip tarball, with SPA fallback: `tar czf - dist/ | ssh -T {{APEX}}`
+- Redeploy in place, keeping the same link: `tar czf - dist/ | ssh -T {{APEX}} <slug>`
 - See every command: `ssh {{APEX}} help`
 
-Each upload answers with a `{{PASTE_URL}}` URL. Links are unlisted but public: anyone with the link can open it.
+## Description
+
+Renders HTML, Markdown, diffs, Mermaid, PDF, CSV, JSON, folded stacks (flame graph), NDJSON logs and plain text. Each upload answers with a `{{PASTE_URL}}` URL. Links are unlisted but public: anyone with the link can open it. Only the uploading SSH key can change what it uploaded. Everything persists until deleted.
+
+## Upload
+
+`cat <file> | ssh -T {{APEX}} [<slug>] [-- --name "<label>"] [-- --type <kind>]`. With a slug, the upload is a new version at the same URL. `--type` forces the renderer: html, markdown, diff, mermaid, pdf, csv, json, flamegraph, log, text.
+
+## Commands
+
+`ssh {{APEX}} <command>`: list, whoami, get, url, qr, rename, versions, pin, unpin, delete, prune, have, pod. Most take `-o json`; `ssh {{APEX}} help` describes each.
+
+## Links
+
+Append `?raw` to a page URL for the source bytes (fetching the page itself returns the renderer). Fragments address parts: `#<heading>`, `#page=3`, `#row=42`, `#L42-L48`.
+
+## Sites
+
+A gzip tarball is a static site: a missing extensionless path serves index.html, a root 404.html answers every missing path, one top-level directory is flattened, and a redeploy stores only changed files (`have <slug>` lists what is held).
+
+## Persistence
+
+Key-value rooms at `{{PASTE_URL}}/api/rooms`, under the page's own URL. No auth: a room id, issued by `POST /api/rooms`, is the only key. `GET`, `PUT` and `DELETE /api/rooms/<id>/<key>`. 256 KiB and 256 keys per room.
+
+## Websockets
+
+`GET /api/rooms/<id>/ws` streams the room's changes and relays clients' own frames to the other clients, unstored. Send `{"type":"ping"}` every 20 s.
+
+## WebRTC
+
+Signal peer connections over the room socket. `GET /api/rooms/<id>/ice` returns `iceServers` for `RTCPeerConnection`.
+
+## Push
+
+Web push per room: `GET /api/push/key` for the VAPID key, then `/api/rooms/<id>/push/subscriptions` and `/api/rooms/<id>/push/schedule`.
+
+## Pods
+
+`ssh {{APEX}} pod link <webid>` keeps new uploads' bytes in the user's own Solid pod. A person must approve it in a browser; an agent cannot.
+
+## Self-hosting
+
+In a browser tab: https://unkernel.hostthis.dev runs a private hostthis in the tab, on the user's own Tailscale network. Traditional: run hostthisd and the Worker from https://github.com/Zamua/hostthis (`docker compose up --build` for local use; production needs a wildcard domain).
+
+## Limits
+
+1 GiB per key and 10 MiB per paste, after compression; 1 GiB per site, unpacked.
+
+## Exit status
+
+0 ok, 1 error, 2 usage, 3 no ssh key, 4 not found, 6 rate limited, 7 banned, 8 refused by screening, 9 key at its upload limit.
+
+## Environment
+
+`NO_COLOR` or `TERM=dumb` disables color.
+
+## License
+
+MIT.
 
 ## Acceptable use
 
