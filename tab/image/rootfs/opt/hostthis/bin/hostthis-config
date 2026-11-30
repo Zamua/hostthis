@@ -1,0 +1,27 @@
+#!/bin/sh
+# hostthis-config apex NAME   set the host name devices use; restarts both services
+# hostthis-config status      one line: whether the Worker and the SSH listener answer
+set -eu
+state=/data/hostthis
+case "${1:-}" in
+apex)
+  name=${2:?usage: hostthis-config apex NAME}
+  case "$name" in *[!a-z0-9.-]*|'') echo "not a host name: $name" >&2; exit 2 ;; esac
+  mkdir -p "$state"
+  [ "$(cat "$state/apex" 2>/dev/null)" = "$name" ] && exit 0
+  printf '%s\n' "$name" > "$state/apex"
+  # init respawns both with the new name.
+  pkill -f '^/opt/hostthis/bin/hostthisd' || true
+  pkill -f '^/opt/hostthis/bin/celld' || true
+  ;;
+status)
+  worker=down ssh=down
+  wget -q -O /dev/null http://127.0.0.1:80/healthz 2>/dev/null && worker=up
+  netstat -ltn 2>/dev/null | grep -q ':22 ' && ssh=up
+  echo "worker=$worker ssh=$ssh apex=$(cat "$state/apex" 2>/dev/null || echo hostthis)"
+  ;;
+*)
+  echo "usage: hostthis-config apex NAME | status" >&2
+  exit 2
+  ;;
+esac

@@ -1,0 +1,37 @@
+#!/bin/sh
+# hostthis-run celld|hostthisd: one service in the foreground; init respawns
+# it when it exits. State lives on the data disk under /data/hostthis.
+set -eu
+state=/data/hostthis
+mkdir -p "$state/celld" "$state/daemon" /run/hostthis
+log=/run/hostthis/$1.log
+
+# One token between hostthisd and the Worker, made on the first boot.
+if [ ! -s "$state/token" ]; then
+  od -An -tx1 -N24 /dev/urandom | tr -d ' \n' > "$state/token.new"
+  mv "$state/token.new" "$state/token"
+fi
+token=$(cat "$state/token")
+# The host name devices reach this instance by (hostthis-config apex NAME).
+apex=$(cat "$state/apex" 2>/dev/null || echo hostthis)
+
+case "$1" in
+celld)
+  printf '%s\n' "HOSTTHIS_WORKER_TOKEN=$token" "HOSTTHIS_APEX_DOMAIN=$apex" \
+    HOSTTHIS_URL_MODE=path HOSTTHIS_PUBLIC_SCHEME=http > /run/hostthis/dev.vars
+  cd /opt/hostthis/worker
+  exec /opt/hostthis/bin/celld dev --no-watch --logs --host 0.0.0.0 --port 80 >"$log" 2>&1
+  ;;
+hostthisd)
+  until wget -q -O /dev/null http://127.0.0.1:80/healthz 2>/dev/null; do sleep 0.5; done
+  export HOSTTHIS_SSH_ADDR=:22 HOSTTHIS_HTTP_ADDR=127.0.0.1:8080 HOSTTHIS_METRICS_ADDR=127.0.0.1:9091 \
+    HOSTTHIS_URL_MODE=path HOSTTHIS_PUBLIC_SCHEME=http HOSTTHIS_APEX_DOMAIN="$apex" \
+    HOSTTHIS_DATA_DIR="$state/daemon" HOSTTHIS_WORKER_ENDPOINT=http://127.0.0.1:80 \
+    HOSTTHIS_WORKER_TOKEN="$token"
+  exec /opt/hostthis/bin/hostthisd >"$log" 2>&1
+  ;;
+*)
+  echo "usage: hostthis-run celld|hostthisd" >&2
+  exit 2
+  ;;
+esac

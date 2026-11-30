@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>hostthis in a tab</title>
+<link rel="stylesheet" href="style.css">
+<script type="module" src="app.js"></script>
+</head>
+<body>
+<div id="bar" class="bar" hidden>
+  <span class="dot"></span>
+  <span id="bar-text">Starting in this tab</span>
+</div>
+<main>
+  <header>
+    <div class="tag">Self-hosted, in this tab</div>
+    <h1>hostthis</h1>
+  </header>
+
+  <section id="unsupported" hidden>
+    <h2>This browser cannot run it</h2>
+    <p id="unsupported-why" class="muted"></p>
+    <p>It needs a current Chrome or Edge (137 or later), Firefox 153 or later, or Safari 27 or later.</p>
+  </section>
+
+  <section id="intro" hidden>
+    <p>This page boots a small Linux machine inside this tab and runs your own copy of hostthis in it: the SSH paste service and the web pages it serves.</p>
+    <ul class="facts">
+      <li><strong>Private.</strong> It joins your Tailscale network, so only your devices can reach it. Nothing is published on the internet.</li>
+      <li><strong>Only while this tab is open.</strong> Close the tab or let the device sleep, and it stops. Open the page again and it comes back with your pastes.</li>
+      <li><strong>Stored in this browser.</strong> Pastes live in this site's browser storage. Clearing the site's data deletes them.</li>
+      <li><strong>One address for every paste.</strong> All pastes share one web address, so an HTML paste can read the others. Paste only what you would show anyone on your tailnet.</li>
+    </ul>
+    <button id="connect" class="primary">Connect to my tailnet</button>
+    <details class="advanced">
+      <summary>Use an auth key instead</summary>
+      <p class="muted">A pre-auth key from the Tailscale admin console skips the login. It is used once and kept only in this browser.</p>
+      <input id="authkey" type="password" autocomplete="off" spellcheck="false" placeholder="tskey-auth-...">
+    </details>
+  </section>
+
+  <section id="login" hidden>
+    <h2>Log in to Tailscale</h2>
+    <p>Approve this machine in your tailnet. The link opens Tailscale's login in a new tab.</p>
+    <a id="login-link" class="primary" target="_blank" rel="noopener">Open the Tailscale login</a>
+    <p class="muted">The machine keeps booting while you log in.</p>
+  </section>
+
+  <section id="progress" hidden>
+    <ol class="steps">
+      <li id="step-boot">Boot the machine</li>
+      <li id="step-tailnet">Join your tailnet</li>
+      <li id="step-stack">Start hostthis</li>
+    </ol>
+  </section>
+
+  <section id="ready" hidden>
+    <h2>Ready at <span class="name"></span></h2>
+    <p>From any device on your tailnet:</p>
+    <pre><code>cat notes.md | ssh <span class="name"></span></code></pre>
+    <pre><code>tar czf - dist/ | ssh <span class="name"></span></code></pre>
+    <p>Pastes open at <a id="http-link" target="_blank" rel="noopener"></a>.</p>
+    <div class="qr">
+      <div id="qr"></div>
+      <p class="muted">Scan on your phone (Tailscale on) to open this instance.</p>
+    </div>
+  </section>
+
+  <section id="failed" hidden>
+    <h2>It stopped</h2>
+    <p id="failed-why" class="muted"></p>
+    <button id="reload">Start again</button>
+  </section>
+</main>
+</body>
+</html>
