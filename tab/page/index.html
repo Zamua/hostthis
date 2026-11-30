@@ -27,15 +27,16 @@
   <section id="intro" hidden>
     <p>This page boots a small Linux machine inside this tab and runs your own copy of hostthis in it: the SSH paste service and the web pages it serves.</p>
     <ul class="facts">
-      <li><strong>Private.</strong> It joins your Tailscale network, so only your devices can reach it. Nothing is published on the internet.</li>
+      <li><strong>Private.</strong> It joins your Tailscale network, so only your devices can reach it. Nothing is published on the internet. It has no internet access of its own: it talks only over your tailnet.</li>
       <li><strong>Only while this tab is open.</strong> Close the tab or let the device sleep, and it stops. Open the page again and it comes back with your pastes.</li>
       <li><strong>Stored in this browser.</strong> Pastes live in this site's browser storage. Clearing the site's data deletes them.</li>
       <li><strong>One address for every paste.</strong> All pastes share one web address, so an HTML paste can read the others. Paste only what you would show anyone on your tailnet.</li>
     </ul>
     <button id="connect" class="primary">Connect to my tailnet</button>
+    <p class="muted">You log in to Tailscale, and this tab joins as a device of your own account, with the access your devices normally have on your tailnet.</p>
     <details class="advanced">
       <summary>Use an auth key instead</summary>
-      <p class="muted">A pre-auth key from the Tailscale admin console skips the login. It is used once and kept only in this browser.</p>
+      <p class="muted">A pre-auth key from the Tailscale admin console skips the login. Give it a tag, and the tab gets only what your access rules allow that tag: none at all, unless a rule names it. Your devices still reach it. The key is used once and kept only in this browser.</p>
       <input id="authkey" type="password" autocomplete="off" spellcheck="false" placeholder="tskey-auth-...">
     </details>
   </section>
@@ -65,6 +66,16 @@
       <div id="qr"></div>
       <p class="muted">Scan on your phone (Tailscale on) to open this instance.</p>
     </div>
+    <div id="leave" class="leave">
+      <button id="disconnect">Disconnect from my tailnet</button>
+      <p class="muted">Disconnecting removes this tab from your tailnet now and stops it. Your pastes stay in this browser; connecting again needs a new login.</p>
+    </div>
+  </section>
+
+  <section id="disconnected" hidden>
+    <h2>Disconnected</h2>
+    <p class="muted">This tab has left your tailnet and stopped. Your pastes are kept in this browser.</p>
+    <button id="reconnect" class="primary">Connect again</button>
   </section>
 
   <section id="failed" hidden>
