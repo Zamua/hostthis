@@ -151,7 +151,7 @@ const ADMIN_SCOPE = {
   paste: ["remove"],
   denylist: ["add", "remove"],
   purge: ["enqueue"],
-  abuse: ["quarantine", "release", "room-delete", "ban-owner", "unban-owner"],
+  abuse: ["quarantine", "release", "room-delete", "ban-key", "ban-owner", "unban-owner"],
 };
 
 // Exported for the test that holds each name to its cell's op table.

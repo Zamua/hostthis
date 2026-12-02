@@ -181,7 +181,7 @@ test("the admin token adds the abuse actions, the denylist and a takedown's dele
     assert.notEqual(res.status, 401, `${method} ${path}`);
   }
   // The abuse routes authenticate here and validate their own bodies after.
-  for (const path of ["/abuse/quarantine", "/abuse/release", "/abuse/room-delete", "/abuse/ban-owner", "/abuse/unban-owner"]) {
+  for (const path of ["/abuse/quarantine", "/abuse/release", "/abuse/room-delete", "/abuse/ban-key", "/abuse/ban-owner", "/abuse/unban-owner"]) {
     assert.notEqual((await call(e([]), path, { method: "POST", token: ADMIN, body: "{}" })).status, 401, path);
   }
   const refused = [
