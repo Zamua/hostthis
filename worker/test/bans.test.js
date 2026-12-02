@@ -125,7 +125,7 @@ test("unban releases only the ban's own quarantines and lifts the key", async ()
   const { body: { banId } } = await call(w.abuse, "banowner", { slug: "aaaa2345", reason: "x", actor: "operator", now: NOW });
   await w.runAlarms(NOW + 60_000);
   const un = await call(w.abuse, "unbanowner", { banId, actor: "operator", now: NOW + 60_000 });
-  assert.deepEqual(un.body, { banId, released: 1 });
+  assert.deepEqual(un.body, { banId, released: 1, slugs: ["aaaa2345"] });
   await w.runAlarms(NOW + 10 * DAY);
   assert.equal(await publicFound(w.pastes.get("aaaa2345")), true);
   assert.equal(await publicFound(w.pastes.get("bbbb2345")), false);
@@ -288,4 +288,52 @@ test("purges a ban could not queue are offered again until the queue takes them"
   queue.down = false;
   await w.runAlarms(NOW + 10 * 60_000);
   assert.deepEqual(queue.asked, [{ slugs: ["aaaa2345"], urgent: true }]);
+});
+
+test("a key ban takes every slug of the owner down with the key, audits each, and never deletes", async () => {
+  const w = world();
+  await w.add(OWNER, "aaaa2345");
+  await w.add(OWNER, "bbbb2345");
+  await w.add(OTHER, "cccc2345");
+  await call(w.abuse, "quarantine", { slug: "bbbb2345", reason: "phishing", actor: "operator", now: NOW - 1 });
+  const ban = await call(w.abuse, "bankey", { slug: "aaaa2345", reason: "2 quarantines", actor: "watcher", now: NOW });
+  assert.equal(ban.status, 200);
+  assert.equal(ban.body.banned, true);
+  assert.deepEqual(ban.body.slugs, ["aaaa2345", "bbbb2345"]);
+  assert.deepEqual((await call(w.denylist, "list")).body.entries.map((e) => e.entry), [FP]);
+  await w.runAlarms(NOW + 60_000);
+  assert.equal(await publicFound(w.pastes.get("aaaa2345")), false);
+  assert.equal(await publicFound(w.pastes.get("cccc2345")), true, "another owner's slug stays up");
+  const steps = (await call(w.abuse, "audit")).body.entries.filter((e) => e.actor === `ban:${ban.body.banId}`);
+  assert.deepEqual(steps.map((e) => [e.action, e.target]), [["quarantine", "aaaa2345"]]);
+  const [record] = (await call(w.abuse, "bans")).body.bans;
+  assert.deepEqual([record.deleteAfter, record.state, record.taken], [null, "active", ["aaaa2345"]]);
+
+  // A slug made in the admission race is caught by the sweep, and the alarm
+  // goes quiet once the sweeps end; nothing is ever deleted.
+  await w.add(OWNER, "dddd2345");
+  await w.runAlarms(NOW + 2 * DAY);
+  assert.equal(await publicFound(w.pastes.get("dddd2345")), false);
+  assert.equal(w.storage.alarm === null || w.storage.alarm <= NOW + 2 * DAY, true);
+  await w.runAlarms(NOW + 30 * DAY);
+  assert.equal((await call(w.pastes.get("aaaa2345"), "operatorrow")).status, 200);
+  assert.deepEqual(w.deleted, []);
+
+  // Undoing it releases exactly what it took down, and says which.
+  const un = await call(w.abuse, "unbanowner", { banId: ban.body.banId, actor: "operator", now: NOW + 30 * DAY });
+  assert.deepEqual(un.body.slugs, ["aaaa2345", "dddd2345"]);
+  await w.runAlarms(NOW + 31 * DAY);
+  assert.equal(await publicFound(w.pastes.get("aaaa2345")), true);
+  assert.equal(await publicFound(w.pastes.get("bbbb2345")), false, "its own quarantine stays");
+  assert.deepEqual((await call(w.denylist, "list")).body.entries, []);
+});
+
+test("a key ban of an owner already under an owner ban adds no second record", async () => {
+  const w = world();
+  await w.add(OWNER, "aaaa2345");
+  const owner = await call(w.abuse, "banowner", { slug: "aaaa2345", reason: "x", actor: "operator", now: NOW });
+  const key = await call(w.abuse, "bankey", { identity: FP, reason: "again", actor: "operator", now: NOW + 1 });
+  assert.equal(key.status, 200);
+  assert.equal(key.body.banId, owner.body.banId);
+  assert.equal((await call(w.abuse, "bans")).body.bans.length, 1);
 });

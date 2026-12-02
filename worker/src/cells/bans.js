@@ -11,6 +11,9 @@ const BAN_BY_OWNER = "bo:";
 const DAY_MS = 86_400_000;
 const FIRST_SWEEP_MS = 60_000;
 const SWEEP_EVERY_MS = 3_600_000;
+// A key ban deletes nothing, so after this it stops sweeping: the key has been
+// refused at every replica for long before, and nothing new can appear.
+const KEY_BAN_SWEEP_MS = DAY_MS;
 // How long before purges that could not be queued are offered again.
 const REQUEUE_MS = 15_000;
 const QUARANTINE_BATCH = 10;
@@ -65,10 +68,12 @@ export async function clearOpenBan(storage, ownerHash) {
   await storage.delete(BAN_BY_OWNER + ownerHash);
 }
 
+// retentionDays null is a key ban: the owner's slugs are taken down with the
+// key and never deleted (deleteAfter null).
 export async function createBan(storage, { banId, ownerHash, identity, reason, now, retentionDays, slugs }) {
   const record = {
     banId, owner: ownerHash, identity, reason, at: now,
-    deleteAfter: now + retentionDays * DAY_MS,
+    deleteAfter: retentionDays === null ? null : now + retentionDays * DAY_MS,
     state: "active",
     slugs: Object.fromEntries(slugs.map((s) => [s, "pending"])),
     nextSweep: now + FIRST_SWEEP_MS,
@@ -88,9 +93,16 @@ export function summary(record) {
     deleteAfter: record.deleteAfter, state: record.state,
     slugs: Object.keys(record.slugs).length,
     quarantined: (counts.banned ?? 0) + (counts.own ?? 0),
+    taken: takenSlugs(record),
     deleted: counts.deleted ?? 0,
     failed: Object.entries(record.slugs).filter(([, s]) => s === "failed").map(([slug]) => slug),
   };
+}
+
+// The slugs this ban itself took down (not those already quarantined on their
+// own), which an unban releases.
+export function takenSlugs(record) {
+  return Object.keys(record.slugs).filter((s) => record.slugs[s] === "banned").sort();
 }
 
 // Quarantines up to a batch of pending slugs; returns the slugs to purge.
@@ -118,6 +130,7 @@ async function quarantinePending(cell, record, now) {
     }
     record.slugs[slug] = "banned";
     await cell.indexQuarantine(slug, { owner: record.identity, reason, actor: `ban:${record.banId}`, at: now });
+    await cell.recordBanStep(record, "quarantine", slug, now, reason);
     purge.push(slug);
   }
   return purge;
@@ -187,6 +200,7 @@ async function releaseBatch(cell, record) {
         continue;
       }
       await cell.unindexQuarantine(slug);
+      await cell.recordBanStep(record, "release", slug, cell.now());
       purge.push(slug);
     }
     record.slugs[slug] = "released";
@@ -200,16 +214,20 @@ export async function advance(cell, record, now) {
   record.repurge = [];
   let fresh = [];
   let next = null;
-  if (record.state === "active" && now >= record.deleteAfter) {
+  const deleting = record.deleteAfter !== null;
+  if (record.state === "active" && deleting && now >= record.deleteAfter) {
     record.state = "deleting";
   }
   if (record.state === "active") {
-    if (now >= record.nextSweep) {
+    const sweeping = deleting || record.nextSweep <= record.at + KEY_BAN_SWEEP_MS;
+    if (sweeping && now >= record.nextSweep) {
       await sweep(cell, record, now);
     }
     fresh = await quarantinePending(cell, record, now);
     const pendingLeft = Object.values(record.slugs).includes("pending");
-    next = Math.min(pendingLeft ? now + CONTINUE_MS : record.nextSweep, record.deleteAfter);
+    const sweepAgain = deleting || record.nextSweep <= record.at + KEY_BAN_SWEEP_MS ? record.nextSweep : null;
+    const wake = pendingLeft ? now + CONTINUE_MS : sweepAgain;
+    next = deleting ? Math.min(wake, record.deleteAfter) : wake;
   } else if (record.state === "deleting") {
     const { purge: gone, more } = await deleteBatch(cell, record);
     purge.push(...gone);
