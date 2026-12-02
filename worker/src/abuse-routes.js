@@ -10,6 +10,7 @@ export const ROUTES = {
     "/abuse/list": { op: "list" },
     "/abuse/audit": { op: "audit" },
     "/abuse/room-delete": { op: "roomdelete", fields: ["app", "room"] },
+    "/abuse/ban-key": { op: "bankey", fields: ["identity", "slug", "reason"] },
     "/abuse/ban-owner": { op: "banowner", fields: ["identity", "slug", "reason", "retentionDays"] },
     "/abuse/unban-owner": { op: "unbanowner", fields: ["banId"] },
     "/abuse/bans": { op: "bans" },

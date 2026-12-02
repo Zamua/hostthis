@@ -70,6 +70,8 @@ function abuseWorld({ protectedOwners = "" } = {}) {
   const env = {
     PASTES: ns((slug) => pastes.get(slug) ?? new Paste(state(new FakeStorage()))),
     DENYLIST: ns(() => denylist),
+    // A key ban lists the owner's slugs to take them down; none here.
+    IDENTITY: ns(() => ({ fetch: async () => Response.json([]) })),
     HOSTTHIS_PROTECTED_OWNERS: protectedOwners,
   };
   return { abuse: new Abuse(state(new FakeStorage()), env), pastes, denylist };

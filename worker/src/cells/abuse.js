@@ -1,5 +1,7 @@
 import { cellRoute } from "./image.js";
-import { BAN, RETENTION_DAYS, advance, clearOpenBan, createBan, openBanId, ownerNetworks, ownerSlugs, summary } from "./bans.js";
+import {
+  BAN, RETENTION_DAYS, advance, clearOpenBan, createBan, openBanId, ownerNetworks, ownerSlugs, summary, takenSlugs,
+} from "./bans.js";
 import { dispatch, mutation, read } from "./ops.js";
 
 // The ABUSE cell (docs/SPEC.md "Quarantine"): serializes quarantine, release
@@ -81,6 +83,12 @@ export class Abuse {
       at: body.now, actor: body.actor, action: ACTIONS[body.op], target, reason: body.reason ?? "", outcome, ...extra,
     });
     await this.state.storage.put("audit", log.slice(-AUDIT_MAX));
+  }
+
+  // One slug a ban took down or released, in the audit log under the ban's
+  // own actor, so the trail shows each one.
+  async recordBanStep(record, op, slug, now, reason = record.reason) {
+    await this.record({ op, actor: `ban:${record.banId}`, now, reason }, slug, "ok", { owner: record.owner, banId: record.banId });
   }
 
   // Accepted watcher actions of one kind in the hour before now.
@@ -177,8 +185,22 @@ export class Abuse {
     if (refused) {
       return refused;
     }
-    await this.record(body, fp, "ok");
-    return Response.json({ identity: fp, banned: true });
+    // The owner's slugs go down with the key (a key ban: never deleted), unless
+    // an open ban already holds them.
+    const identity = `key:${fp}`;
+    const hash = await ownerHash(identity);
+    let banId = await openBanId(this.state.storage, hash);
+    let slugs = [];
+    if (!banId) {
+      slugs = await ownerSlugs(this.env, identity);
+      banId = `${hash}-${body.now.toString(36)}`;
+      await createBan(this.state.storage, {
+        banId, ownerHash: hash, identity, reason: body.reason, now: body.now, retentionDays: null, slugs,
+      });
+      await this.schedule(body.now);
+    }
+    await this.record(body, fp, "ok", { banId, slugs: slugs.length });
+    return Response.json({ identity: fp, banned: true, banId, owner: hash, slugs: [...slugs].sort() });
   }
 
   // The key is named directly, or as the owner of a slug; a Response is a
@@ -283,9 +305,9 @@ export class Abuse {
       await clearOpenBan(this.state.storage, record.owner);
       await this.schedule(body.now);
     }
-    const released = Object.values(record.slugs).filter((s) => s === "banned").length;
-    await this.record(body, record.owner, "ok", { banId: record.banId, released });
-    return Response.json({ banId: record.banId, released });
+    const slugs = takenSlugs(record);
+    await this.record(body, record.owner, "ok", { banId: record.banId, released: slugs.length });
+    return Response.json({ banId: record.banId, released: slugs.length, slugs });
   }
 
   async bans() {
