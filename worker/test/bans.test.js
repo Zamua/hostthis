@@ -37,7 +37,7 @@ async function pasteCell(identity, slug) {
 
 // An Abuse cell over in-memory Paste and Denylist cells, a scripted owner
 // index, and a bucket that records prefix deletes.
-function world({ protectedOwners = "" } = {}) {
+function world({ protectedOwners = "", failDeletes = 0 } = {}) {
   const pastes = new Map();
   const index = new Map();
   const denylist = new Denylist(state(new FakeStorage()), denylistEnv());
@@ -53,7 +53,12 @@ function world({ protectedOwners = "" } = {}) {
     })),
     PAYLOADS: {
       list: async ({ prefix }) => ({ objects: [{ key: `${prefix}0` }], truncated: false }),
-      delete: async (keys) => { deleted.push(...keys); },
+      delete: async (keys) => {
+        if (failDeletes-- > 0) {
+          throw new Error("bucket unavailable");
+        }
+        deleted.push(...keys);
+      },
     },
     HOSTTHIS_PROTECTED_OWNERS: protectedOwners,
   };
@@ -336,4 +341,15 @@ test("a key ban of an owner already under an owner ban adds no second record", a
   assert.equal(key.status, 200);
   assert.equal(key.body.banId, owner.body.banId);
   assert.equal((await call(w.abuse, "bans")).body.bans.length, 1);
+});
+
+test("an upload delete that fails after the row is gone is retried, not dropped", async () => {
+  const w = world({ failDeletes: 1 });
+  await w.add(OWNER, "gone2345");
+  assert.equal((await call(w.abuse, "banowner", { identity: FP, reason: "spam", actor: "operator", now: NOW })).status, 200);
+  await w.runAlarms(NOW + 8 * DAY);
+  const [ban] = (await call(w.abuse, "bans")).body.bans;
+  assert.deepEqual([ban.state, ban.deleted, ban.failed], ["deleted", 1, []]);
+  assert.equal((await call(w.pastes.get("gone2345"), "operatorrow")).status, 404);
+  assert.deepEqual(w.deleted, [`uploads/${"a".repeat(32)}/0`]);
 });

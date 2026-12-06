@@ -146,26 +146,35 @@ async function sweep(cell, record, now) {
 }
 
 // Deletes as the owner's own delete would: the row, every version's upload
-// prefix, then the cached host.
-async function deleteSlug(env, slug, banId) {
-  const got = await pasteCall(env, slug, "operatorrow");
-  if (got.status === 404) {
-    return "deleted";
+// prefix, then the cached host. The upload ids are kept on the record from the
+// moment the row is gone until every prefix is deleted, since a retry can no
+// longer read them from the row: a failed prefix delete is retried, not lost.
+async function deleteSlug(env, slug, record) {
+  let uploads = record.uploads?.[slug];
+  if (!uploads) {
+    const got = await pasteCall(env, slug, "operatorrow");
+    if (got.status === 404) {
+      return "deleted";
+    }
+    if (!got.ok) {
+      return "failed";
+    }
+    const { row } = await got.json();
+    const res = await pasteCall(env, slug, "remove", {
+      createdAt: row.createdAt, generation: row.generation, identity: row.identity, opId: `ban:${record.banId}:${slug}`,
+    });
+    const answer = await res.json().catch(() => ({}));
+    if (!res.ok || !answer.removed) {
+      return "failed";
+    }
+    uploads = [...(answer.uploads ?? [])];
+    record.uploads = { ...record.uploads, [slug]: uploads };
   }
-  if (!got.ok) {
-    return "failed";
+  while (uploads.length > 0) {
+    await deleteUploadPrefix(env, `uploads/${uploads[0]}/`);
+    uploads.shift();
   }
-  const { row } = await got.json();
-  const res = await pasteCall(env, slug, "remove", {
-    createdAt: row.createdAt, generation: row.generation, identity: row.identity, opId: `ban:${banId}:${slug}`,
-  });
-  const answer = await res.json().catch(() => ({}));
-  if (!res.ok || !answer.removed) {
-    return "failed";
-  }
-  for (const upload of answer.uploads ?? []) {
-    await deleteUploadPrefix(env, `uploads/${upload}/`);
-  }
+  delete record.uploads[slug];
   return "deleted";
 }
 
@@ -175,7 +184,7 @@ async function deleteBatch(cell, record) {
   for (const slug of due) {
     let outcome;
     try {
-      outcome = await deleteSlug(cell.env, slug, record.banId);
+      outcome = await deleteSlug(cell.env, slug, record);
     } catch (error) {
       console.warn(`warn: ban ${record.banId} delete ${slug}: ${error?.message ?? error}`);
       outcome = "failed";
