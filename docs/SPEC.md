@@ -4284,7 +4284,8 @@ per page and `start=<next>` resumes.
 
 `GET /feed/since?at=<ms>` answers `{entries, next}` oldest first, at most 1000
 per page, `start=<next>` resuming. A deployment without the `FEED` binding
-records nothing. Cost: one feed write per paste change, and at most six an
+records nothing. No write waits for its feed entry: the feed is one cell for
+the whole deployment, so the entry is sent once the write has answered. Cost: one feed write per paste change, and at most six an
 hour per app with room activity.
 
 ### The publish route
