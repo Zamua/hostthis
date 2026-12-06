@@ -10,7 +10,7 @@ import (
 	"encoding/hex"
 	"fmt"
 	"io"
-	"log"
+	"log/slog"
 	"net"
 	"net/http"
 	"strings"
@@ -205,14 +205,14 @@ func startStack(t *testing.T, opts ...stackOpt) *stack {
 		Manage:     service.NewCacheInvalidating(manage, o.purger, nil),
 		Pastes:     repo,
 		Uploads:    o.uploads,
-		Logger:     log.New(io.Discard, "", 0),
+		Logger:     slog.New(slog.DiscardHandler),
 		Pods:       pods,
 	}
 	sshSrv.AppRooms = &service.OwnerRooms{Slugs: repo, Rooms: worker.NewAppRoomsRepo(endpoint, client), Now: time.Now}
 	sshSrv.ProxyProtocol = o.proxyProto
 	sshSrv.Abuse = o.abuse
 	if o.logOut != nil {
-		sshSrv.Logger = log.New(o.logOut, "", 0)
+		sshSrv.Logger = slog.New(slog.NewJSONHandler(o.logOut, nil))
 	}
 	if o.sites {
 		sites := storage.NewSites(repo)

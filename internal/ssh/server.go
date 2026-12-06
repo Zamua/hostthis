@@ -15,7 +15,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
-	"log"
+	"log/slog"
 	"net"
 	"net/netip"
 	"os"
@@ -75,7 +75,7 @@ type Server struct {
 	// Pods and PodLinkURL serve `pod`; nil answers that pods are unavailable.
 	Pods       *service.Pods
 	PodLinkURL func(id, secret string) string
-	Logger     *log.Logger
+	Logger     *slog.Logger
 	// Abuse, when set, receives one line per refused session
 	// (docs/SPEC.md "Abuse log on hostthisd"). Nil disables.
 	Abuse service.AbuseLog
@@ -237,7 +237,7 @@ func (s *Server) ListenAndServe() error {
 				return proxyproto.REQUIRE, nil
 			},
 		}
-		s.Logger.Printf("ssh: PROXY protocol required (real client IPs from PROXY headers; headerless connections refused)")
+		s.Logger.Info("ssh: PROXY protocol required (real client IPs from PROXY headers; headerless connections refused)")
 	}
 	s.lifecycleMu.Lock()
 	if s.sessions.Stopped() {
@@ -256,7 +256,7 @@ func (s *Server) ListenAndServe() error {
 		}
 		s.lifecycleMu.Unlock()
 	}()
-	s.Logger.Printf("ssh: listening on %s", s.Addr)
+	s.Logger.Info("ssh: listening", "addr", s.Addr)
 	err = srv.Serve(ln)
 	// Shutdown/Close close the listener and then the server's done channel;
 	// Serve reports ErrServerClosed instead of net.ErrClosed when it observes
@@ -413,7 +413,7 @@ func (s *Server) ratelimitMiddleware() wish.Middleware {
 					_ = sess.Exit(ExitSybilRefuse)
 					return
 				}
-				s.Logger.Printf("ssh: key gate: %v", err)
+				s.Logger.Error("ssh: key gate", "err", err)
 				_, _ = fmt.Fprintf(sess.Stderr(), "hostthis: key gate: %v\n", err)
 				_ = sess.Exit(ExitErr)
 				return
@@ -1449,7 +1449,7 @@ func (s *Server) emitServiceErr(sess gossh.Session, err error) {
 		// An internal failure's text can name internal endpoints, so it goes to
 		// the log under a short reference the user can quote instead.
 		ref := errorRef()
-		s.Logger.Printf("ssh: internal error ref=%s: %v", ref, err)
+		s.Logger.Error("ssh: internal error", "ref", ref, "err", err)
 		_, _ = fmt.Fprintf(sess.Stderr(), "hostthis: internal error (ref %s); try again shortly\n", ref)
 	}
 	_ = sess.Exit(exitForServiceErr(err))

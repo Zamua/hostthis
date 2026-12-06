@@ -9,7 +9,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
-	"log"
+	"log/slog"
 	"sync"
 	"time"
 
@@ -60,7 +60,7 @@ type Upload struct {
 	// Logger records background-finalize outcomes: the blob write runs after
 	// Create returned the URL, so a failure there cannot reach the caller.
 	// nil discards.
-	Logger *log.Logger
+	Logger *slog.Logger
 	// onFinalizeDone is called after each background finalize completes,
 	// success or failure. Test seam for waiting on the async half; nil in
 	// production.
@@ -75,9 +75,9 @@ func NewUpload(repo PasteRepo, blob BlobUnit) *Upload {
 	return &Upload{Repo: repo, Blob: blob, Now: time.Now, Sniff: mime.Detect}
 }
 
-func (u *Upload) logf(format string, args ...any) {
+func (u *Upload) log(level slog.Level, msg string, args ...any) {
 	if u.Logger != nil {
-		u.Logger.Printf(format, args...)
+		u.Logger.Log(context.Background(), level, msg, args...)
 	}
 }
 
@@ -212,7 +212,7 @@ func (u *Upload) Create(ctx context.Context, body io.Reader, owner domain.Owner,
 			u.startFinalize(writeCtx, releaseWrite, p, staged)
 			return Result{Paste: p, OwnerBytes: ownerBytes}, nil
 		case commitSlugTaken:
-			u.logf("upload: slug %s taken, re-minting (attempt %d/%d)", p.Slug, attempt, maxRetries)
+			u.log(slog.LevelInfo, "upload: slug taken, re-minting", "slug", p.Slug, "attempt", attempt, "max", maxRetries)
 			continue
 		default:
 			// The translated refusal sentinel, or the raw error verbatim.
@@ -255,9 +255,9 @@ func (u *Upload) finalize(writeCtx context.Context, paste domain.Paste, staged s
 	if err := u.Blob.StagePrecompressed(writeCtx, paste.RootEntry().Key, staged.File, staged.encodedSize()); err != nil {
 		// Flip to failed and release the reservation so the paste stops
 		// charging quota and a read serves the error page.
-		u.logf("upload: finalize %s: blob write failed: %v", paste.Slug, err)
+		u.log(slog.LevelWarn, "upload: finalize: blob write failed", "slug", paste.Slug, "err", err)
 		if ferr := u.Repo.MarkFailed(paste); ferr != nil {
-			u.logf("upload: finalize %s: mark failed: %v", paste.Slug, ferr)
+			u.log(slog.LevelWarn, "upload: finalize: mark failed", "slug", paste.Slug, "err", ferr)
 		}
 		// No read ever serves this prefix, including whatever the failed write
 		// left in it.
@@ -291,10 +291,10 @@ func (u *Upload) markReady(paste domain.Paste) {
 			return
 		}
 		if attempt == len(waits) {
-			u.logf("upload: finalize %s: mark ready: %v (gave up after %d attempts)", paste.Slug, err, attempt+1)
+			u.log(slog.LevelWarn, "upload: finalize: mark ready: gave up", "slug", paste.Slug, "err", err, "attempts", attempt+1)
 			return
 		}
-		u.logf("upload: finalize %s: mark ready: %v (retrying)", paste.Slug, err)
+		u.log(slog.LevelWarn, "upload: finalize: mark ready: retrying", "slug", paste.Slug, "err", err)
 		time.Sleep(waits[attempt])
 	}
 }

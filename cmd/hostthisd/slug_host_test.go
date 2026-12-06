@@ -1,15 +1,14 @@
 package main
 
 import (
-	"io"
-	"log"
+	"log/slog"
 	"testing"
 
 	"github.com/Zamua/hostthis/internal/domain"
 )
 
 func TestSlugHostSuffixShapesPrintedURLs(t *testing.T) {
-	logger := log.New(io.Discard, "", 0)
+	logger := slog.New(slog.DiscardHandler)
 	slug := domain.Slug("abcdefgh")
 	for _, c := range []struct{ flat, want string }{
 		{"", "https://abcdefgh.example.com"},

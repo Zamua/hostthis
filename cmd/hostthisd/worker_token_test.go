@@ -5,7 +5,7 @@ import (
 	"context"
 	"errors"
 	"io"
-	"log"
+	"log/slog"
 	"strings"
 	"testing"
 	"time"
@@ -18,7 +18,7 @@ import (
 // HOSTTHIS_WORKER_ENDPOINT and HOSTTHIS_WORKER_TOKEN, and drives each of them
 // once: every metadata adapter and the three blob calls.
 // A probe's error is nil when the Worker served it.
-func probeWorker(t *testing.T, logger *log.Logger) map[string]error {
+func probeWorker(t *testing.T, logger *slog.Logger) map[string]error {
 	t.Helper()
 	meta, err := buildMetadata("example.com", logger)
 	if err != nil {
@@ -74,7 +74,7 @@ func TestEveryWorkerCallCarriesTheToken(t *testing.T) {
 	endpoint, token := workertest.TokenEndpoint(t)
 	t.Setenv("HOSTTHIS_WORKER_ENDPOINT", endpoint)
 	t.Setenv("HOSTTHIS_WORKER_TOKEN", token)
-	for name, err := range probeWorker(t, log.New(io.Discard, "", 0)) {
+	for name, err := range probeWorker(t, slog.New(slog.DiscardHandler)) {
 		if err != nil {
 			t.Errorf("%s: %v", name, err)
 		}
@@ -87,7 +87,7 @@ func TestWorkerCallsWithoutTheTokenAreRefused(t *testing.T) {
 	endpoint, _ := workertest.TokenEndpoint(t)
 	t.Setenv("HOSTTHIS_WORKER_ENDPOINT", endpoint)
 	t.Setenv("HOSTTHIS_WORKER_TOKEN", "")
-	for name, err := range probeWorker(t, log.New(io.Discard, "", 0)) {
+	for name, err := range probeWorker(t, slog.New(slog.DiscardHandler)) {
 		if err == nil {
 			t.Errorf("%s: served without the token", name)
 		}
@@ -100,7 +100,7 @@ func TestTheTokenStaysOutOfErrorsAndLogs(t *testing.T) {
 	t.Setenv("HOSTTHIS_WORKER_ENDPOINT", endpoint)
 	t.Setenv("HOSTTHIS_WORKER_TOKEN", wrong)
 	var logs bytes.Buffer
-	for name, err := range probeWorker(t, log.New(&logs, "", 0)) {
+	for name, err := range probeWorker(t, slog.New(slog.NewTextHandler(&logs, nil))) {
 		if err == nil {
 			t.Errorf("%s: served with a wrong token", name)
 			continue

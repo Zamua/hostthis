@@ -11,7 +11,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
-	"log"
+	"log/slog"
 	"net"
 	"net/http"
 	"net/http/httptest"
@@ -118,7 +118,7 @@ func startPodStack(t *testing.T, acp, register bool, storages ...string) *podSta
 		Pods:       pods,
 		PodLinkURL: func(id, secret string) string { return origin + "/_solid/link/" + id + "?k=" + secret },
 		BuildURL:   func(s domain.Slug) string { return origin + "/p/" + s.String() },
-		Logger:     log.New(io.Discard, "", 0),
+		Logger:     slog.New(slog.DiscardHandler),
 	}
 	sl := mustListen(t)
 	addr := sl.Addr().String()

@@ -6,7 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
-	"log"
+	"log/slog"
 	"maps"
 	"os"
 	"slices"
@@ -58,7 +58,7 @@ type DeploySite struct {
 	Now    func() time.Time
 	// Logger records object deletions that fail after the outcome is decided.
 	// nil discards.
-	Logger *log.Logger
+	Logger *slog.Logger
 	// Screen, when set, screens each deploy before it is committed.
 	Screen *ScreenGate
 	// MaxArchiveBytes caps the compressed archive read; 0 means

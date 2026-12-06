@@ -6,7 +6,7 @@ import (
 	"context"
 	"errors"
 	"io"
-	"log"
+	"log/slog"
 	"net"
 	"net/http"
 	"strings"
@@ -96,7 +96,7 @@ func TestServerRejectsHandshakeThatCompletesAfterShutdown(t *testing.T) {
 	addr := listener.Addr().String()
 	_ = listener.Close()
 	srv := &hostssh.Server{
-		Addr: addr, ApexDomain: "paste.test", Logger: log.New(io.Discard, "", 0),
+		Addr: addr, ApexDomain: "paste.test", Logger: slog.New(slog.DiscardHandler),
 	}
 	serveDone := make(chan error, 1)
 	go func() { serveDone <- srv.ListenAndServe() }()
@@ -192,7 +192,7 @@ func TestServerForceCloseWaitsForActiveUploadHandler(t *testing.T) {
 	srv := &hostssh.Server{
 		Addr: addr, ApexDomain: "paste.test", Upload: upload,
 		BuildURL: func(slug domain.Slug) string { return "https://" + slug.String() + ".paste.test" },
-		Logger:   log.New(io.Discard, "", 0),
+		Logger:   slog.New(slog.DiscardHandler),
 	}
 	serveDone := make(chan error, 1)
 	go func() { serveDone <- srv.ListenAndServe() }()
@@ -271,7 +271,7 @@ func TestServerShutdownStopsListeningAndCloseForcesConnections(t *testing.T) {
 	addr := listener.Addr().String()
 	_ = listener.Close()
 	srv := &hostssh.Server{
-		Addr: addr, ApexDomain: "paste.test", Logger: log.New(io.Discard, "", 0),
+		Addr: addr, ApexDomain: "paste.test", Logger: slog.New(slog.DiscardHandler),
 	}
 	serveDone := make(chan error, 1)
 	go func() { serveDone <- srv.ListenAndServe() }()
@@ -340,7 +340,7 @@ func TestServerShutdownBeforeListenPreventsStartup(t *testing.T) {
 	addr := listener.Addr().String()
 	_ = listener.Close()
 	srv := &hostssh.Server{
-		Addr: addr, ApexDomain: "paste.test", Logger: log.New(io.Discard, "", 0),
+		Addr: addr, ApexDomain: "paste.test", Logger: slog.New(slog.DiscardHandler),
 	}
 	if err := srv.Shutdown(context.Background()); err != nil {
 		t.Fatalf("shutdown before listen: %v", err)

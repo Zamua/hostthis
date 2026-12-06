@@ -144,7 +144,7 @@ internal/
   mime/              content sniffing
   screen/            client of the pre-publish screening service
   cache/             CDN purge on write
-  abuselog/          the abuse log line
+  abuselog/          the abuse log record
   metrics/           Prometheus metrics
   drain/             graceful shutdown gate
   sitevalidation/    deploys built demo sites and reads them back from the Worker

@@ -6,7 +6,7 @@ package worker
 import (
 	"bytes"
 	"fmt"
-	"log"
+	"log/slog"
 	"net/http"
 	"strings"
 	"testing"
@@ -35,7 +35,7 @@ func rowWithManifest(manifest string) string {
 func loggedRepo(f *fakeCell) (*PasteRepo, *bytes.Buffer) {
 	var buf bytes.Buffer
 	repo := NewPasteRepo("https://cell", f.client())
-	repo.Logger = log.New(&buf, "", 0)
+	repo.Logger = slog.New(slog.NewTextHandler(&buf, nil))
 	return repo, &buf
 }
 

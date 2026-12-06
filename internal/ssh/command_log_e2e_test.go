@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"net/url"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
@@ -30,6 +31,53 @@ func (b *syncBuffer) String() string {
 	return b.buf.String()
 }
 
+// records decodes a JSON log into one map per line.
+func records(t *testing.T, log string) []map[string]any {
+	t.Helper()
+	var out []map[string]any
+	for line := range strings.SplitSeq(strings.TrimSpace(log), "\n") {
+		if line == "" {
+			continue
+		}
+		var r map[string]any
+		if err := json.Unmarshal([]byte(line), &r); err != nil {
+			t.Fatalf("not JSON: %q", line)
+		}
+		out = append(out, r)
+	}
+	return out
+}
+
+// commands waits for n session records: a session logs after the client has
+// already seen its exit status.
+func commands(t *testing.T, logged *syncBuffer, n int) []map[string]any {
+	t.Helper()
+	deadline := time.Now().Add(2 * time.Second)
+	for {
+		var got []map[string]any
+		for _, r := range records(t, logged.String()) {
+			if r["msg"] == "ssh: command" {
+				got = append(got, r)
+			}
+		}
+		if len(got) >= n || time.Now().After(deadline) {
+			return got
+		}
+		time.Sleep(10 * time.Millisecond)
+	}
+}
+
+func hasRecord(records []map[string]any, want map[string]any) bool {
+	return slices.ContainsFunc(records, func(r map[string]any) bool {
+		for k, v := range want {
+			if r[k] != v {
+				return false
+			}
+		}
+		return true
+	})
+}
+
 func TestEverySessionLogsItsCommandWithoutPayloadOrLabel(t *testing.T) {
 	logged := &syncBuffer{}
 	s := startStack(t, withLogOutput(logged))
@@ -42,17 +90,17 @@ func TestEverySessionLogsItsCommandWithoutPayloadOrLabel(t *testing.T) {
 		t.Fatalf("versions exit %d", code)
 	}
 
-	want := "ssh: command verb=versions slug=" + slug + " outcome=ok"
-	deadline := time.Now().Add(2 * time.Second)
-	for !strings.Contains(logged.String(), want) && time.Now().Before(deadline) {
-		time.Sleep(10 * time.Millisecond)
+	got := commands(t, logged, 2)
+	for _, want := range []map[string]any{
+		{"verb": "upload", "slug": "-", "outcome": "ok"},
+		{"verb": "versions", "slug": slug, "outcome": "ok"},
+	} {
+		if !hasRecord(got, want) {
+			t.Fatalf("records %v, want one with %v", got, want)
+		}
 	}
-	got := logged.String()
-	if !strings.Contains(got, want) || !strings.Contains(got, "ssh: command verb=upload slug=- outcome=ok") {
-		t.Fatalf("log = %q, want an upload line and %q", got, want)
-	}
-	if strings.Contains(got, "secretlabel") || strings.Contains(got, "private body") {
-		t.Fatalf("log = %q, carries a label or payload", got)
+	if all := logged.String(); strings.Contains(all, "secretlabel") || strings.Contains(all, "private body") {
+		t.Fatalf("log = %q, carries a label or payload", all)
 	}
 }
 
@@ -70,18 +118,19 @@ func TestSessionLineNamesKeyMethodAndAddress(t *testing.T) {
 		t.Fatalf("keyless whoami exit %d, want 3", code)
 	}
 	sum := sha256.Sum256([]byte("key:" + s.keyedOwner))
-	keyed := "key=" + hex.EncodeToString(sum[:8]) + " auth=publickey addr=127.0.0.1 subnet=127.0.0.0/24"
-	keyless := "outcome=error_3 ms="
-	deadline := time.Now().Add(2 * time.Second)
-	for strings.Count(logged.String(), "ssh: command") < 2 && time.Now().Before(deadline) {
-		time.Sleep(10 * time.Millisecond)
+	got := commands(t, logged, 2)
+	for _, want := range []map[string]any{
+		{"key": hex.EncodeToString(sum[:8]), "auth": "publickey", "addr": "127.0.0.1", "subnet": "127.0.0.0/24"},
+		{"outcome": "error_3", "key": "-", "auth": "password", "addr": "127.0.0.1", "subnet": "127.0.0.0/24"},
+	} {
+		if !hasRecord(got, want) {
+			t.Fatalf("records %v, want one with %v", got, want)
+		}
 	}
-	got := logged.String()
-	if !strings.Contains(got, keyed) {
-		t.Fatalf("log = %q, want a line with %q", got, keyed)
-	}
-	if !strings.Contains(got, keyless) || !strings.Contains(got, "key=- auth=password addr=127.0.0.1 subnet=127.0.0.0/24") {
-		t.Fatalf("log = %q, want a keyless password line", got)
+	for _, r := range got {
+		if _, ok := r["ms"].(float64); !ok {
+			t.Fatalf("record %v has no numeric ms", r)
+		}
 	}
 }
 

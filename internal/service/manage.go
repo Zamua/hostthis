@@ -5,7 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
-	"log"
+	"log/slog"
 	"time"
 	"unicode"
 	"unicode/utf8"
@@ -91,7 +91,7 @@ type Manage struct {
 	Now        func() time.Time
 	// Logger records object deletions that fail after the outcome is decided.
 	// nil discards.
-	Logger *log.Logger
+	Logger *slog.Logger
 }
 
 func NewManage(repo PasteAdmin, blob BlobUnit) *Manage {
