@@ -1,11 +1,13 @@
 import { solidEnabled } from "../solid/identity.js";
 import { cellRoute } from "./image.js";
 import { cellCall, dispatch, mutation, read, requireShape } from "./ops.js";
-import { CREATE_INTENT_GRACE_MS, INTENT_PREFIX, ROOM_CHARGE_PREFIX, artifactAccountKey, chargedSize, fence, intentKey, roomChargeKey, toRow } from "./records.js";
+import { CREATE_INTENT_GRACE_MS, INTENT_PREFIX, ROOM_CHARGE_PREFIX, artifactAccountKey, chargedSize, fence, intentKey, retryDelay, roomChargeKey, toRow } from "./records.js";
 
 // How long the identity-side subnet index keeps an entry (docs/SPEC.md "Sybil
 // rate limit"): longer than the gate's window so an owner ban can name them.
 export const SUBNET_RETENTION_MS = 30 * 86_400_000;
+// Consecutive alarm passes that left an intent to retry.
+const RETRY_ATTEMPTS = "intent-retry-attempts";
 // Addresses kept per identity, and the longest address text a record keeps.
 const ADDRS_MAX = 100;
 const ADDR_MAX = 64;
@@ -284,8 +286,15 @@ export class Identity {
           retry = true;
         }
       }
+      // A retry backs off (1 s doubling to 5 min) until a pass needs none.
+      const attempts = retry ? ((await this.state.storage.get(RETRY_ATTEMPTS)) ?? 0) + 1 : 0;
+      if (attempts > 0) {
+        await this.state.storage.put(RETRY_ATTEMPTS, attempts);
+      } else {
+        await this.state.storage.delete(RETRY_ATTEMPTS);
+      }
       if (retry) {
-        await this.state.storage.setAlarm(now + 1000);
+        await this.state.storage.setAlarm(now + retryDelay(attempts));
       } else if (nextDue !== Infinity) {
         await this.state.storage.setAlarm(nextDue);
       } else {

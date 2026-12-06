@@ -7,7 +7,7 @@ import {
 import { base64Bytes, compareCodePoints, roomWireValue } from "../rooms/wire.js";
 import { cellRoute } from "./image.js";
 import { cellCall, dispatch, mutation, read, runOp } from "./ops.js";
-import { setOwn } from "./records.js";
+import { retryDelay, setOwn } from "./records.js";
 
 // A Room cell owns one room's KV document, dense mutation sequence, budget
 // recovery state, and hibernatable WebSockets. Its app's Paste cell serializes
@@ -548,8 +548,11 @@ export class Room {
     });
   }
 
+  // Backs off per pending change (1 s doubling to 5 min), so a long outage of
+  // the cell it waits on costs a few calls, not one a second.
   async retryPendingLater(doc) {
-    await this.persistPending(doc, Date.now() + 1000);
+    doc.pending.attempts = (doc.pending.attempts ?? 0) + 1;
+    await this.persistPending(doc, Date.now() + retryDelay(doc.pending.attempts));
     return "unavailable";
   }
 
