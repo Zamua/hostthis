@@ -294,7 +294,10 @@ function createIntentHarness() {
       if (transport.failGet-- > 0) {
         throw new Error("paste unavailable");
       }
-      return paste.fetch(request);
+      const response = await paste.fetch(request);
+      // Runs while the caller awaits the Paste cell, as another request would.
+      await transport.during?.();
+      return response;
     },
   };
   const env = {
@@ -385,6 +388,49 @@ test("Identity create alarm retains intent across a transient paste failure", as
   assert.equal(await intentRetained(h, body), true);
   assert.equal((await entryOf(h.identityStorage, body.slug)).generation, body.generation);
   assert.notEqual(h.identityStorage.alarm, null);
+});
+
+test("Identity create alarm keeps the alarm of a create reserved during its paste call", async (t) => {
+  const h = createIntentHarness();
+  const body = createIntentBody();
+  assert.equal((await h.identity.reserve(body)).status, 200);
+  const other = createIntentBody();
+  other.slug = other.intent.subject = "newslug3";
+  other.intent.id = "create:newslug3:generation-1";
+  h.transport.during = async () => {
+    h.transport.during = null;
+    assert.equal((await h.identity.reserve(other)).status, 200);
+  };
+
+  passGrace(t);
+  await h.identity.alarm();
+  assert.equal(await entryOf(h.identityStorage, body.slug), undefined);
+  assert.equal(await intentRetained(h, other), true);
+  assert.equal(h.identityStorage.alarm, Date.now() + CREATE_INTENT_GRACE_MS);
+  assert.equal(await h.identityStorage.get("intent-retry-attempts"), undefined);
+});
+
+test("Identity create alarm leaves an intent the publish settled during its paste call", async (t) => {
+  const h = createIntentHarness();
+  const body = createIntentBody();
+  assert.equal((await h.identity.reserve(body)).status, 200);
+  const next = createIntentBody();
+  next.generation = "generation-2";
+  next.intent.id = "create:newslug2:generation-2";
+  h.transport.during = async () => {
+    h.transport.during = null;
+    // The publish compensates its own create, then the slug is taken afresh.
+    assert.equal((await h.identity.release({
+      slug: body.slug, generation: body.generation, intentId: body.intent.id,
+    })).status, 204);
+    assert.equal((await h.identity.reserve(next)).status, 200);
+  };
+
+  passGrace(t);
+  await h.identity.alarm();
+  assert.equal((await entryOf(h.identityStorage, body.slug)).generation, "generation-2");
+  assert.equal(await intentRetained(h, next), true);
+  assert.equal(await h.identityStorage.get("intent-retry-attempts"), undefined);
 });
 
 test("Identity create alarm fences a late put before releasing quota", async (t) => {

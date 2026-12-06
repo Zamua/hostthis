@@ -3969,7 +3969,12 @@ releases the reservation. When the row is present, recovery requires the matchin
 fingerprint and confirms from the row's authoritative status. Confirmation may
 advance `pending` to a terminal status but cannot regress a terminal projection.
 Malformed or unknown create intents retain their alarm rather than silently
-stranding an unowned reservation.
+stranding an unowned reservation. Recovery never holds the Identity cell while
+it calls the Paste cell: it reads the due intents, makes each call with the cell
+open, applies each answer in its own transaction only while that intent is still
+outstanding (a publish that settled it first wins), and then schedules the next
+alarm from the intents left at that moment, so a create reserved meanwhile keeps
+its own.
 
 The owner listing exposes two different quantities:
 

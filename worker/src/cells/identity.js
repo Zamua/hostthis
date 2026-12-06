@@ -42,6 +42,14 @@ export const IDENTITY_OPS = {
   subnets: mutation((self, _body, url) => self.subnets(url), { body: false }),
 };
 
+// When recovery may act on a create intent: after its grace.
+const dueAt = (intent) => (intent.reservedAt ?? 0) + CREATE_INTENT_GRACE_MS;
+
+// Whether an intent was already discharged (by the publish that made it).
+async function settled(tx, intentId) {
+  return Boolean(intentId) && await tx.get(intentKey(intentId)) === undefined;
+}
+
 // Bytes every app this owner owns holds in rooms (docs/SPEC.md "Room storage").
 async function roomBytes(storage) {
   let total = 0;
@@ -161,11 +169,15 @@ export class Identity {
   }
 
   // Step 3: the row landed, so the entry is real and the intent is discharged.
-  async confirm(body) {
+  // `outstanding` (recovery) applies only while the intent is still held.
+  async confirm(body, { outstanding = false } = {}) {
     if (!requireShape(body, { generation: "string" })) {
       return Response.json({ error: "missing-generation" }, { status: 400 });
     }
     return this.state.storage.transaction(async (tx) => {
+      if (outstanding && await settled(tx, body.intentId)) {
+        return new Response(null, { status: 204 });
+      }
       const index = new OwnerIndex(tx);
       const entry = await index.get(body.slug);
       if (!entry) {
@@ -188,11 +200,14 @@ export class Identity {
   // Compensation: the create failed, so the owner stops being charged. Dropping
   // the entry rather than marking it is deliberate - a failed paste charges
   // nothing, and the row itself stays in the paste cell to serve an error.
-  async release(body) {
+  async release(body, { outstanding = false } = {}) {
     if (!requireShape(body, { generation: "string" })) {
       return Response.json({ error: "missing-generation" }, { status: 400 });
     }
     return this.state.storage.transaction(async (tx) => {
+      if (outstanding && await settled(tx, body.intentId)) {
+        return new Response(null, { status: 204 });
+      }
       const index = new OwnerIndex(tx);
       const entry = await index.get(body.slug);
       if (entry && entry.generation !== body.generation) {
@@ -245,7 +260,7 @@ export class Identity {
         slug: intent.subject,
         generation: intent.generation,
         intentId: id,
-      });
+      }, { outstanding: true });
       return released.ok;
     }
     if (
@@ -261,44 +276,48 @@ export class Identity {
       generation: intent.generation,
       status: state.row.status || "pending",
       intentId: id,
-    });
+    }, { outstanding: true });
     return confirmed.ok;
   }
 
+  // Recovery calls the Paste cell with this cell open: holding it would make
+  // each cell wait on the other (docs/SPEC.md "Artifact accounting").
   async alarm() {
-    return this.state.blockConcurrencyWhile(async () => {
-      const intents = await this.state.storage.list({ prefix: INTENT_PREFIX });
-      const now = Date.now();
+    const now = Date.now();
+    const intents = await this.state.storage.list({ prefix: INTENT_PREFIX });
+    for (const [key, intent] of intents) {
+      if (intent.kind === "create_paste" && dueAt(intent) <= now) {
+        await this.resolveCreateIntent(key.slice(INTENT_PREFIX.length), intent);
+      }
+    }
+    await this.scheduleRecovery(now);
+  }
+
+  // The next alarm, from the intents left now: a due or unknown one retries
+  // with a backoff (1 s doubling to 5 min), a fresh one waits out its grace.
+  async scheduleRecovery(now) {
+    await this.state.storage.transaction(async (tx) => {
       let retry = false;
       let nextDue = Infinity;
-      for (const [key, intent] of intents) {
-        if (intent.kind !== "create_paste") {
+      for (const intent of (await tx.list({ prefix: INTENT_PREFIX })).values()) {
+        const due = intent.kind === "create_paste" ? dueAt(intent) : now;
+        if (due <= now) {
           retry = true;
-          continue;
-        }
-        const due = (intent.reservedAt ?? 0) + CREATE_INTENT_GRACE_MS;
-        if (due > now) {
+        } else {
           nextDue = Math.min(nextDue, due);
-          continue;
-        }
-        const id = key.slice(INTENT_PREFIX.length);
-        if (!await this.resolveCreateIntent(id, intent)) {
-          retry = true;
         }
       }
-      // A retry backs off (1 s doubling to 5 min) until a pass needs none.
-      const attempts = retry ? ((await this.state.storage.get(RETRY_ATTEMPTS)) ?? 0) + 1 : 0;
+      const attempts = retry ? ((await tx.get(RETRY_ATTEMPTS)) ?? 0) + 1 : 0;
       if (attempts > 0) {
-        await this.state.storage.put(RETRY_ATTEMPTS, attempts);
+        await tx.put(RETRY_ATTEMPTS, attempts);
       } else {
-        await this.state.storage.delete(RETRY_ATTEMPTS);
+        await tx.delete(RETRY_ATTEMPTS);
       }
-      if (retry) {
-        await this.state.storage.setAlarm(now + retryDelay(attempts));
-      } else if (nextDue !== Infinity) {
-        await this.state.storage.setAlarm(nextDue);
+      const at = Math.min(retry ? now + retryDelay(attempts) : Infinity, nextDue);
+      if (at === Infinity) {
+        await tx.deleteAlarm();
       } else {
-        await this.state.storage.deleteAlarm();
+        await tx.setAlarm(at);
       }
     });
   }
