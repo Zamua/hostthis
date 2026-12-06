@@ -6,6 +6,7 @@
 
 import { FORWARDED_CLIENT_IP } from "../public/host.js";
 import { byteStringBytes, goText, validUTF8 } from "./wire.js";
+import { foldName } from "../fold-name.js";
 
 export const ROOM_MAX_BYTES = 256 * 1024;
 export const ROOM_MAX_KEYS = 256;
@@ -466,15 +467,6 @@ export function upgradeRefusal(method, headers) {
 // --- push bodies ---------------------------------------------------------------
 
 class Mismatch extends Error {}
-
-// encoding/json's field-name folding (appendFoldedName).
-function foldName(name) {
-  let out = "";
-  for (const ch of name) {
-    out += ch < "\x80" ? ch.toUpperCase() : ch.toLowerCase().toUpperCase();
-  }
-  return out;
-}
 
 function asString(current, node) {
   if (node.t === "null") return current;
