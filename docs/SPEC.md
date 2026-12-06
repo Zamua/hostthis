@@ -5268,6 +5268,11 @@ Response headers on paste reads:
 - `X-Robots-Tag: noindex, nofollow` - see "Search engines" above
 - `X-Content-Type-Options: nosniff` - a stored file is the type its
   extension says and is never sniffed as anything else
+- `Clear-Site-Data: "cache", "storage"` on the 404 for a slug with nothing
+  to serve (never made, deleted or quarantined), on the slug's own origin
+  only: a service worker an earlier upload registered would otherwise keep
+  answering for a taken-down page. Path mode shares the apex, so it never
+  sends it.
 - `Content-Security-Policy` (https/wss only, forms same-origin) on stored
   bytes, as above
 - `Permissions-Policy: camera=(self), microphone=(self), display-capture=(self), geolocation=(), usb=(), payment=()`

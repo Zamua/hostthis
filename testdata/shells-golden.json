@@ -936,5 +936,15 @@
     },
     "size": 1081,
     "sha256": "bbb86f490503bc479ae18b04e2b01362fb6df1f0857a2a3f81dd7238d38ac279"
+  },
+  "error/gone": {
+    "status": 404,
+    "header": {
+      "Content-Type": "text/plain; charset=utf-8",
+      "X-Content-Type-Options": "nosniff",
+      "Clear-Site-Data": "\"cache\", \"storage\""
+    },
+    "size": 19,
+    "sha256": "b16e15764b8bc06c5c3f9f19bc8b99fa48e7894aa5a6ccdad65da49bbf564793"
   }
 }

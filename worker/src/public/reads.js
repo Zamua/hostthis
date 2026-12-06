@@ -96,6 +96,18 @@ async function resolveAnswer(env, { slug, path, flags }) {
   return res.json();
 }
 
+// A slug with nothing to serve (never made, deleted or quarantined) also tells
+// the browser to drop what an earlier upload left on its origin: a service
+// worker it registered would otherwise keep answering for a taken-down page.
+// Only on the slug's own origin; in path mode every slug shares the apex.
+function gone(target) {
+  const res = notFound();
+  if (target.mount === "") {
+    res.headers.set("Clear-Site-Data", '"cache", "storage"');
+  }
+  return res;
+}
+
 function statusPage(status, page, extra) {
   const headers = { ...sandbox(), "Content-Type": HTML, "Cache-Control": "no-store", ...extra };
   return sized(page, { status, headers });
@@ -117,7 +129,7 @@ export function readPath(openBlob) {
       return failure();
     }
     if (answer.found === false) {
-      return notFound();
+      return gone(target);
     }
     if (answer.status === "pending") {
       return statusPage(200, LOADING_PAGE, { "Retry-After": "1" });
