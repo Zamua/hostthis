@@ -19,7 +19,7 @@ type podView struct {
 // verbPod links, shows and unlinks the owner's Solid pod (docs/SPEC.md "Pod").
 func (s *Server) verbPod(sess gossh.Session, owner domain.Owner, argv []string) {
 	if s.Pods == nil || s.PodLinkURL == nil {
-		emitServiceErr(sess, domain.ErrPodsUnavailable)
+		s.emitServiceErr(sess, domain.ErrPodsUnavailable)
 		return
 	}
 	if len(argv) == 0 {
@@ -38,7 +38,7 @@ func (s *Server) verbPod(sess gossh.Session, owner domain.Owner, argv []string) 
 		}
 		start, err := s.Pods.Link(owner, argv[1])
 		if err != nil {
-			emitServiceErr(sess, err)
+			s.emitServiceErr(sess, err)
 			return
 		}
 		linkURL := s.PodLinkURL(start.ID, start.Secret)
@@ -54,7 +54,7 @@ func (s *Server) verbPod(sess gossh.Session, owner domain.Owner, argv []string) 
 		}
 		link, err := s.Pods.Status(owner)
 		if err != nil {
-			emitServiceErr(sess, err)
+			s.emitServiceErr(sess, err)
 			return
 		}
 		if format == formatJSON {
@@ -63,7 +63,7 @@ func (s *Server) verbPod(sess gossh.Session, owner domain.Owner, argv []string) 
 				view = &podView{Pod: link.Storage + "hostthis/", WebID: link.WebID, Linked: link.Linked.Format("2006-01-02")}
 			}
 			if err := writeJSON(sess, view); err != nil {
-				emitServiceErr(sess, err)
+				s.emitServiceErr(sess, err)
 				return
 			}
 			break
@@ -81,7 +81,7 @@ func (s *Server) verbPod(sess gossh.Session, owner domain.Owner, argv []string) 
 		}
 		had, err := s.Pods.Unlink(owner)
 		if err != nil {
-			emitServiceErr(sess, err)
+			s.emitServiceErr(sess, err)
 			return
 		}
 		if !had {
