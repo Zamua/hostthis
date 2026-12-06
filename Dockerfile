@@ -3,7 +3,8 @@
 # ---- build stage ------------------------------------------------------------
 # Runs on the build machine's own platform and cross-compiles, so the Go
 # toolchain never runs under emulation when the target is another arch.
-FROM --platform=$BUILDPLATFORM golang:1.27.3-alpine AS build
+# Pinned by digest; keep the tag equal to go.mod's toolchain line.
+FROM --platform=$BUILDPLATFORM golang:1.27.4-alpine@sha256:70bd7ddea8b6cbe5d6943cde279d6b67feb10cc924fb9100d1d8757c1575b280 AS build
 ARG TARGETOS
 ARG TARGETARCH
 
@@ -26,7 +27,7 @@ RUN CGO_ENABLED=0 GOOS=$TARGETOS GOARCH=$TARGETARCH \
     go build -ldflags="-s -w" -o /out/hostthisd ./cmd/hostthisd
 
 # ---- runtime stage ----------------------------------------------------------
-FROM gcr.io/distroless/static-debian12:nonroot
+FROM gcr.io/distroless/static-debian12:nonroot@sha256:afa5c872c891853ca7fcf1f12c3edb23f7eeef36189728842dd51042ff57f7ab
 
 # Distroless ships /etc/passwd with `nonroot` (uid 65532). The data
 # dir must be writable by that user; `make data-dir-perms` chowns the

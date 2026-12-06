@@ -1,3 +1,10 @@
-# Local workspaces contain machine-specific paths.
-go.work
-go.work.sum
+# The image needs only the Go module, its packages and the two apex files the
+# runtime stage copies. Everything else (the Worker, its node_modules, tests'
+# fixtures, local go.work files) stays out of the build context.
+*
+!go.mod
+!go.sum
+!cmd/
+!internal/
+!web/landing.html
+!web/llms.txt

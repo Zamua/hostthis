@@ -57,6 +57,8 @@ func putPooledDecoder(d *zstd.Decoder) {
 // owns the at-rest encoding and the per-upload object namespace.
 type CompressedBlobStore struct {
 	Inner InnerBlobStore
+	// SpillDir holds encoding and pack spill files; "" is the OS temp dir.
+	SpillDir string
 }
 
 // InnerBlobStore is the raw object store under the at-rest encoding. Known
@@ -114,7 +116,7 @@ func putContext(ctx context.Context, inner InnerBlobStore, key string, r io.Read
 // StageEncoding spills the encoded body to disk, so the store receives a known
 // length without the payload being held in memory.
 func (c *CompressedBlobStore) StageEncoding(ctx context.Context, key string, r io.Reader) (int, error) {
-	spill, err := os.CreateTemp("", "hostthis-blob-*")
+	spill, err := os.CreateTemp(c.SpillDir, "hostthis-blob-*")
 	if err != nil {
 		return 0, fmt.Errorf("create blob spill: %w", err)
 	}
@@ -178,7 +180,7 @@ func (c *CompressedBlobStore) Read(_ context.Context, entry domain.ManifestEntry
 // OpenPack starts a pack spilled to disk, so the store receives one known
 // length without the pack being held in memory.
 func (c *CompressedBlobStore) OpenPack(key string) (domain.BlobPack, error) {
-	spill, err := os.CreateTemp("", "hostthis-pack-*")
+	spill, err := os.CreateTemp(c.SpillDir, "hostthis-pack-*")
 	if err != nil {
 		return nil, fmt.Errorf("create pack spill: %w", err)
 	}
