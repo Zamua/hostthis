@@ -218,7 +218,8 @@ test("a refused, unreachable or malformed credential request answers STUN only a
   const h = harness({ fail: new Set(["mint"]) });
   assert.deepStrictEqual((await h.issue()).body, { iceServers: [STUN_SERVER] });
   assert.deepStrictEqual(issuedKeys(h.storage), []);
-  assert.equal(h.storage.data.get("window"), undefined);
+  const window = h.storage.data.get("window");
+  assert.deepStrictEqual(window && { total: window.total, apps: window.apps, rooms: window.rooms }, window && { total: 0, apps: {}, rooms: {} });
 
   const thrown = harness();
   thrown.cell.env.TURN_FETCH = async (url) => {
@@ -294,4 +295,33 @@ test("a malformed issue request is a 400", async () => {
     method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ app: "a", room: "" }),
   }));
   assert.equal(res.status, 400);
+});
+
+test("an issue holds no gate while Cloudflare answers: a second request runs meanwhile", async () => {
+  const h = harness();
+  await h.issue(); // a fresh reading
+  const real = h.cell.env.TURN_FETCH;
+  let release;
+  const held = new Promise((resolve) => { release = resolve; });
+  let first = true;
+  h.cell.env.TURN_FETCH = async (url, init) => {
+    if (url.endsWith("/generate-ice-servers") && first) {
+      first = false;
+      await held;
+    }
+    return real(url, init);
+  };
+  h.cell.state.blockConcurrencyWhile = () => { throw new Error("issue took the gate"); };
+  const slow = h.issue({ room: "room-a" });
+  const quick = await h.issue({ room: "room-b" });
+  assert.equal(quick.body.iceServers.length, 2);
+  release();
+  assert.equal((await slow).body.iceServers.length, 2);
+  assert.equal(h.storage.data.get("window").total, 3);
+});
+
+test("requests that find the reading due share one read", async () => {
+  const h = harness();
+  await Promise.all([h.issue({ room: "r1" }), h.issue({ room: "r2" }), h.issue({ room: "r3" })]);
+  assert.equal(h.calls.filter((c) => c.url.endsWith("/graphql")).length, 1);
 });

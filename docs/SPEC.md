@@ -1886,6 +1886,12 @@ only, each unexpired credential's username and expiry. Nothing records which
 room or visitor holds which credential. The public router checks the app and
 room, then calls the cell's `issue` op.
 
+The cell is one for the deployment, so no request holds it while Cloudflare
+answers: an issue counts itself against the hour's caps in one storage
+transaction before asking for a credential, and gives the count back when
+none is issued; requests that find the reading due share one read; and
+revoking on an overrun runs after the answer, which is STUN only.
+
 ## Persistence
 
 **Pastes, sites and rooms persist indefinitely.** Nothing expires, there is

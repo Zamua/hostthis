@@ -1,5 +1,5 @@
 import { cellRoute } from "./image.js";
-import { dispatch, mutation, requireShape } from "./ops.js";
+import { dispatch, read, requireShape } from "./ops.js";
 
 // The TURN cell: one cell, named TURN_CELL, that issues Cloudflare Realtime
 // TURN credentials to room participants under a monthly egress budget
@@ -118,7 +118,7 @@ const answer = (servers, ttl) => new Response(JSON.stringify(ttl ? { iceServers:
 const stunOnly = () => answer([STUN_SERVER]);
 
 const TURN_OPS = {
-  issue: mutation((self, body) => self.issue(body)),
+  issue: read((self, body) => self.issue(body), { body: true }),
 };
 
 export class Turn {
@@ -139,7 +139,8 @@ export class Turn {
   }
 
   // One credential for a participant of room `room` under app `app`, or STUN
-  // only. The front end has already checked that both exist.
+  // only. The front end has already checked that both exist. No gate is held
+  // across a call to Cloudflare: this cell is one for the deployment.
   async issue(body) {
     if (!requireShape(body, { app: "string", room: "string", now: "uint" })) {
       return Response.json({ error: "invalid-request" }, { status: 400 });
@@ -154,35 +155,61 @@ export class Turn {
       return stunOnly();
     }
     if (reading.egressBytes >= cfg.budgetBytes) {
-      await this.revokeAll(cfg, now);
+      this.state.waitUntil?.(this.revokeOnce(cfg, now));
       return stunOnly();
     }
 
-    const hour = Math.floor(now / HOUR_MS);
-    let window = await this.state.storage.get(WINDOW);
-    if (window?.hour !== hour) {
-      window = { hour, total: 0, apps: {}, rooms: {} };
-    }
-    const roomKey = `${body.app}|${body.room}`;
-    if ((window.rooms[roomKey] ?? 0) >= TURN_CAPS.room || (window.apps[body.app] ?? 0) >= TURN_CAPS.app
-      || window.total >= TURN_CAPS.total) {
+    const slot = { hour: Math.floor(now / HOUR_MS), app: body.app, room: `${body.app}|${body.room}` };
+    if (!await this.count(slot, 1)) {
       return stunOnly();
     }
-
     const entry = await this.mint(cfg);
     if (!entry) {
+      await this.count(slot, -1);
       return stunOnly();
     }
-    window.total++;
-    window.apps[body.app] = (window.apps[body.app] ?? 0) + 1;
-    window.rooms[roomKey] = (window.rooms[roomKey] ?? 0) + 1;
     const expiresAt = now + TURN_TTL_S * 1000;
-    await this.state.storage.put({ [WINDOW]: window, [issuedKey(expiresAt, entry.username)]: true });
-    const alarm = await this.state.storage.getAlarm();
-    if (alarm === null || alarm === undefined) {
-      await this.state.storage.setAlarm(now + READ_EVERY_MS);
-    }
+    await this.state.storage.transaction(async (tx) => {
+      await tx.put(issuedKey(expiresAt, entry.username), true);
+      const alarm = await tx.getAlarm();
+      if (alarm === null || alarm === undefined) {
+        await tx.setAlarm(now + READ_EVERY_MS);
+      }
+    });
     return answer([STUN_SERVER, entry], TURN_TTL_S);
+  }
+
+  // Counts one credential against the hour's caps (delta 1), false at a cap,
+  // or gives one back (delta -1) within the same hour.
+  async count({ hour, app, room }, delta) {
+    return this.state.storage.transaction(async (tx) => {
+      let window = await tx.get(WINDOW);
+      if (window?.hour !== hour) {
+        if (delta < 0) {
+          return true;
+        }
+        window = { hour, total: 0, apps: {}, rooms: {} };
+      }
+      if (delta > 0 && ((window.rooms[room] ?? 0) >= TURN_CAPS.room
+        || (window.apps[app] ?? 0) >= TURN_CAPS.app || window.total >= TURN_CAPS.total)) {
+        return false;
+      }
+      window.total = Math.max(0, window.total + delta);
+      for (const [counts, key] of [[window.apps, app], [window.rooms, room]]) {
+        counts[key] = (counts[key] ?? 0) + delta;
+        if (counts[key] <= 0) {
+          delete counts[key];
+        }
+      }
+      await tx.put(WINDOW, window);
+      return true;
+    });
+  }
+
+  // One revocation pass at a time, however many requests and alarms ask.
+  revokeOnce(cfg, now) {
+    this.revoking ??= this.revokeAll(cfg, now).finally(() => { this.revoking = null; });
+    return this.revoking;
   }
 
   // A fresh reading of this month's egress, reading again when it is due, or
@@ -190,7 +217,9 @@ export class Turn {
   async currentReading(cfg, now) {
     let reading = await this.state.storage.get(READING);
     if (!reading || reading.month !== monthOf(now) || now - reading.at >= READ_EVERY_MS) {
-      reading = (await this.read(cfg, now)) ?? reading;
+      // Requests that find the reading due share one read.
+      this.reading ??= this.read(cfg, now).finally(() => { this.reading = null; });
+      reading = (await this.reading) ?? reading;
     }
     if (!reading || reading.month !== monthOf(now) || now - reading.at >= FRESH_FOR_MS) {
       return null;
@@ -290,7 +319,7 @@ export class Turn {
     }
     const reading = await this.currentReading(cfg, now);
     if (reading && reading.egressBytes >= cfg.budgetBytes) {
-      await this.revokeAll(cfg, now);
+      await this.revokeOnce(cfg, now);
     } else {
       await this.drop(issued.filter((key) => issuedOf(key).expiresAt <= now));
     }
