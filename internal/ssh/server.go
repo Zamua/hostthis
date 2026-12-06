@@ -1350,6 +1350,12 @@ STATIC SITES
                                              unchanged files' lines in .hostthis-keep
                                              to skip sending them
 
+    Each redeploy is a new version, and every live version counts
+    toward your quota (prune frees old ones). A site serves .md files
+    as plain text. /api/rooms and /api/push/key are reserved for the
+    app API and shadow files at those paths. Forms may only post to
+    the site itself (its CSP sets form-action 'self').
+
 LIMITS
 
     {{quota}} per identity, counting post-compression bytes across all
