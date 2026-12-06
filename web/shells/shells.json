@@ -27,7 +27,7 @@
       }
     },
     "diffshell": {
-      "version": "diffshell-v33",
+      "version": "diffshell-v34",
       "csp": "shell",
       "assets": {
         "diff2html-ui-base.min.js": "text/javascript; charset=utf-8",

@@ -85,6 +85,13 @@ test('diff render', async ({ server, page, pageErrors, shot }) => {
   // be line-by-line, which makes the toggle below an observable change.
   expect(got.sideCount, 'side-by-side panes in the initial render').toBe(0);
 
+  // Line-by-line keeps the diff's own order, with deletions tinted red.
+  const signs = await page.locator('#diff .d2h-file-wrapper .d2h-code-line-prefix').allTextContents();
+  expect.soft(signs.map((s) => s.trim()).join(''), 'order of the changed lines').toBe('--++++');
+  const [r, g, b] = await page.locator('#diff td.d2h-del:not(.d2h-code-linenumber)').first()
+    .evaluate((td) => getComputedStyle(td).backgroundColor.match(/\d+/g)!.map(Number));
+  expect.soft(r - g > 15 && Math.abs(g - b) < 10, `a deleted line is red, got rgb(${r}, ${g}, ${b})`).toBe(true);
+
   // The toggle re-renders through the same pipeline; waiting on the panes it
   // alone produces means a click that never reached the handler fails as a
   // timeout here rather than as a count mismatch.

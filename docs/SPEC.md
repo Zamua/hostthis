@@ -84,7 +84,10 @@ server only ever streams the raw bytes with `io.Copy`, so its memory stays
 constant regardless of paste size, mirroring the HTML and Markdown paths.
 The rendered view defaults to **line-by-line** (reads well on mobile) with
 a control to switch to **side-by-side**; the choice is persisted in
-`localStorage` so it sticks across pastes. Code inside the diff is
+`localStorage` so it sticks across pastes. Line-by-line lists the lines in the
+order the diff has them (a block's deletions, then its additions); only
+side-by-side puts resembling lines on one row. Additions are tinted green and
+deletions red. Code inside the diff is
 syntax-highlighted via highlight.js, and the view is dark-mode aware via
 `prefers-color-scheme`. Detection is conservative (see "File handling ->
 Format gate"): a paste must carry at least one real unified-diff hunk

@@ -150,23 +150,23 @@ body {
 tr:has(> td.d2h-ins),
 tr:has(> td.d2h-ins) > td { background: rgb(221, 238, 221) !important; }
 tr:has(> td.d2h-del),
-tr:has(> td.d2h-del) > td { background: rgb(253, 242, 208) !important; }
+tr:has(> td.d2h-del) > td { background: rgb(255, 229, 230) !important; }
 tr:has(> td.d2h-ins) > td.d2h-code-linenumber {
   box-shadow: 1px 0 0 0 rgb(221, 238, 221) !important;
 }
 tr:has(> td.d2h-del) > td.d2h-code-linenumber {
-  box-shadow: 1px 0 0 0 rgb(253, 242, 208) !important;
+  box-shadow: 1px 0 0 0 rgb(255, 229, 230) !important;
 }
 @media (prefers-color-scheme: dark) {
   .d2h-auto-color-scheme tr:has(> td.d2h-ins),
   .d2h-auto-color-scheme tr:has(> td.d2h-ins) > td { background: rgb(21, 53, 34) !important; }
   .d2h-auto-color-scheme tr:has(> td.d2h-del),
-  .d2h-auto-color-scheme tr:has(> td.d2h-del) > td { background: rgb(52, 44, 25) !important; }
+  .d2h-auto-color-scheme tr:has(> td.d2h-del) > td { background: rgb(62, 30, 33) !important; }
   .d2h-auto-color-scheme tr:has(> td.d2h-ins) > td.d2h-code-linenumber {
     box-shadow: 1px 0 0 0 rgb(21, 53, 34) !important;
   }
   .d2h-auto-color-scheme tr:has(> td.d2h-del) > td.d2h-code-linenumber {
-    box-shadow: 1px 0 0 0 rgb(52, 44, 25) !important;
+    box-shadow: 1px 0 0 0 rgb(62, 30, 33) !important;
   }
 }
 
@@ -177,10 +177,8 @@ tr:has(> td.d2h-del) > td.d2h-code-linenumber {
 /* ---------------------------------------------------------------------------
    The addressed range, in BLUE.
    
-   Not yellow: this theme colours deletions amber (253,242,208), so a yellow
-   selection reads as the same family and a selected line is hard to tell from
-   a deleted one. Blue is the only hue not already carrying meaning here -
-   green is an addition, amber a deletion, the page colour is context.
+   Blue is the only hue not already carrying meaning here: green is an
+   addition, red a deletion, the page colour is context.
    
    LAST in the file and naming three classes, because the
    ins/del rules above are themselves !important and equally specific: a
@@ -207,7 +205,7 @@ tr.dl-line.dl-line > td.d2h-code-linenumber { box-shadow: 1px 0 0 0 rgb(212, 232
 }
 
 /* The selection needs more than a fill: it sits between two other fills (the
-   ins green and the del amber), so colour alone does not say "selected".
+   ins green and the del red), so colour alone does not say "selected".
    
    Three cues, one colour: an accent bar down the left edge, the addressed line
    numbers in that accent, and a rule above the first and below the last row so
