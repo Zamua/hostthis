@@ -16,8 +16,9 @@ globalThis.WebSocketRequestResponsePair ??= class {
 };
 
 class FakeSocket {
-  constructor(answered = null) {
+  constructor(answered = null, joined = undefined) {
     this.answered = answered;
+    this.attachment = joined === undefined ? null : { joinedAt: joined };
     this.readyState = 1;
     this.closed = null;
     this.sent = [];
@@ -30,6 +31,10 @@ class FakeSocket {
 
   send(data) {
     this.sent.push(data);
+  }
+
+  deserializeAttachment() {
+    return this.attachment;
   }
 }
 
@@ -266,4 +271,21 @@ test("a sender over its byte rate is closed, and each socket has its own allowan
   await cell.webSocketMessage(other, frame, NOW);
   assert.equal(other.closed, null);
   assert.ok(ROOM_RELAY_BYTES_PER_SEC < ROOM_RELAY_BYTE_BURST);
+});
+
+test("a socket that never pinged ages from its join and is evicted at the cap", () => {
+  const sockets = Array.from({ length: 64 }, () => new FakeSocket(NOW - 1000));
+  const silentOld = new FakeSocket(null, NOW - 120_001);
+  const silentNew = new FakeSocket(null, NOW - 1000);
+  sockets[3] = silentOld;
+  sockets[4] = silentNew;
+  assert.equal(room(sockets).cell.admit(NOW), null);
+  assert.deepEqual(silentOld.closed, [4001, "stale"]);
+  assert.equal(silentNew.closed, null);
+});
+
+test("a ping answer, not the join time, decides once a socket has pinged", () => {
+  const sockets = Array.from({ length: 64 }, () => new FakeSocket(NOW - 1000, NOW - 10 * 60_000));
+  assert.equal(room(sockets).cell.admit(NOW).status, 429);
+  assert.ok(sockets.every((ws) => ws.closed === null));
 });
