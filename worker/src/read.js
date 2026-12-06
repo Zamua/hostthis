@@ -19,6 +19,8 @@
 // hostthisd from the upload's first bytes. The owner's label never leaves the
 // cell.
 
+import { foldName } from "./fold-name.js";
+
 const ROOT = "/";
 const HTML = "html";
 const SITE = "site";
@@ -366,11 +368,3 @@ function asInt(value) {
   return value;
 }
 
-// encoding/json's foldName, for names that can match an ASCII field.
-function foldName(name) {
-  let out = "";
-  for (const ch of name) {
-    out += ch === "\u017f" ? "S" : ch === "\u212a" ? "K" : ch < "\x80" ? ch.toUpperCase() : ch;
-  }
-  return out;
-}

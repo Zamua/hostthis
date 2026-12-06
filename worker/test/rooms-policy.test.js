@@ -248,6 +248,13 @@ test("push bodies decode as encoding/json decodes them", () => {
   // The Kelvin sign and the long s fold to k and s.
   assert.equal(decodeSubscription(body('{"Keys":{"auth":"q"}}')).keys.auth, "q");
   assert.equal(decodeSchedule(body('{"tz":"UTC","itemſ":[{"id":"a"}]}')).items[0].id, "a");
+  // No other rune folds onto an ASCII letter: Go leaves a dotless i, an eszett
+  // and a ligature unmatched, where a full case mapping would match them.
+  for (const key of ["tıtle", "tİtle"]) {
+    assert.equal(decodeSchedule(body(`{"tz":"UTC","items":[{"id":"a","${key}":"x"}]}`)).items[0].title, "");
+  }
+  assert.equal(decodeSchedule(body('{"tz":"UTC","items":[{"id":"a","boﬀ":"x","url":"u"}]}')).items[0].url, "u");
+  assert.equal(decodeSchedule(body('{"tz":"UTC","ıtems":[{"id":"a"}]}')).items, null);
   assert.deepEqual(decodeSubscription(body('{"endpoint":null,"keys":null}')), { endpoint: "", keys: { p256dh: "", auth: "" } });
   assert.deepEqual(decodeSubscription(body("null")), { endpoint: "", keys: { p256dh: "", auth: "" } });
   for (const text of [
