@@ -215,7 +215,7 @@ func TestDaemonExitsCleanlyOnSIGTERM(t *testing.T) {
 		t.Fatalf("daemon exited before startup: %v", err)
 	case <-time.After(10 * time.Second):
 		_ = cmd.Process.Kill()
-		<-finished
+		<-finished //nolint:errcheck // its error is not under test
 		t.Fatal("daemon did not start")
 	}
 
@@ -229,7 +229,7 @@ func TestDaemonExitsCleanlyOnSIGTERM(t *testing.T) {
 		}
 	case <-time.After(10 * time.Second):
 		_ = cmd.Process.Kill()
-		<-finished
+		<-finished //nolint:errcheck // its error is not under test
 		t.Fatal("daemon did not stop")
 	}
 }

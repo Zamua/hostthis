@@ -16,7 +16,7 @@ func TestVerbDelete_Roundtrip(t *testing.T) {
 	if err != nil {
 		t.Fatalf("get before delete: %v", err)
 	}
-	resp.Body.Close()
+	_ = resp.Body.Close()
 	if resp.StatusCode != 200 {
 		t.Fatalf("expected 200 before delete, got %d", resp.StatusCode)
 	}
@@ -33,7 +33,7 @@ func TestVerbDelete_Roundtrip(t *testing.T) {
 	if err != nil {
 		t.Fatalf("get after delete: %v", err)
 	}
-	resp.Body.Close()
+	_ = resp.Body.Close()
 	if resp.StatusCode != 404 {
 		t.Fatalf("expected 404 after delete, got %d", resp.StatusCode)
 	}
@@ -56,7 +56,7 @@ func TestVerbUpdate_AppendsVersion(t *testing.T) {
 	}
 	resp, _ := http.Get(s.httpURL + "/p/" + slug)
 	body, _ := io.ReadAll(resp.Body)
-	resp.Body.Close()
+	_ = resp.Body.Close()
 	if !strings.Contains(string(body), "v2") {
 		t.Fatalf("expected v2 served: %q", body)
 	}
@@ -64,7 +64,7 @@ func TestVerbUpdate_AppendsVersion(t *testing.T) {
 	_, _, _ = s.run("pin "+slug+" 1", nil)
 	resp, _ = http.Get(s.httpURL + "/p/" + slug)
 	body, _ = io.ReadAll(resp.Body)
-	resp.Body.Close()
+	_ = resp.Body.Close()
 	if !strings.Contains(string(body), "v1") {
 		t.Fatalf("expected v1 served after pin: %q", body)
 	}
