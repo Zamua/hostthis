@@ -133,6 +133,11 @@ export function httpsOrigin(value) {
   }
 }
 
+// Formatters by the time zone a schedule names, as sent. Intl accepts any case
+// of a zone name and any UTC offset, so a client can name the same zone in
+// endlessly many spellings; the cache is cleared when it fills rather than grow
+// with them. A miss only costs building one formatter.
+export const LOCAL_FORMAT_CAP = 512;
 const localFormats = new Map();
 
 function localFormat(tz) {
@@ -143,9 +148,17 @@ function localFormat(tz) {
       year: "numeric", month: "2-digit", day: "2-digit",
       hour: "2-digit", minute: "2-digit", second: "2-digit",
     });
+    if (localFormats.size >= LOCAL_FORMAT_CAP) {
+      localFormats.clear();
+    }
     localFormats.set(tz, format);
   }
   return format;
+}
+
+// How many formatters are cached. Test seam.
+export function localFormatCount() {
+  return localFormats.size;
 }
 
 function knownTimeZone(tz) {
