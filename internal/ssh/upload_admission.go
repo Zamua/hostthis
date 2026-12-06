@@ -16,16 +16,19 @@ import (
 // UploadAdmission bounds how many uploads one process runs at once, since each
 // holds an encoder and stream buffers (docs/SPEC.md "Upload admission").
 // Waiters are admitted FIFO. One owner may hold or wait for at most perOwner
-// of the slots, so a single key cannot take them all.
+// of the slots, and one client network at most perNetwork, so neither a single
+// key nor many keys from one network can take them all.
 type UploadAdmission struct {
-	limit    int
-	perOwner int
-	wait     time.Duration
-	sem      *semaphore.Weighted
-	waiting  atomic.Int64
+	limit      int
+	perOwner   int
+	perNetwork int
+	wait       time.Duration
+	sem        *semaphore.Weighted
+	waiting    atomic.Int64
 
-	mu      sync.Mutex
-	byOwner map[domain.Owner]int // uploads admitted or waiting, per owner
+	mu        sync.Mutex
+	byOwner   map[domain.Owner]int // uploads admitted or waiting, per owner
+	byNetwork map[string]int       // the same, per client network
 }
 
 // OwnerUploadsError refuses an upload whose owner already has Limit uploads
@@ -34,6 +37,14 @@ type OwnerUploadsError struct{ Limit int }
 
 func (e *OwnerUploadsError) Error() string {
 	return fmt.Sprintf("%d uploads already running for this key; try again when one finishes", e.Limit)
+}
+
+// NetworkUploadsError refuses an upload whose client network already has Limit
+// uploads admitted or waiting.
+type NetworkUploadsError struct{ Limit int }
+
+func (e *NetworkUploadsError) Error() string {
+	return fmt.Sprintf("%d uploads already running from this network; try again when one finishes", e.Limit)
 }
 
 // NewUploadAdmission admits at most limit uploads at once, at most perOwner of
@@ -52,7 +63,18 @@ func NewUploadAdmission(limit, perOwner int, wait time.Duration) (*UploadAdmissi
 	return &UploadAdmission{
 		limit: limit, perOwner: perOwner, wait: wait,
 		sem: semaphore.NewWeighted(int64(limit)), byOwner: map[domain.Owner]int{},
+		byNetwork: map[string]int{},
 	}, nil
+}
+
+// LimitPerNetwork caps the uploads one client network may have admitted or
+// waiting at once (no cap until set).
+func (a *UploadAdmission) LimitPerNetwork(n int) error {
+	if n < 1 || n > a.limit {
+		return fmt.Errorf("upload admission: per-network limit must be between 1 and the limit %d, got %d", a.limit, n)
+	}
+	a.perNetwork = n
+	return nil
 }
 
 // Limit is the configured number of concurrent uploads.
@@ -61,19 +83,29 @@ func (a *UploadAdmission) Limit() int { return a.limit }
 // PerOwner is the configured number of concurrent uploads for one owner.
 func (a *UploadAdmission) PerOwner() int { return a.perOwner }
 
+// PerNetwork is the configured number of concurrent uploads for one network,
+// 0 for none.
+func (a *UploadAdmission) PerNetwork() int { return a.perNetwork }
+
 // Wait is the configured admission wait limit.
 func (a *UploadAdmission) Wait() time.Duration { return a.wait }
 
 // Waiting reports how many callers are queued for a slot.
 func (a *UploadAdmission) Waiting() int { return int(a.waiting.Load()) }
 
-// Acquire blocks until a slot frees. It fails at once with *OwnerUploadsError
-// when owner is at its limit, with domain.ErrStoreBusy once the wait limit
-// passes, or with ctx's error if ctx ends first. The returned release is safe
-// to call more than once.
+// Acquire is AcquireFrom with no known network.
 func (a *UploadAdmission) Acquire(ctx context.Context, owner domain.Owner) (release func(), err error) {
-	if !a.enter(owner) {
-		return nil, &OwnerUploadsError{Limit: a.perOwner}
+	return a.AcquireFrom(ctx, owner, "")
+}
+
+// AcquireFrom blocks until a slot frees. It fails at once with
+// *OwnerUploadsError when owner is at its limit or *NetworkUploadsError when
+// network is ("" counts under the owner only), with domain.ErrStoreBusy once
+// the wait limit passes, or with ctx's error if ctx ends first. The returned
+// release is safe to call more than once.
+func (a *UploadAdmission) AcquireFrom(ctx context.Context, owner domain.Owner, network string) (release func(), err error) {
+	if err := a.enter(owner, network); err != nil {
+		return nil, err
 	}
 	wctx, cancel := context.WithTimeout(ctx, a.wait)
 	defer cancel()
@@ -81,7 +113,7 @@ func (a *UploadAdmission) Acquire(ctx context.Context, owner domain.Owner) (rele
 	err = a.sem.Acquire(wctx, 1)
 	a.waiting.Add(-1)
 	if err != nil {
-		a.leave(owner)
+		a.leave(owner, network)
 		if ctx.Err() != nil {
 			return nil, ctx.Err()
 		}
@@ -94,26 +126,39 @@ func (a *UploadAdmission) Acquire(ctx context.Context, owner domain.Owner) (rele
 	return func() {
 		once.Do(func() {
 			a.sem.Release(1)
-			a.leave(owner)
+			a.leave(owner, network)
 		})
 	}, nil
 }
 
-// enter counts one more upload for owner, or reports false at its limit.
-func (a *UploadAdmission) enter(owner domain.Owner) bool {
+// enter counts one more upload for owner and network, or refuses the first
+// of them at its limit.
+func (a *UploadAdmission) enter(owner domain.Owner, network string) error {
 	a.mu.Lock()
 	defer a.mu.Unlock()
 	if a.byOwner[owner] >= a.perOwner {
-		return false
+		return &OwnerUploadsError{Limit: a.perOwner}
+	}
+	if network != "" && a.perNetwork > 0 && a.byNetwork[network] >= a.perNetwork {
+		return &NetworkUploadsError{Limit: a.perNetwork}
 	}
 	a.byOwner[owner]++
-	return true
+	if network != "" {
+		a.byNetwork[network]++
+	}
+	return nil
 }
 
-func (a *UploadAdmission) leave(owner domain.Owner) {
+func (a *UploadAdmission) leave(owner domain.Owner, network string) {
 	a.mu.Lock()
 	defer a.mu.Unlock()
 	if a.byOwner[owner]--; a.byOwner[owner] <= 0 {
 		delete(a.byOwner, owner)
+	}
+	if network == "" {
+		return
+	}
+	if a.byNetwork[network]--; a.byNetwork[network] <= 0 {
+		delete(a.byNetwork, network)
 	}
 }

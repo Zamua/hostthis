@@ -547,7 +547,7 @@ func (s *Server) verbUpload(sess gossh.Session, owner domain.Owner, argv []strin
 	// Admission precedes every read past that small buffer, so a queued upload
 	// holds no encoder and SSH flow control stalls its client.
 	if s.Uploads != nil {
-		release, err := s.Uploads.Acquire(sess.Context(), owner)
+		release, err := s.Uploads.AcquireFrom(sess.Context(), owner, uploadNetwork(sess))
 		if err != nil {
 			if sess.Context().Err() == nil {
 				emitServiceErr(sess, err)
@@ -1445,7 +1445,20 @@ func exitForServiceErr(err error) int {
 	if errors.As(err, new(*OwnerUploadsError)) {
 		return ExitKeyBusy
 	}
+	if errors.As(err, new(*NetworkUploadsError)) {
+		return ExitNetworkBusy
+	}
 	return ExitErr
+}
+
+// uploadNetwork is the client network upload admission counts, "" when the
+// address is unknown (so unknown clients never share one count).
+func uploadNetwork(sess gossh.Session) string {
+	ip := remoteIP(sess)
+	if ip == nil {
+		return ""
+	}
+	return domain.SubnetOf(ip)
 }
 
 // remoteIP extracts the client IP from a session's RemoteAddr, nil when

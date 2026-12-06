@@ -2081,6 +2081,7 @@ takes the next free number.
 | 7 | key or network on the operator's denylist, or off its allow-list |
 | 8 | upload refused by pre-publish screening |
 | 9 | the key already runs its limit of uploads |
+| 10 | the client's network already runs its limit of uploads |
 
 Update creates a new immutable version under the hood, stored under
 its own upload prefix. What the URL serves next
@@ -3449,6 +3450,13 @@ the encoders that produce them.
   at once, without waiting: `hostthis: 4 uploads already running for this
   key; try again when one finishes` (exit 9). Other keys, and every other
   verb on the same key, are unaffected. Like the limit, this is per process.
+- **Per network.** One client network (the subnet the fresh-key limit counts:
+  a /24 for IPv4, a /48 for IPv6) may likewise have at most 4 uploads admitted
+  or waiting in a process at once (`HOSTTHIS_UPLOAD_PER_NETWORK`, between 1
+  and the limit), so many keys from one network cannot take every slot either.
+  The next upload from that network is refused at once: `hostthis: 4 uploads
+  already running from this network; try again when one finishes` (exit 10).
+  A session whose network is unknown is counted under its key only.
 - **Waits, never rejects.** An upload beyond the limit waits in arrival order
   (FIFO). While it waits the server reads none of its body past those first
   bytes, so SSH flow control holds the rest on the client once the channel's
