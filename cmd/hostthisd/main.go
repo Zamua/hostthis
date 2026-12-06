@@ -322,6 +322,7 @@ const (
 	defaultWorkerPutWait     = 30 * time.Second
 	defaultUploadConcurrency = 8
 	defaultUploadPerKey      = 4
+	defaultUploadPerNetwork  = 4
 	defaultUploadWait        = 30 * time.Second
 	defaultSSHIdleTimeout    = 5 * time.Minute
 	defaultSSHMaxSession     = 2 * time.Hour
@@ -353,7 +354,11 @@ func buildUploadAdmission(logger *log.Logger) (*hostssh.UploadAdmission, error) 
 	if err != nil {
 		return nil, fmt.Errorf("HOSTTHIS_UPLOAD_CONCURRENCY / HOSTTHIS_UPLOAD_PER_KEY / HOSTTHIS_UPLOAD_WAIT: %w", err)
 	}
-	logger.Printf("config: upload concurrency %d per process, %d per key, wait %s", limit, perKey, wait)
+	perNetwork := envParse("HOSTTHIS_UPLOAD_PER_NETWORK", min(defaultUploadPerNetwork, limit), strconv.Atoi, "an integer")
+	if err := gate.LimitPerNetwork(perNetwork); err != nil {
+		return nil, fmt.Errorf("HOSTTHIS_UPLOAD_PER_NETWORK: %w", err)
+	}
+	logger.Printf("config: upload concurrency %d per process, %d per key, %d per network, wait %s", limit, perKey, perNetwork, wait)
 	return gate, nil
 }
 

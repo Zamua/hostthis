@@ -173,3 +173,49 @@ func TestUploadAdmission_PerOwnerLimit(t *testing.T) {
 		t.Fatalf("bob after his release and failed wait: %v", err)
 	}
 }
+
+// A network at its limit is refused at once whoever's key asks, an unknown
+// network ("") counts under the key only, and a release gives the place back.
+func TestUploadAdmission_PerNetworkLimit(t *testing.T) {
+	a, err := hostssh.NewUploadAdmission(4, 4, 50*time.Millisecond)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := a.LimitPerNetwork(5); err == nil {
+		t.Fatal("per-network limit above the limit accepted")
+	}
+	if err := a.LimitPerNetwork(0); err == nil {
+		t.Fatal("per-network limit 0 accepted")
+	}
+	if err := a.LimitPerNetwork(2); err != nil {
+		t.Fatal(err)
+	}
+	alice, bob, carol := testOwner(t, 1001), testOwner(t, 1002), testOwner(t, 1003)
+	const net = "192.0.2.0/24"
+	r1, err := a.AcquireFrom(context.Background(), alice, net)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := a.AcquireFrom(context.Background(), bob, net); err != nil {
+		t.Fatal(err)
+	}
+	start := time.Now()
+	var busy *hostssh.NetworkUploadsError
+	if _, err := a.AcquireFrom(context.Background(), carol, net); !errors.As(err, &busy) || busy.Limit != 2 {
+		t.Fatalf("third upload from one network: %v, want NetworkUploadsError{2}", err)
+	}
+	if time.Since(start) > 40*time.Millisecond {
+		t.Fatal("the per-network refusal waited instead of answering at once")
+	}
+	if _, err := a.AcquireFrom(context.Background(), carol, "198.51.100.0/24"); err != nil {
+		t.Fatalf("another network beside a capped one: %v", err)
+	}
+	if _, err := a.AcquireFrom(context.Background(), carol, ""); err != nil {
+		t.Fatalf("an unknown network: %v", err)
+	}
+	r1()
+	r1()
+	if _, err := a.AcquireFrom(context.Background(), carol, net); err != nil {
+		t.Fatalf("after a release: %v", err)
+	}
+}
