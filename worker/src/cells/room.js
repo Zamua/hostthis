@@ -224,6 +224,8 @@ export class Room {
     // acceptWebSocket, not server.accept(): the hibernatable form is what lets
     // the runtime evict the cell while the socket stays open.
     this.state.acceptWebSocket(server);
+    // Survives hibernation, so admit can age a socket that never pings.
+    server.serializeAttachment({ joinedAt: Date.now() });
     // The snapshot goes out in the SAME event that attaches the socket, so no
     // mutation can land between the state read and the attach - the atomicity
     // the multi-pod design had to buy with the seq splice contract.
@@ -242,8 +244,9 @@ export class Room {
   // A join at the cap first closes the sockets whose last ping answer is
   // stale, then is refused with the 429 the client sees in place of the 101
   // if the room is still full. Under the cap nothing is evicted, so a client
-  // whose pings are only late keeps its socket. A socket that never pinged has
-  // no answer to go stale; it leaves when it closes or a write to it fails.
+  // whose pings are only late keeps its socket. A socket that never pinged is
+  // judged from when it joined, so silent sockets cannot hold a room full; one
+  // with no join time (accepted before the time was recorded) is kept.
   // ROOM_PING_STALE_MS in env is a test hook.
   admit(now) {
     if (!this.publicSurface) {
@@ -258,7 +261,8 @@ export class Room {
     let kept = open.length;
     for (const ws of open) {
       const answered = this.state.getWebSocketAutoResponseTimestamp?.(ws) ?? null;
-      if (answered !== null && now - answered.getTime() > staleAfter) {
+      const lastSign = answered !== null ? answered.getTime() : joinedAt(ws);
+      if (lastSign !== null && now - lastSign > staleAfter) {
         try {
           ws.close(ROOM_STALE_CLOSE, "stale");
         } catch {
@@ -1037,4 +1041,10 @@ function b64len(b64) {
     pad = 1;
   }
   return (b64.length * 3) / 4 - pad;
+}
+
+// When a socket joined, from its attachment; null when none was recorded.
+function joinedAt(ws) {
+  const at = ws.deserializeAttachment?.()?.joinedAt;
+  return Number.isFinite(at) ? at : null;
 }

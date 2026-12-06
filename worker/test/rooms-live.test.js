@@ -296,10 +296,15 @@ test("a room holds 64 sockets and refuses the 65th with 429", { skip }, async ()
   for (const client of [...clients, again]) client.ws.close(1000);
 });
 
-test("only a join at the cap evicts a stale pinger, with 4001, and never a socket that never pinged", { skip }, async () => {
+test("only a join at the cap evicts stale sockets, with 4001: a pinger by its pong, a silent one by its join", { skip }, async () => {
   const id = await newRoom();
   const pinger = await connect(id);
   const silent = await connect(id);
+  // A data frame is not a ping, so this socket has still never pinged. It is
+  // sent because the local runtime delivers a server close only to a client
+  // socket that has sent a frame.
+  silent.ws.send("x");
+  assert.equal(await pinger.next(), "x");
   pinger.ws.send('{"type":"ping"}');
   assert.equal(await pinger.next(), '{"type":"pong"}');
   await delay(STALE_MS + 500);
@@ -308,13 +313,17 @@ test("only a join at the cap evicts a stale pinger, with 4001, and never a socke
     clients.push(await connect(id));
   }
   assert.equal(await pinger.closedWithin(300), null, "a join under the cap evicts nothing");
+  assert.equal(await silent.closedWithin(300), null, "a join under the cap evicts nothing");
   const late = await connect(id);
   assert.equal(late.res.status, 101);
   assert.deepEqual(await pinger.closedWithin(), { code: 4001, reason: "stale" });
+  assert.deepEqual(await silent.closedWithin(), { code: 4001, reason: "stale" });
+  // A socket that joined inside the window and never pinged is kept.
+  const fresh = clients[clients.length - 1];
   late.ws.send("hello");
-  assert.equal(await silent.next(), "hello");
-  assert.equal(silent.closed, null);
-  for (const client of [silent, late, ...clients]) client.ws.close(1000);
+  assert.equal(await fresh.next(), "hello");
+  assert.equal(fresh.closed, null);
+  for (const client of [late, ...clients]) client.ws.close(1000);
 });
 
 test("hostthisd's internal join still answers with a socket and a snapshot", { skip }, async () => {

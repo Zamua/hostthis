@@ -1765,8 +1765,10 @@ against the cap. A join under the cap evicts nothing, so a client whose pings
 are only late (a throttled background tab) keeps its socket while the room has
 room. A client that sees 4001 knows the server dropped it as silent, not that
 the room failed, and reconnects for a fresh snapshot. A socket that has never
-pinged is not evicted this way; it leaves when it closes or a write to it
-fails.
+pinged is aged from when it joined instead, so one that has stayed silent for
+120 seconds is evicted the same way, and silent sockets cannot hold a room
+full. The join time is recorded on the socket at accept, where it survives
+hibernation.
 
 The canonical browser client also reconnects with
 exponential backoff and jitter, reconnects immediately on foreground recovery,
