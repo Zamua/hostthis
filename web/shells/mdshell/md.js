@@ -77,6 +77,34 @@
     });
   }
 
+  // loadFailed says why nothing rendered and offers the stored source.
+  function loadFailed(msg) {
+    content.textContent = msg + " ";
+    var a = document.createElement("a");
+    a.href = "?raw=1";
+    a.textContent = "Open the source.";
+    content.appendChild(a);
+  }
+
+
+  // sectionLink is the heading's own "#" link: a real anchor, so a keyboard or
+  // screen reader reaches it, that sets the fragment and reveals the section
+  // instead of the browser's jump. The "#" is drawn by CSS, so the heading's
+  // text stays its own.
+  function sectionLink(h, id) {
+    var a = document.createElement("a");
+    a.className = "anchor";
+    a.href = "#" + id;
+    a.setAttribute("aria-label", "link to this section");
+    a.addEventListener("click", function (ev) {
+      ev.preventDefault();
+      DL.setHash(id);
+      DL.reveal(h);
+    });
+    return a;
+  }
+
+
   // Heading anchors, added here because marked no longer emits ids: without
   // them a #heading fragment has nothing to resolve against.
   function addHeadingIds(root) {
@@ -89,11 +117,7 @@
       used[id] = true;
       h.id = id;
       h.classList.add("anchored");
-      h.title = "link to this section";
-      h.addEventListener("click", function () {
-        DL.setHash(id);
-        DL.reveal(h);
-      });
+      h.appendChild(sectionLink(h, id));
     });
   }
 
@@ -101,7 +125,7 @@
     var resp = await fetch(location.pathname + "?raw=1");
     if (!resp.ok) {
       // A 503 explains itself (docs/SPEC.md "Pod storage").
-      content.textContent = resp.status === 503 ? (await resp.text()).trim() : "Failed to load paste.";
+      loadFailed(resp.status === 503 ? (await resp.text()).trim() : "Failed to load paste.");
       return;
     }
     var md = await resp.text();
@@ -141,6 +165,6 @@
       if (el) DL.reveal(el);
     });
   } catch (e) {
-    content.textContent = "Failed to load paste.";
+    loadFailed("Failed to load paste.");
   }
 })();

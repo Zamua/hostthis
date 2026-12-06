@@ -10,7 +10,11 @@
     pre.className = "err";
     // textContent, not innerHTML: the message embeds the user's own source.
     pre.textContent = msg;
+    var src = document.createElement("a");
+    src.href = "?raw=1";
+    src.textContent = "Open the source.";
     content.appendChild(pre);
+    content.appendChild(src);
   }
 
   try {
