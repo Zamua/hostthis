@@ -323,9 +323,11 @@ const (
 	defaultUploadConcurrency = 8
 	defaultUploadPerKey      = 4
 	defaultUploadPerNetwork  = 4
-	defaultUploadWait        = 30 * time.Second
-	defaultSSHIdleTimeout    = 5 * time.Minute
-	defaultSSHMaxSession     = 2 * time.Hour
+	// An admitted upload's least pace while the server waits on it.
+	defaultUploadMinBytesPerMinute = 32 << 10
+	defaultUploadWait              = 30 * time.Second
+	defaultSSHIdleTimeout          = 5 * time.Minute
+	defaultSSHMaxSession           = 2 * time.Hour
 )
 
 // sshConnectionBounds reads how long an SSH connection may stay silent and
@@ -358,7 +360,11 @@ func buildUploadAdmission(logger *log.Logger) (*hostssh.UploadAdmission, error) 
 	if err := gate.LimitPerNetwork(perNetwork); err != nil {
 		return nil, fmt.Errorf("HOSTTHIS_UPLOAD_PER_NETWORK: %w", err)
 	}
-	logger.Printf("config: upload concurrency %d per process, %d per key, %d per network, wait %s", limit, perKey, perNetwork, wait)
+	minBytes := envParse("HOSTTHIS_UPLOAD_MIN_BYTES_PER_MINUTE", defaultUploadMinBytesPerMinute, strconv.Atoi, "an integer")
+	if err := gate.RequirePace(int64(minBytes), time.Minute); err != nil {
+		return nil, fmt.Errorf("HOSTTHIS_UPLOAD_MIN_BYTES_PER_MINUTE: %w", err)
+	}
+	logger.Printf("config: upload concurrency %d per process, %d per key, %d per network, wait %s, at least %d bytes a minute", limit, perKey, perNetwork, wait, minBytes)
 	return gate, nil
 }
 

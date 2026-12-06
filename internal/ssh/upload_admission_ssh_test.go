@@ -414,3 +414,45 @@ func TestUploadAdmission_PerNetworkLimitOverSSH(t *testing.T) {
 		t.Fatalf("upload after the held one finished: exit %d, stderr %q", r.exit, r.stderr)
 	}
 }
+
+// trickle sends one byte every gap until stop closes.
+type trickle struct {
+	gap  time.Duration
+	stop chan struct{}
+}
+
+func (r *trickle) Read(p []byte) (int, error) {
+	select {
+	case <-r.stop:
+		return 0, io.EOF
+	case <-time.After(r.gap):
+	}
+	p[0] = 'a'
+	return 1, nil
+}
+
+// An admitted upload below the least pace fails, saves nothing, and frees its
+// slot for the next upload.
+func TestUploadAdmission_SlowUploadFailsOverSSH(t *testing.T) {
+	gate, err := hostssh.NewUploadAdmission(1, 1, 30*time.Second)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := gate.RequirePace(1<<20, 300*time.Millisecond); err != nil {
+		t.Fatal(err)
+	}
+	s := startStack(t, withUploads(gate))
+	slow := &trickle{gap: 50 * time.Millisecond, stop: make(chan struct{})}
+	t.Cleanup(func() { close(slow.stop) })
+
+	r := await(t, runKeyed(s, "", slow), 10*time.Second)
+	if r.exit != hostssh.ExitErr || !strings.Contains(r.stderr, "hostthis: upload too slow: under 1048576 bytes arrived in 300ms") {
+		t.Fatalf("trickled upload: exit %d, stderr %q", r.exit, r.stderr)
+	}
+	if r := await(t, runKeyed(s, "list", nil), 10*time.Second); r.exit != hostssh.ExitOK || strings.Contains(r.stdout, "http") {
+		t.Fatalf("list after the slow upload: exit %d, stdout %q", r.exit, r.stdout)
+	}
+	if r := await(t, runAsync(t, s, "", strings.NewReader("# next\n")), 10*time.Second); r.exit != hostssh.ExitOK {
+		t.Fatalf("upload after the slow one: exit %d, stderr %q", r.exit, r.stderr)
+	}
+}

@@ -26,6 +26,9 @@ type UploadAdmission struct {
 	sem        *semaphore.Weighted
 	waiting    atomic.Int64
 
+	minBytes int64         // an admitted upload's least bytes per pacePer
+	pacePer  time.Duration // of the server waiting on its client
+
 	mu        sync.Mutex
 	byOwner   map[domain.Owner]int // uploads admitted or waiting, per owner
 	byNetwork map[string]int       // the same, per client network
@@ -79,6 +82,19 @@ func (a *UploadAdmission) LimitPerNetwork(n int) error {
 
 // Limit is the configured number of concurrent uploads.
 func (a *UploadAdmission) Limit() int { return a.limit }
+
+// RequirePace fails an admitted upload whose client sends fewer than minBytes
+// over per of the server waiting on it; minBytes 0 turns it off.
+func (a *UploadAdmission) RequirePace(minBytes int64, per time.Duration) error {
+	if minBytes < 0 || (minBytes > 0 && per <= 0) {
+		return fmt.Errorf("upload admission: pace must be a non-negative byte count over a positive window, got %d over %s", minBytes, per)
+	}
+	a.minBytes, a.pacePer = minBytes, per
+	return nil
+}
+
+// Pace is the configured least bytes per window (0 for none), and the window.
+func (a *UploadAdmission) Pace() (int64, time.Duration) { return a.minBytes, a.pacePer }
 
 // PerOwner is the configured number of concurrent uploads for one owner.
 func (a *UploadAdmission) PerOwner() int { return a.perOwner }
