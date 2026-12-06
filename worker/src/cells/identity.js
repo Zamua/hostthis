@@ -457,7 +457,12 @@ export class Identity {
     return this.state.storage.transaction(async (tx) => {
       const entries = (await tx.get("entries")) ?? {};
       const entry = entries[body.slug];
-      const decision = await tx.get(artifactAccountKey(body.slug, body.generation));
+      const key = artifactAccountKey(body.slug, body.generation);
+      const decision = await tx.get(key);
+      // A drop leaves no account behind, so a retried one finds neither.
+      if (!decision && entry?.generation !== body.generation) {
+        return Response.json({ dropped: false });
+      }
       if (!decision || decision.version !== body.version || decision.allocated !== 0 ||
           decision.target !== 0) {
         return Response.json({ error: "drop-before-release" }, { status: 409 });
@@ -469,6 +474,7 @@ export class Identity {
         delete entries[body.slug];
         await tx.put("entries", entries);
       }
+      await tx.delete(key);
       return Response.json({ dropped: Boolean(entry) });
     });
   }

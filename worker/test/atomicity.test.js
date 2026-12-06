@@ -1312,6 +1312,11 @@ test("A finished removal keeps no versions, manifests or receipts but its own", 
     /^(ver:|manifest:|artifact-receipt:|versions$|maxVer$|createFingerprint$|row$|artifactTombstone$)/.test(key)),
   ["artifact-receipt:generation-1:remove-1"]);
   assert.deepStrictEqual(await responseJSON(await h.paste().remove(body)), removed);
+  assert.equal(h.identityStorage.data.has("artifact-account:slugone1:generation-1"), false);
+  const identity = new Identity(state(h.identityStorage));
+  assert.deepStrictEqual(await responseJSON(await identity.artifactDrop({
+    slug: "slugone1", generation: "generation-1", version: 3,
+  })), { status: 200, body: { dropped: false } });
   assert.equal(await putIncarnation(h), 204);
 });
 
