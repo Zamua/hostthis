@@ -59,8 +59,8 @@
       "Cache-Control": "public, max-age=31536000, immutable",
       "Content-Type": "text/css; charset=utf-8"
     },
-    "size": 13539,
-    "sha256": "be8afcb52df2fd8ad43d3cfd0aa13790f2373fa02c156f6703e8c3d53aa73209"
+    "size": 13363,
+    "sha256": "6eed290d351955b0d8c2a8b01a8bdaf9919f25fd6df33b2ad240034dd2c0079d"
   },
   "asset/diff.js": {
     "status": 200,
@@ -68,8 +68,8 @@
       "Cache-Control": "public, max-age=31536000, immutable",
       "Content-Type": "text/javascript; charset=utf-8"
     },
-    "size": 12783,
-    "sha256": "ab209195cef826b5f7c4a71475f50ea34ad4d96348bd69d8fdb35b0080993005"
+    "size": 13033,
+    "sha256": "fab5b27c50f7a9c3ff01b510a21d80824dbcf3fd13e8a3800a704395c3c16d9b"
   },
   "asset/diff2html-ui-base.min.js": {
     "status": 200,
@@ -763,7 +763,7 @@
       "Cache-Control": "public, no-cache",
       "Content-Security-Policy": "default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: http: https:; media-src 'self' data: http: https:; font-src 'self' data: https:; connect-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'",
       "Content-Type": "text/html; charset=utf-8",
-      "Etag": "\"diffshell-v33\"",
+      "Etag": "\"diffshell-v34\"",
       "Last-Modified": "Sun, 07 Jun 2026 14:00:00 GMT",
       "Permissions-Policy": "camera=(), microphone=(), geolocation=(), usb=(), payment=()",
       "Referrer-Policy": "no-referrer",
@@ -772,7 +772,7 @@
       "X-Content-Type-Options": "nosniff"
     },
     "size": 1252,
-    "sha256": "4ed29a6a137c0d49dca48c609caac29413d11f08aa08d2e8986c7f07d14dece4"
+    "sha256": "6117f779663871c4dc24ed566d53b782f2c996b845300247dd059a184e07b369"
   },
   "shell/flamegraph": {
     "status": 200,

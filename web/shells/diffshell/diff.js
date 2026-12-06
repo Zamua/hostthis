@@ -44,7 +44,10 @@
       diffText,
       {
         drawFileList: true,
-        matching: "lines",
+        // Line-by-line keeps the order the diff was written in; matching
+        // would interleave each deletion with the line it resembles.
+        // Side-by-side needs it to put resembling lines on one row.
+        matching: format === "line-by-line" ? "none" : "lines",
         outputFormat: format,
         highlight: true,
         // 'auto' tags the output with .d2h-auto-color-scheme so
