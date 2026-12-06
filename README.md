@@ -96,8 +96,8 @@ grep -vFxf held local | cut -c67- | tar czf - -C dist -T - .hostthis-keep | ssh 
 ## PERSISTENCE
 
 Key-value rooms at `https://<slug>.hostthis.dev/api/`, under your page's own
-URL. No auth: a room id, issued by POST, is the only key. Rooms are
-deleted with their site.
+URL. No auth: a room id, issued by POST, is the only key. Rooms belong to
+the paste or site whose URL they hang off and are deleted with it.
 
 ```
 POST   /api/rooms             new room: {"id": "<uuid>"}
