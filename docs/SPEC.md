@@ -3188,15 +3188,17 @@ its prior state, and concurrent admission cannot race a stale check.
 ### Threat model: what's bounded and what isn't
 
 *Bounded by the protocol*:
-- One ssh key → 10 MiB of active LOGICAL bytes, ever
-- One IP subnet → ~20 fresh keys × 10 MiB = ~200 MiB/day logical
-  (~20–40 MiB/day actual storage after zstd)
+- One ssh key → 1 GiB of active stored (post-compression) bytes across
+  its pastes, sites and rooms; one paste is at most 10 MiB of them
+- One IP subnet → ~20 fresh keys × 1 GiB = ~20 GiB/day. Nothing
+  expires, so this accumulates
 - Concurrent per-identity and per-app quota races → serialized aggregate-local
   decisions; the Room escrow protocol preserves the cross-cell app ceiling
 
 *Not bounded by the protocol* (operator-layer concerns):
+- *Total storage*. There is no service-wide cap.
 - *Multi-IP Sybil via residential-proxy fleets*. An attacker with 100
-  distinct subnets gets 100 × ~20 MiB/day potential churn. Reverse-
+  distinct subnets gets 100 × ~20 GiB/day potential storage. Reverse-
   proxy per-IP rate limiting at nginx / caddy is the appropriate
   layer; we don't ship one.
 - *Hosted-phishing reputation*. Google Safe Browsing can flag
