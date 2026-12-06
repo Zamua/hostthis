@@ -109,9 +109,10 @@ export function readKBView(page: Page) {
       marker: ((window as unknown as { __kbMarker?: string }).__kbMarker || '') as string,
       historyLength: history.length,
       pageFits: document.documentElement.scrollWidth <= window.innerWidth,
-      // One line per link in the document: where it points, whether the shell
-      // marked it as leaving the base, and how it opens.
-      docLinks: all<HTMLAnchorElement>('#kb-doc a').map((a) =>
+      // One line per link the document wrote (the shell's own heading anchors
+      // left out): where it points, whether the shell marked it as leaving the
+      // base, and how it opens.
+      docLinks: all<HTMLAnchorElement>('#kb-doc a:not(.anchor)').map((a) =>
         [
           a.getAttribute('href') || '',
           a.dataset.external || '',

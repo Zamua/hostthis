@@ -279,12 +279,12 @@
 
   // sectionLink is the heading's own "#" link: a real anchor, so a keyboard or
   // screen reader reaches it, that sets the fragment and reveals the section
-  // instead of the browser's jump.
+  // instead of the browser's jump. The "#" is drawn by CSS, so the heading's
+  // text stays its own.
   function sectionLink(h, id) {
     var a = document.createElement("a");
     a.className = "anchor";
     a.href = "#" + id;
-    a.textContent = "#";
     a.setAttribute("aria-label", "link to this section");
     a.addEventListener("click", function (ev) {
       ev.preventDefault();
@@ -412,11 +412,10 @@
     decorateLinks(docEl);
     docEl.removeAttribute("aria-busy");
     rendered = path;
-    // The title is read before the headings gain their "#" links.
-    var h1 = docEl.querySelector("h1");
-    document.title = (h1 && h1.textContent.trim()) || path;
     addHeadingIds(docEl);
     buildTOC();
+    var h1 = docEl.querySelector("h1");
+    document.title = (h1 && h1.textContent.trim()) || path;
     mainEl.scrollTop = 0;
     afterPaint();
   }

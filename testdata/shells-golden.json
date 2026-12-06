@@ -203,8 +203,8 @@
       "Cache-Control": "public, max-age=31536000, immutable",
       "Content-Type": "text/css; charset=utf-8"
     },
-    "size": 13798,
-    "sha256": "22ec74efd1ecdf18affa4f79f949e156e7e5607e1ac67d015ff93c4b4545ff29"
+    "size": 13831,
+    "sha256": "84fa61e6f94beb87908f1dce74fb02d957a961588231e5b454f743ba6d8d47d7"
   },
   "asset/kb.js": {
     "status": 200,
@@ -212,8 +212,8 @@
       "Cache-Control": "public, max-age=31536000, immutable",
       "Content-Type": "text/javascript; charset=utf-8"
     },
-    "size": 28342,
-    "sha256": "35ea5b0d250cddf209209011aec2a71a074907f046f65a983fb91bf3d23ce867"
+    "size": 28317,
+    "sha256": "2c493116b5e6a5cf147c9b56ba73081d01391d643da7d6f15b8593779c29a0be"
   },
   "asset/linegutter.css": {
     "status": 200,
@@ -266,8 +266,8 @@
       "Cache-Control": "public, max-age=31536000, immutable",
       "Content-Type": "text/css; charset=utf-8"
     },
-    "size": 5532,
-    "sha256": "d5ae754a77d6487de42e0c9b70bf17a4032de10030bc6b21524b8b3c869751fe"
+    "size": 5565,
+    "sha256": "738e67384aebccb263be70ed6b062bc3e176e410133c03bd0707906d4a695d5e"
   },
   "asset/md.js": {
     "status": 200,
@@ -275,8 +275,8 @@
       "Cache-Control": "public, max-age=31536000, immutable",
       "Content-Type": "text/javascript; charset=utf-8"
     },
-    "size": 6299,
-    "sha256": "3d7f95d725a64cf6aa3e8b7b0829524b7965d90fd0af7cd96b16e52bc03b71f1"
+    "size": 6341,
+    "sha256": "bcfd9b70c14418372ac97212d6a3389d9234fd2924e7e55e0ee11728a1ecf10f"
   },
   "asset/mdshell/md.js": {
     "status": 200,
@@ -284,8 +284,8 @@
       "Cache-Control": "public, max-age=31536000, immutable",
       "Content-Type": "text/javascript; charset=utf-8"
     },
-    "size": 6299,
-    "sha256": "3d7f95d725a64cf6aa3e8b7b0829524b7965d90fd0af7cd96b16e52bc03b71f1"
+    "size": 6341,
+    "sha256": "bcfd9b70c14418372ac97212d6a3389d9234fd2924e7e55e0ee11728a1ecf10f"
   },
   "asset/mermaid.css": {
     "status": 200,
