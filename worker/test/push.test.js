@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 
 import { Identity, Paste, Room } from "../src/index.js";
-import { encryptPush, localDate, nextDue, signVapid, zonedToUTC } from "../src/push.js";
+import { LOCAL_FORMAT_CAP, encryptPush, localDate, localFormatCount, nextDue, signVapid, zonedToUTC } from "../src/push.js";
 import { FakeStorage, ROOM_ID, putBody, roomDoc, state } from "./harness.js";
 
 const HOUR = 3600 * 1000;
@@ -762,4 +762,15 @@ test("Room alarm sends nothing for a quarantined app, drops what was due and kee
   h.pasteStorage.data.delete("quarantine");
   await h.room().alarm({ now: Date.parse("2026-09-13T12:00:00Z") });
   assert.equal(h.sends.length, 1);
+});
+
+test("time zone spellings cannot grow the formatter cache without bound", () => {
+  const name = "america/argentina/comodrivadavia";
+  for (let i = 0; i < 3 * LOCAL_FORMAT_CAP; i++) {
+    // Each bit of i flips one letter's case: a distinct spelling Intl accepts.
+    const tz = [...name].map((ch, j) => ((i >> (j % 12)) & 1 ? ch.toUpperCase() : ch)).join("");
+    localDate(0, tz);
+    assert.ok(localFormatCount() <= LOCAL_FORMAT_CAP, `cache holds ${localFormatCount()} formatters`);
+  }
+  assert.equal(localDate(0, "America/New_York"), localDate(0, "AMERICA/NEW_YORK"));
 });
