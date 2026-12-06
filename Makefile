@@ -1,6 +1,6 @@
 .PHONY: help build bundle test smoke dev run docker-build docker-up docker-down \
         e2e e2e-ci check require-node \
-        fmt fmt-check vet fix-check lint vuln clean data-dir-perms rebuild-site-fixtures styles
+        fmt fmt-check vet fix-check lint vuln clean clean-data data-dir-perms rebuild-site-fixtures styles
 
 # Default goal: show the help text rather than silently no-op.
 .DEFAULT_GOAL := help
@@ -29,7 +29,8 @@ help:
 	@echo "  make fmt / vet     gofmt / go vet"
 	@echo "  make rebuild-site-fixtures  rebuild the vite SPA test fixtures (needs npm)"
 	@echo "  make styles        copy web/manpage.css into web/landing.html (after editing it)"
-	@echo "  make clean         remove ./bin, ./data, the Worker bundle and the e2e output"
+	@echo "  make clean         remove ./bin, the Worker bundle and the e2e output"
+	@echo "  make clean-data    delete ./data, the local server's pastes (irreversible)"
 	@echo
 	@echo "Deploy targets live in the operator's private deploy repo."
 
@@ -163,9 +164,18 @@ docker-down:
 # (65532). Make sure the host dir is writable by that uid.
 data-dir-perms:
 	@mkdir -p ./data
-	@if [ "$$(uname)" = "Linux" ]; then sudo chown -R 65532:65532 ./data; fi
+	@if [ "$$(uname)" = "Linux" ]; then \
+		echo "chown ./data to uid 65532 for the container (sudo)"; \
+		sudo chown -R 65532:65532 ./data; \
+	fi
 
 # Screenshots accumulate across runs, so a renamed flow leaves a directory the
 # report would list as unmatched. Removing them is how a local run starts clean.
 clean:
-	rm -rf bin data worker/dist e2e/playwright-report e2e/test-results
+	rm -rf bin worker/dist e2e/playwright-report e2e/test-results
+
+# ./data is `make run`'s persistent state, so clean leaves it and this is the
+# separate, named way to throw it away.
+clean-data:
+	@echo "deleting ./data: every paste and site of the local dev server"
+	rm -rf data
