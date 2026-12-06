@@ -99,14 +99,21 @@ export class FakeStorage {
     this.afterCommit();
   }
 
-  async transaction(callback) {
-    const tx = new FakeStorage(this.data, true, this.alarm);
-    tx.tooBig = this.tooBig;
-    const result = await callback(tx);
-    this.data = tx.data;
-    this.alarm = tx.alarm;
-    this.afterCommit();
-    return result;
+  // Transactions run one at a time, as a cell's storage runs them, so two that
+  // overlap in time never both commit from the same snapshot.
+  transaction(callback) {
+    const run = async () => {
+      const tx = new FakeStorage(this.data, true, this.alarm);
+      tx.tooBig = this.tooBig;
+      const result = await callback(tx);
+      this.data = tx.data;
+      this.alarm = tx.alarm;
+      this.afterCommit();
+      return result;
+    };
+    const done = (this.txTail ?? Promise.resolve()).then(run);
+    this.txTail = done.catch(() => {});
+    return done;
   }
 
   afterCommit() {
