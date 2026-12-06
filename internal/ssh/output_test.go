@@ -241,3 +241,59 @@ func TestNewWhoamiView(t *testing.T) {
 		}
 	})
 }
+
+// updated_at is the newest version's save time in RFC 3339 UTC, whatever zone
+// the backend handed back.
+func TestListJSONUpdatedAt(t *testing.T) {
+	at := time.Date(2026, 12, 5, 9, 2, 11, 0, time.FixedZone("EST", -5*3600))
+	rows := listJSON(t, []domain.Paste{{Slug: "s", Kind: "html", LatestVersion: 1, UpdatedAt: at}})
+	if got := rows[0]["updated_at"]; got != "2026-12-05T14:02:11Z" {
+		t.Fatalf("updated_at = %v, want 2026-12-05T14:02:11Z", got)
+	}
+}
+
+func TestParseListSort(t *testing.T) {
+	cases := []struct {
+		argv    []string
+		want    listSort
+		rest    []string
+		wantErr bool
+	}{
+		{nil, sortUpdated, []string{}, false},
+		{[]string{"--sort", "size"}, sortSize, []string{}, false},
+		{[]string{"--sort=updated", "x"}, sortUpdated, []string{"x"}, false},
+		{[]string{"--sort"}, "", nil, true},
+		{[]string{"--sort=name"}, "", nil, true},
+	}
+	for _, tc := range cases {
+		got, rest, err := parseListSort(tc.argv)
+		if (err != nil) != tc.wantErr {
+			t.Fatalf("%v: err = %v, wantErr %v", tc.argv, err, tc.wantErr)
+		}
+		if tc.wantErr {
+			continue
+		}
+		if got != tc.want || !reflect.DeepEqual(rest, tc.rest) {
+			t.Fatalf("%v: got (%q, %v), want (%q, %v)", tc.argv, got, rest, tc.want, tc.rest)
+		}
+	}
+}
+
+// A size sort puts the largest stored item first; equal sizes keep the most
+// recently updated first, so the order is deterministic.
+func TestSortListViewBySize(t *testing.T) {
+	t0 := time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC)
+	views := newListView([]domain.Paste{
+		{Slug: "small", Size: 10, UpdatedAt: t0.Add(3 * time.Hour)},
+		{Slug: "bigold", Size: 900, UpdatedAt: t0},
+		{Slug: "bignew", Size: 900, UpdatedAt: t0.Add(time.Hour)},
+	})
+	sortListView(views, sortSize)
+	var got []string
+	for _, v := range views {
+		got = append(got, v.Slug)
+	}
+	if want := []string{"bignew", "bigold", "small"}; !reflect.DeepEqual(got, want) {
+		t.Fatalf("order = %v, want %v", got, want)
+	}
+}

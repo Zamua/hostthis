@@ -121,9 +121,10 @@ type listItemView struct {
 	// multiVersion marks a row whose STORED size exceeds the served version's,
 	// so the table can explain the difference. Unexported: display state.
 	multiVersion  bool
-	LatestVersion *int `json:"latest_version"` // null for an unversioned row
-	PinnedVersion *int `json:"pinned_version"` // null for an unversioned row; 0 when unpinned
-	// updatedAt orders the list. Unexported: a sort key, not output.
+	LatestVersion *int   `json:"latest_version"` // null for an unversioned row
+	PinnedVersion *int   `json:"pinned_version"` // null for an unversioned row; 0 when unpinned
+	UpdatedAt     string `json:"updated_at"`     // RFC 3339, UTC: when the newest version was saved
+	// updatedAt orders the list. Unexported: the typed form of UpdatedAt.
 	updatedAt time.Time
 }
 
@@ -134,6 +135,7 @@ func newPasteListItem(p domain.Paste) listItemView {
 	pinned := p.PinnedVersion
 	return listItemView{
 		updatedAt:       p.UpdatedAt,
+		UpdatedAt:       p.UpdatedAt.UTC().Format(time.RFC3339),
 		Slug:            string(p.Slug),
 		Name:            p.Name,
 		SizeBytes:       pasteStoredBytes(p),
@@ -146,18 +148,67 @@ func newPasteListItem(p domain.Paste) listItemView {
 	}
 }
 
+// listSort orders the list verb's rows.
+type listSort string
+
+const (
+	sortUpdated listSort = "updated" // default; most recently updated first
+	sortSize    listSort = "size"    // largest stored size first
+)
+
+// parseListSort extracts `--sort <key>` or `--sort=<key>` from argv and returns
+// the key plus the remaining args. Absent means sortUpdated; an unknown key or
+// a bare `--sort` is a usage error.
+func parseListSort(argv []string) (listSort, []string, error) {
+	order := sortUpdated
+	rest := make([]string, 0, len(argv))
+	for i := 0; i < len(argv); i++ {
+		arg := argv[i]
+		var val string
+		switch {
+		case arg == "--sort":
+			if i+1 >= len(argv) {
+				return "", nil, fmt.Errorf("missing value for --sort (want: updated, size)")
+			}
+			val = argv[i+1]
+			i++
+		case strings.HasPrefix(arg, "--sort="):
+			val = arg[len("--sort="):]
+		default:
+			rest = append(rest, arg)
+			continue
+		}
+		switch listSort(val) {
+		case sortUpdated, sortSize:
+			order = listSort(val)
+		default:
+			return "", nil, fmt.Errorf("unknown sort key %q (want: updated, size)", val)
+		}
+	}
+	return order, rest, nil
+}
+
 // newListView lists the owner's pastes (sites included: a site is a paste of
-// a directory kind), most recently updated first. Guaranteed non-nil so json renders `[]` rather than `null` when the
-// owner has nothing.
+// a directory kind), most recently updated first. Guaranteed non-nil so json
+// renders `[]` rather than `null` when the owner has nothing.
 func newListView(pastes []domain.Paste) []listItemView {
 	views := make([]listItemView, 0, len(pastes))
 	for _, p := range pastes {
 		views = append(views, newPasteListItem(p))
 	}
+	sortListView(views, sortUpdated)
+	return views
+}
+
+// sortListView orders rows by key. Ties fall back to most recently updated, so
+// a size sort is still deterministic.
+func sortListView(views []listItemView, key listSort) {
 	sort.SliceStable(views, func(i, j int) bool {
+		if key == sortSize && views[i].SizeBytes != views[j].SizeBytes {
+			return views[i].SizeBytes > views[j].SizeBytes
+		}
 		return views[i].updatedAt.After(views[j].updatedAt)
 	})
-	return views
 }
 
 // pasteStoredBytes is what the quota charges for a paste: every live version,

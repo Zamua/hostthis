@@ -34,7 +34,8 @@ func TestListTableVersColumn(t *testing.T) {
 
 }
 
-// tableRow is the list table's only data row, split into its five columns.
+// tableRow is the list table's only data row, split into its six columns
+// (VERS may hold spaces; UPDATED is the last field).
 func tableRow(t *testing.T, pastes []domain.Paste) []string {
 	t.Helper()
 	out, _ := listOutput(t, formatTable, pastes)
@@ -43,8 +44,9 @@ func tableRow(t *testing.T, pastes []domain.Paste) []string {
 		t.Fatalf("table %q, want a header and one row", out)
 	}
 	f := strings.Fields(lines[1])
-	if len(f) < 5 {
-		t.Fatalf("row %q has fewer than five columns", lines[1])
+	if len(f) < 6 {
+		t.Fatalf("row %q has fewer than six columns", lines[1])
 	}
-	return append(f[:4:4], strings.Join(f[4:], " "))
+	last := len(f) - 1
+	return append(f[:4:4], strings.Join(f[4:last], " "), f[last])
 }

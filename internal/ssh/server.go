@@ -715,7 +715,12 @@ func (s *Server) warnQuotaAt(sess gossh.Session, owner domain.Owner, used, quota
 // -- list -------------------------------------------------------------------
 
 func (s *Server) verbList(sess gossh.Session, owner domain.Owner, argv []string) {
-	format, _, err := parseOutputFormat(argv)
+	format, rest, err := parseOutputFormat(argv)
+	if err != nil {
+		emitUsageErr(sess, err)
+		return
+	}
+	order, _, err := parseListSort(rest)
 	if err != nil {
 		emitUsageErr(sess, err)
 		return
@@ -725,7 +730,9 @@ func (s *Server) verbList(sess gossh.Session, owner domain.Owner, argv []string)
 		s.emitServiceErr(sess, err)
 		return
 	}
-	if err := writeList(sess, sess.Stderr(), format, newListView(pastes)); err != nil {
+	items := newListView(pastes)
+	sortListView(items, order)
+	if err := writeList(sess, sess.Stderr(), format, items); err != nil {
 		s.emitServiceErr(sess, err)
 		return
 	}
@@ -747,14 +754,14 @@ func writeList(stdout, stderr io.Writer, format outputFormat, items []listItemVi
 	tw := tabwriter.NewWriter(stdout, 0, 0, 2, ' ', 0)
 	// SIZE is what the item COSTS the owner (every live version for a paste),
 	// so the column sums to whoami.
-	_, _ = fmt.Fprintln(tw, "SLUG\tNAME\tSIZE\tKIND\tVERS")
+	_, _ = fmt.Fprintln(tw, "SLUG\tNAME\tSIZE\tKIND\tVERS\tUPDATED")
 	for _, it := range items {
 		name := it.Name
 		if name == "" {
 			name = "-"
 		}
-		_, _ = fmt.Fprintf(tw, "%s\t%s\t%s\t%s\t%s\n",
-			it.Slug, name, humanBytes(it.SizeBytes), it.Kind, versCol(it))
+		_, _ = fmt.Fprintf(tw, "%s\t%s\t%s\t%s\t%s\t%s\n",
+			it.Slug, name, humanBytes(it.SizeBytes), it.Kind, versCol(it), updatedCol(it))
 	}
 	_ = tw.Flush()
 	// VERS shows the SERVED version number, not how many are stored, so it
@@ -765,6 +772,15 @@ func writeList(stdout, stderr io.Writer, format outputFormat, items []listItemVi
 			"\nSIZE counts every live version. Run `versions <slug>` for the per-version breakdown.")
 	}
 	return nil
+}
+
+// updatedCol renders the table UPDATED column as a UTC date, or "-" when the
+// backend gave no timestamp.
+func updatedCol(it listItemView) string {
+	if it.updatedAt.IsZero() {
+		return "-"
+	}
+	return it.updatedAt.UTC().Format("2006-01-02")
 }
 
 // -- show -------------------------------------------------------------------
@@ -1288,7 +1304,7 @@ UPLOAD  (-T silences the ssh pseudo-terminal warning; put -- before an
 UPDATE & MANAGE (owner only; ssh key authenticates)
 
     cat foo.html | ssh -T {{apex}} <slug>   replace bytes; URL stays the same
-    ssh {{apex}} list                       all your active pastes
+    ssh {{apex}} list [--sort size]         all your active pastes
     ssh {{apex}} get <slug>                 read content back
     ssh {{apex}} url <slug>                 re-show the URL (no QR)
     ssh {{apex}} qr <slug>                  re-show the URL + QR code

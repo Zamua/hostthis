@@ -2118,14 +2118,19 @@ See the Pin / Unpin sections below for the full sticky semantics.
 ### List your pastes
 ```
 ssh hostthis.dev list
-SLUG       NAME                  SIZE    KIND      VERS
-abc12345   Acme prototype v3     1.2k    html      v2
-x7y8z9q0   -                      540B   markdown  v1
-qrs78901   bugfix.diff           2.1k    diff      v1
-mnop4567   Onboarding email      3.8k    html      v3 (pinned, latest v5)
-zwy11122   -                     800B    html      v3 (pinned)
-portfolio2 -                    213.0k   site      v2
+SLUG       NAME                  SIZE    KIND      VERS                    UPDATED
+abc12345   Acme prototype v3     1.2k    html      v2                      2026-12-05
+x7y8z9q0   -                      540B   markdown  v1                      2026-12-01
+qrs78901   bugfix.diff           2.1k    diff      v1                      2026-11-20
+mnop4567   Onboarding email      3.8k    html      v3 (pinned, latest v5)  2026-11-02
+zwy11122   -                     800B    html      v3 (pinned)             2026-10-14
+portfolio2 -                    213.0k   site      v2                      2026-09-30
 ```
+Rows are most recently updated first. `list --sort size` orders them by
+SIZE, largest first (ties fall back to most recent), which is the view for
+freeing quota. `--sort updated` names the default; any other key is a usage
+error. UPDATED is the UTC date the newest version was saved.
+
 **SIZE is what the item COSTS the owner, not the size of what it serves.**
 For a paste that is every LIVE version summed, so a paste at v3 shows more
 than the v3 bytes alone; for a site it is its stored total. That is
@@ -2230,7 +2235,8 @@ stderr line):
     "kind": "html",
     "served_version": 3,
     "latest_version": 5,
-    "pinned_version": 3
+    "pinned_version": 3,
+    "updated_at": "2026-12-05T14:02:11Z"
   },
   {
     "slug": "portfolio2",
@@ -2240,7 +2246,8 @@ stderr line):
     "served_version": 2,
     "served_size_bytes": 218000,
     "latest_version": 2,
-    "pinned_version": 0
+    "pinned_version": 0,
+    "updated_at": "2026-09-30T08:41:57Z"
   }
 ]
 ```
@@ -2611,7 +2618,7 @@ UPLOAD  (-T silences the ssh pseudo-terminal warning; put -- before an
 UPDATE & MANAGE (owner only; ssh key authenticates)
 
     cat foo.html | ssh -T hostthis.dev <slug>   replace bytes; URL stays the same
-    ssh hostthis.dev list                       all your active pastes
+    ssh hostthis.dev list [--sort size]         all your active pastes
     ssh hostthis.dev get <slug>                 read content back
     ssh hostthis.dev url <slug>                 re-show the URL (no QR)
     ssh hostthis.dev qr <slug>                  re-show the URL + QR code
