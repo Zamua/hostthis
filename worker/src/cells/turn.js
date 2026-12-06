@@ -11,7 +11,13 @@ export const STUN_SERVER = Object.freeze({ urls: ["stun:stun.cloudflare.com:3478
 export const TURN_TTL_S = 3600;
 export const READ_EVERY_MS = 30 * 1000;
 export const FRESH_FOR_MS = 5 * 60 * 1000;
-export const TURN_CAPS = Object.freeze({ room: 64, app: 512, total: 4096 });
+// Per subnet, two full rooms' worth, so one network cannot spend the budget
+// that every app shares.
+export const TURN_CAPS = Object.freeze({ room: 64, subnet: 128, app: 512, total: 4096 });
+
+// The subnet of a client the front end could not place, which no cap counts:
+// one bucket would let any caller starve every other.
+export const UNKNOWN_SUBNET = "unknown";
 export const DEFAULT_BUDGET_GB = 500;
 export const CALL_TIMEOUT_MS = 10 * 1000;
 
@@ -142,7 +148,7 @@ export class Turn {
   // only. The front end has already checked that both exist. No gate is held
   // across a call to Cloudflare: this cell is one for the deployment.
   async issue(body) {
-    if (!requireShape(body, { app: "string", room: "string", now: "uint" })) {
+    if (!requireShape(body, { app: "string", room: "string", subnet: "string", now: "uint" })) {
       return Response.json({ error: "invalid-request" }, { status: 400 });
     }
     const cfg = turnConfig(this.env);
@@ -159,7 +165,7 @@ export class Turn {
       return stunOnly();
     }
 
-    const slot = { hour: Math.floor(now / HOUR_MS), app: body.app, room: `${body.app}|${body.room}` };
+    const slot = { hour: Math.floor(now / HOUR_MS), app: body.app, room: `${body.app}|${body.room}`, subnet: body.subnet };
     if (!await this.count(slot, 1)) {
       return stunOnly();
     }
@@ -181,21 +187,28 @@ export class Turn {
 
   // Counts one credential against the hour's caps (delta 1), false at a cap,
   // or gives one back (delta -1) within the same hour.
-  async count({ hour, app, room }, delta) {
+  async count({ hour, app, room, subnet }, delta) {
     return this.state.storage.transaction(async (tx) => {
       let window = await tx.get(WINDOW);
       if (window?.hour !== hour) {
         if (delta < 0) {
           return true;
         }
-        window = { hour, total: 0, apps: {}, rooms: {} };
+        window = { hour, total: 0, apps: {}, rooms: {}, subnets: {} };
       }
+      window.subnets ??= {};
+      const counted = subnet !== UNKNOWN_SUBNET;
       if (delta > 0 && ((window.rooms[room] ?? 0) >= TURN_CAPS.room
+        || (counted && (window.subnets[subnet] ?? 0) >= TURN_CAPS.subnet)
         || (window.apps[app] ?? 0) >= TURN_CAPS.app || window.total >= TURN_CAPS.total)) {
         return false;
       }
       window.total = Math.max(0, window.total + delta);
-      for (const [counts, key] of [[window.apps, app], [window.rooms, room]]) {
+      const keyed = [[window.apps, app], [window.rooms, room]];
+      if (counted) {
+        keyed.push([window.subnets, subnet]);
+      }
+      for (const [counts, key] of keyed) {
         counts[key] = (counts[key] ?? 0) + delta;
         if (counts[key] <= 0) {
           delete counts[key];
