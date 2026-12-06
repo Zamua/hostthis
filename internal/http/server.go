@@ -107,7 +107,7 @@ func (s *Server) serveLanding(w http.ResponseWriter, _ *http.Request) {
 	if len(s.LandingHTML) == 0 {
 		// Dev/test default; a deploy loads web/landing.html.
 		w.Header().Set("Content-Type", "text/plain; charset=utf-8")
-		fmt.Fprintln(w, "hostthis - landing page not embedded.")
+		_, _ = fmt.Fprintln(w, "hostthis - landing page not embedded.")
 		return
 	}
 	// Short max-age: landing copy changes often, and a copy fix should be

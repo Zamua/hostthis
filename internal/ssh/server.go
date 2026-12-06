@@ -399,7 +399,7 @@ func (s *Server) ratelimitMiddleware() wish.Middleware {
 					fmt.Fprintf(sess.Stderr(), "  subnet %s used %d of %d in the last 24h\n", ref.Subnet, ref.FreshCountInWindow, ref.Cap) //nolint:errcheck
 					_, _ = fmt.Fprintf(sess.Stderr(), "  your key %s isn't yet registered here\n", owner.Fingerprint())
 					fmt.Fprintln(sess.Stderr(), "to get in:") //nolint:errcheck
-					fmt.Fprintln(sess.Stderr(), "  (a) use a key already known on this subnet")
+					_, _ = fmt.Fprintln(sess.Stderr(), "  (a) use a key already known on this subnet")
 					if frees := ref.NextSlotFreesAt(); !frees.IsZero() {
 						_, _ = fmt.Fprintf(sess.Stderr(), "  (b) wait until %s\n", frees.UTC().Format("2006-01-02 15:04 UTC"))
 					}
@@ -408,13 +408,13 @@ func (s *Server) ratelimitMiddleware() wish.Middleware {
 				}
 				if errors.Is(err, service.ErrSybilRateLimit) {
 					// Fallback when the rich enrichment failed.
-					fmt.Fprintln(sess.Stderr(), "hostthis: too many new keys from this network today.")
-					fmt.Fprintln(sess.Stderr(), "  try again tomorrow, or use an existing key already known to hostthis.")
+					_, _ = fmt.Fprintln(sess.Stderr(), "hostthis: too many new keys from this network today.")
+					_, _ = fmt.Fprintln(sess.Stderr(), "  try again tomorrow, or use an existing key already known to hostthis.")
 					_ = sess.Exit(ExitSybilRefuse)
 					return
 				}
 				s.Logger.Printf("ssh: key gate: %v", err)
-				fmt.Fprintf(sess.Stderr(), "hostthis: key gate: %v\n", err)
+				_, _ = fmt.Fprintf(sess.Stderr(), "hostthis: key gate: %v\n", err)
 				_ = sess.Exit(ExitErr)
 				return
 			}
@@ -593,11 +593,11 @@ func (s *Server) verbUpload(sess gossh.Session, owner domain.Owner, argv []strin
 			_, _ = fmt.Fprintln(sess.Stderr(), note)
 		}
 		if res.WasPinned {
-			fmt.Fprintf(sess.Stderr(),
+			_, _ = fmt.Fprintf(sess.Stderr(),
 				"note: this paste is pinned to v%d, so the URL still serves v%d, not v%d.\n",
 				res.PinnedAt, res.PinnedAt, res.NewVer)
-			fmt.Fprintf(sess.Stderr(), "  ssh %s unpin %s        # always serve latest\n", s.apex(), slug)
-			fmt.Fprintf(sess.Stderr(), "  ssh %s pin %s %d       # serve this new version\n", s.apex(), slug, res.NewVer)
+			_, _ = fmt.Fprintf(sess.Stderr(), "  ssh %s unpin %s        # always serve latest\n", s.apex(), slug)
+			_, _ = fmt.Fprintf(sess.Stderr(), "  ssh %s pin %s %d       # serve this new version\n", s.apex(), slug, res.NewVer)
 		}
 		s.emitURL(sess, owner, res.Paste.Slug)
 		return
@@ -794,11 +794,11 @@ func (s *Server) verbURL(sess gossh.Session, argv []string, qr bool) {
 	}
 	url, ok := s.resolveExistingURL(slug)
 	if !ok {
-		fmt.Fprintln(sess.Stderr(), "hostthis: not found")
+		_, _ = fmt.Fprintln(sess.Stderr(), "hostthis: not found")
 		_ = sess.Exit(ExitNotFound)
 		return
 	}
-	fmt.Fprintln(sess, url)
+	_, _ = fmt.Fprintln(sess, url)
 	if qr {
 		writeQR(sess.Stderr(), url)
 	}
@@ -886,7 +886,7 @@ func (s *Server) verbDelete(sess gossh.Session, owner domain.Owner, argv []strin
 			s.emitServiceErr(sess, err)
 			return
 		}
-		fmt.Fprintln(sess.Stderr(), "deleted.")
+		_, _ = fmt.Fprintln(sess.Stderr(), "deleted.")
 		_ = sess.Exit(ExitOK)
 		return
 	case 2:
@@ -913,13 +913,13 @@ func (s *Server) verbDelete(sess gossh.Session, owner domain.Owner, argv []strin
 		res, err := s.Manage.DeleteVersion(slug, owner, verNum)
 		switch {
 		case err == nil:
-			fmt.Fprintf(sess.Stderr(), "deleted v%d. freed %s.\n", res.VerNum, humanBytes(res.FreedBytes))
+			_, _ = fmt.Fprintf(sess.Stderr(), "deleted v%d. freed %s.\n", res.VerNum, humanBytes(res.FreedBytes))
 			_ = sess.Exit(ExitOK)
 		case errors.Is(err, service.ErrVersionAlreadyDeleted):
-			fmt.Fprintf(sess.Stderr(), "version v%d already deleted\n", verNum)
+			_, _ = fmt.Fprintf(sess.Stderr(), "version v%d already deleted\n", verNum)
 			_ = sess.Exit(ExitOK)
 		case errors.Is(err, service.ErrVersionCurrentlyServed):
-			fmt.Fprintf(sess.Stderr(), "hostthis: v%d is currently served. pin a different version first (or `unpin` if pinning was active)\n", verNum)
+			_, _ = fmt.Fprintf(sess.Stderr(), "hostthis: v%d is currently served. pin a different version first (or `unpin` if pinning was active)\n", verNum)
 			_ = sess.Exit(ExitUsage)
 		default:
 			s.emitServiceErr(sess, err)
@@ -1131,7 +1131,7 @@ func (s *Server) verbUnpin(sess gossh.Session, owner domain.Owner, argv []string
 		s.emitServiceErr(sess, err)
 		return
 	}
-	fmt.Fprintln(sess.Stderr(), "unpinned. URL now serves the latest version.")
+	_, _ = fmt.Fprintln(sess.Stderr(), "unpinned. URL now serves the latest version.")
 	_ = sess.Exit(ExitOK)
 }
 
@@ -1155,7 +1155,7 @@ func (s *Server) verbPin(sess gossh.Session, owner domain.Owner, argv []string) 
 		s.emitServiceErr(sess, err)
 		return
 	}
-	fmt.Fprintf(sess.Stderr(), "pinned v%d.\n", ver.VerNum)
+	_, _ = fmt.Fprintf(sess.Stderr(), "pinned v%d.\n", ver.VerNum)
 	_ = sess.Exit(ExitOK)
 }
 
@@ -1188,22 +1188,22 @@ func (s *Server) verbWhoami(sess gossh.Session, owner domain.Owner, argv []strin
 	// (see fingerprintKey).
 	_, _ = fmt.Fprintf(sess, "key:     %s\n", info.Owner.Fingerprint())
 	if !info.FirstSeen.IsZero() {
-		fmt.Fprintf(sess, "joined:  %s\n", info.FirstSeen.Format("2006-01-02"))
+		_, _ = fmt.Fprintf(sess, "joined:  %s\n", info.FirstSeen.Format("2006-01-02"))
 	}
-	fmt.Fprintf(sess, "active:  %d paste(s)\n", info.Active)
+	_, _ = fmt.Fprintf(sess, "active:  %d paste(s)\n", info.Active)
 	if info.QuotaBytes > 0 {
 		pct := float64(info.UsedBytes) * 100 / float64(info.QuotaBytes)
-		fmt.Fprintf(sess, "quota:   %s / %s (%.0f%%)\n",
+		_, _ = fmt.Fprintf(sess, "quota:   %s / %s (%.0f%%)\n",
 			humanBytes(info.UsedBytes), humanBytes(info.QuotaBytes), pct)
 		if info.RoomBytes > 0 {
 			_, _ = fmt.Fprintf(sess, "rooms:   %s of that in your apps' rooms\n", humanBytes(info.RoomBytes))
 		}
 	}
 	if info.Session.Subnet != "" {
-		fmt.Fprintln(sess)
-		fmt.Fprintln(sess, "session:")
-		fmt.Fprintf(sess, "  subnet:        %s\n", info.Session.Subnet)
-		fmt.Fprintf(sess, "  subnet budget: %d of %d fresh keys used here today\n",
+		_, _ = fmt.Fprintln(sess)
+		_, _ = fmt.Fprintln(sess, "session:")
+		_, _ = fmt.Fprintf(sess, "  subnet:        %s\n", info.Session.Subnet)
+		_, _ = fmt.Fprintf(sess, "  subnet budget: %d of %d fresh keys used here today\n",
 			info.Session.SubnetFreshCount, info.Session.SubnetCap)
 	}
 	_ = sess.Exit(ExitOK)
@@ -1383,7 +1383,7 @@ func emitUsageErr(sess gossh.Session, err error) {
 func (s *Server) emitServiceErr(sess gossh.Session, err error) {
 	switch {
 	case errors.Is(err, service.ErrNotFound):
-		fmt.Fprintln(sess.Stderr(), "hostthis: not found")
+		_, _ = fmt.Fprintln(sess.Stderr(), "hostthis: not found")
 	case errors.Is(err, service.ErrContentRefused):
 		_, _ = fmt.Fprintln(sess.Stderr(), "hostthis: "+err.Error())
 	case errors.Is(err, service.ErrScreenUnavailable):
@@ -1391,13 +1391,13 @@ func (s *Server) emitServiceErr(sess gossh.Session, err error) {
 	case errors.Is(err, service.ErrQuarantined):
 		_, _ = fmt.Fprintln(sess.Stderr(), "hostthis: this paste is quarantined by the operator")
 	case errors.Is(err, service.ErrInvalidName):
-		fmt.Fprintln(sess.Stderr(), "hostthis: name must be 1–60 printable chars, no newlines")
+		_, _ = fmt.Fprintln(sess.Stderr(), "hostthis: name must be 1–60 printable chars, no newlines")
 	case errors.Is(err, domain.ErrUnsupportedKind):
-		fmt.Fprintln(sess.Stderr(), "hostthis: "+domain.ErrUnsupportedKind.Error())
+		_, _ = fmt.Fprintln(sess.Stderr(), "hostthis: "+domain.ErrUnsupportedKind.Error())
 	case errors.Is(err, domain.ErrUnsafeArchive):
-		fmt.Fprintln(sess.Stderr(), "hostthis: "+domain.ErrUnsafeArchive.Error())
+		_, _ = fmt.Fprintln(sess.Stderr(), "hostthis: "+domain.ErrUnsafeArchive.Error())
 	case errors.Is(err, domain.ErrTooManyFiles):
-		fmt.Fprintln(sess.Stderr(), "hostthis: "+domain.ErrTooManyFiles.Error())
+		_, _ = fmt.Fprintln(sess.Stderr(), "hostthis: "+domain.ErrTooManyFiles.Error())
 	case errors.Is(err, domain.ErrBaseMoved):
 		_, _ = fmt.Fprintln(sess.Stderr(), "hostthis: "+domain.ErrBaseMoved.Error())
 	case errors.Is(err, domain.ErrBusy):

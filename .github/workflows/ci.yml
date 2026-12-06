@@ -39,6 +39,9 @@ jobs:
       - name: go fix (modernize check)
         run: make fix-check
 
+      - name: golangci-lint
+        run: make lint
+
       # TestPodStorageAgainstCSS skips without HOSTTHIS_TEST_CSS, so the pod
       # flow gets a real Community Solid Server here rather than running nowhere.
       - name: start a Community Solid Server

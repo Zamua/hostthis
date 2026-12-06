@@ -1,6 +1,6 @@
 .PHONY: help build bundle test smoke dev run docker-build docker-up docker-down \
         e2e e2e-ci check require-node \
-        fmt fmt-check vet fix-check vuln clean data-dir-perms rebuild-site-fixtures styles
+        fmt fmt-check vet fix-check lint vuln clean data-dir-perms rebuild-site-fixtures styles
 
 # Default goal: show the help text rather than silently no-op.
 .DEFAULT_GOAL := help
@@ -125,7 +125,11 @@ fix-check:
 # What CI's main job gates on, in one command. CI runs these same targets.
 # The browser suite (make e2e), the zstd module rebuild and the celld
 # contracts are separate CI jobs.
-check: fmt-check vet fix-check test vuln
+check: fmt-check vet fix-check lint test vuln
+
+# The same linter the pre-commit hook runs, pinned, over the whole module.
+lint:
+	GOWORK=off go run github.com/golangci/golangci-lint/v2/cmd/golangci-lint@v2.15.0 run --max-issues-per-linter 0 --max-same-issues 0 ./...
 
 # Fails when a known vulnerability is reachable from this module's code.
 vuln:

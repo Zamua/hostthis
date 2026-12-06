@@ -98,7 +98,7 @@ func TestHardening_SubsystemRefused(t *testing.T) {
 	if err != nil {
 		t.Fatalf("new session: %v", err)
 	}
-	defer sess.Close()
+	defer sess.Close() //nolint:errcheck
 
 	// SessionRequestCallback refuses any "subsystem" request, so
 	// RequestSubsystem errors instead of starting a stream.
@@ -119,7 +119,7 @@ func TestHardening_AgentForwardRequestIsNoop(t *testing.T) {
 	if err != nil {
 		t.Fatalf("new session: %v", err)
 	}
-	defer sess.Close()
+	defer sess.Close() //nolint:errcheck
 	if _, err := sess.SendRequest("auth-agent-req@openssh.com", true, nil); err != nil {
 		t.Fatalf("agent-req SendRequest: %v", err)
 	}
@@ -138,7 +138,7 @@ func TestHardening_X11RequestRefused(t *testing.T) {
 	if err != nil {
 		t.Fatalf("new session: %v", err)
 	}
-	defer sess.Close()
+	defer sess.Close() //nolint:errcheck
 
 	// Payload shape per RFC 4254 6.3.1; the values are placeholders, since
 	// the refusal lands before the server reads the body.

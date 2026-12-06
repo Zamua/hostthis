@@ -237,7 +237,7 @@ func TestServerForceCloseWaitsForActiveUploadHandler(t *testing.T) {
 	// The client losing its connection proves Close has force-closed it, so a
 	// still-pending Close is waiting on the handler, not merely unscheduled.
 	select {
-	case <-runDone:
+	case <-runDone: //nolint:errcheck // its error is not under test
 	case <-time.After(time.Second):
 		t.Fatal("force close did not drop the active connection")
 	}
@@ -321,7 +321,7 @@ func TestServerShutdownStopsListeningAndCloseForcesConnections(t *testing.T) {
 		t.Fatalf("force close: %v", err)
 	}
 	select {
-	case <-clientDone:
+	case <-clientDone: //nolint:errcheck // its error is not under test
 	case <-time.After(time.Second):
 		t.Fatal("active SSH client survived force close")
 	}

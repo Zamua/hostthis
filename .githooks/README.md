@@ -21,5 +21,7 @@ Runs against the staged Go files (no-op when none are staged):
 4. `golangci-lint run --new-from-rev HEAD --fix=false`, if the tool is on
    `PATH`. The hook prints a warning and skips this step when
    `golangci-lint` is not installed, so a fresh contributor isn't blocked.
+   CI does not skip it: `make lint` runs the pinned version over the whole
+   module, and `make check` includes it.
 
 Bypass for one commit (use sparingly): `git commit --no-verify`.

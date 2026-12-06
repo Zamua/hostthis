@@ -12,7 +12,7 @@
 #
 # Install golangci-lint:
 #   brew install golangci-lint
-#   # or: go install github.com/golangci/golangci-lint/v2/cmd/golangci-lint@v2.12.2
+#   # or: go install github.com/golangci/golangci-lint/v2/cmd/golangci-lint@v2.15.0
 #
 # Bypass for one commit (use sparingly):
 #   git commit --no-verify
