@@ -6,6 +6,7 @@ import { noteChange } from "./feed.js";
 import { cellRoute } from "./image.js";
 import { USER_QUOTA_BYTES } from "../rooms/policy.js";
 import { DECIDE, DROP, PROJECT, advance, decisionEvent, nextPending, samePending, startPending } from "./artifact-saga.js";
+import { dumpPaste, migratePaste, restorePaste } from "./legacy.js";
 import { cellCall, dispatch, mutation, opOf, read, requireShape } from "./ops.js";
 import { ARTIFACT_PENDING, ARTIFACT_RECEIPT_PREFIX, LEGACY_VERSIONS, chargeOf, createAbortKey, deleteInBatches, fence, isTooBig, isUploadId, latestLive, loadManifest, loadVersions, manifestKey, prefixOf, retryDelay, servedOf, splitLegacyVersions, uploadPrefix, versionKey, withUploadId } from "./records.js";
 
@@ -36,6 +37,9 @@ export const PASTE_OPS = {
   roompreflight: mutation((self, body) => self.roomPreflight(body)),
   roomdecide: mutation((self, body) => self.roomDecide(body)),
   roomchargesync: mutation((self) => self.roomChargeSync()),
+  legacy: read((self) => dumpPaste(self.state.storage).then((r) => Response.json(r))),
+  migrate: mutation((self) => migratePaste(self.state.storage).then((r) => Response.json(r)), { body: false }),
+  restore: mutation((self) => restorePaste(self.state.storage).then((r) => Response.json(r)), { body: false }),
   remove: mutation((self, body) => self.remove(body)),
   append: mutation((self, body) => self.append(body)),
   delversion: mutation((self, body) => self.deleteVersion(body)),

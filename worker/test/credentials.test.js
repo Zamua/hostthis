@@ -230,6 +230,13 @@ test("every scoped operation is an operation of its cell, and every read-scope o
   }
   for (const [family, ops] of Object.entries(SCOPED_OPS.admin)) {
     for (const op of ops) {
+      if (family === "migrate") {
+        // The router answers it itself (migrateRoute), and every class's table has both ops.
+        for (const table of [PASTE_OPS, IDENTITY_OPS, ROOM_OPS]) {
+          assert.ok(table[{ run: "migrate", export: "legacy" }[op] ?? op], `no ${op} op`);
+        }
+        continue;
+      }
       const known = family === "abuse" ? ABUSE_ROUTES.operator[`/abuse/${op}`] : tables[family][op];
       assert.ok(known, `${family} has no op ${op}`);
     }

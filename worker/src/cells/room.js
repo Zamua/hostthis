@@ -6,6 +6,7 @@ import {
 } from "../rooms/policy.js";
 import { base64Bytes, compareCodePoints, roomWireValue } from "../rooms/wire.js";
 import { cellRoute } from "./image.js";
+import { dumpRoom, migrateRoom, restoreRoom } from "./legacy.js";
 import { cellCall, dispatch, mutation, read, runOp } from "./ops.js";
 import { retryDelay, setOwn } from "./records.js";
 
@@ -35,6 +36,9 @@ export const ROOM_OPS = {
   pushscheduleput: hidden(mutation((self, body) => self.pushSchedulePut(body), { room: true })),
   pushtest: hidden(mutation((self, body, _url, doc) => self.pushTest(doc, body), { room: true })),
   remove: mutation((self, body) => self.removeBlocked(body)),
+  legacy: read((self) => dumpRoom(self.state.storage).then((r) => Response.json(r))),
+  migrate: mutation((self) => migrateRoom(self.state.storage).then((r) => Response.json(r)), { body: false }),
+  restore: mutation((self) => restoreRoom(self.state.storage).then((r) => Response.json(r)), { body: false }),
 };
 
 // The kind of a budget operation: a growth carries the mutation it waits to
