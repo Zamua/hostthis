@@ -1960,6 +1960,12 @@ machine-readable datum and stderr is human-facing narration, so
 toggle it. The same QR can be re-shown for any existing paste later via
 the `qr` verb (below).
 
+**What was detected (stderr)**: every successful upload also prints one
+line naming what the bytes were taken as, so a misdetection shows at once:
+`html, 1.2k, v1.` for a new paste, `v3 saved: markdown, 812B.` for an
+update, and `site: 12 file(s), 340.0k, v4.` for a directory (`knowledge
+base:` when it landed as one), with the version that deploy made.
+
 Optional `--name`. The `--` terminator is required: without it `ssh` parses
 the flag as its own option and fails before the server sees it (see "Flags
 need a `--` terminator" below).

@@ -501,9 +501,9 @@ func (r scriptedSiteRepo) InsertWithQuotaCheck(ctx context.Context, s domain.Sit
 	return r.Sites.InsertWithQuotaCheck(ctx, s, stored, userCap, now)
 }
 
-func (r scriptedSiteRepo) ReplaceWithQuotaCheck(ctx context.Context, s domain.Site, stored int, userCap int64, now time.Time) error {
+func (r scriptedSiteRepo) ReplaceWithQuotaCheck(ctx context.Context, s domain.Site, stored int, userCap int64, now time.Time) (domain.AppendResult, error) {
 	if r.replaceErr != nil {
-		return r.replaceErr
+		return domain.AppendResult{}, r.replaceErr
 	}
 	return r.Sites.ReplaceWithQuotaCheck(ctx, s, stored, userCap, now)
 }

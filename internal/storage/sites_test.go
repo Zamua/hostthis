@@ -38,7 +38,7 @@ func TestArtifactSites_RefusesANonDirectoryKind(t *testing.T) {
 	insertSite(t, sites, live)
 	blank := siteOf("kindb234", "key:owner-k", 20)
 	blank.Kind = ""
-	if err := sites.ReplaceWithQuotaCheck(context.Background(), blank, 20, 0, fixedNow); err == nil {
+	if _, err := sites.ReplaceWithQuotaCheck(context.Background(), blank, 20, 0, fixedNow); err == nil {
 		t.Fatal("a redeploy with no kind must be refused")
 	}
 	got, err := sites.Get("kindb234")

@@ -63,7 +63,7 @@ func TestSitesReplaceFencesReplacementIncarnation(t *testing.T) {
 	update := initial
 	update.Manifest = siteManifest("update-key")
 	update.UpdatedAt = at.Add(2 * time.Second)
-	if err := sites.ReplaceWithQuotaCheck(context.Background(), update, 5, 0, update.UpdatedAt); !errors.Is(err, storage.ErrNotFound) {
+	if _, err := sites.ReplaceWithQuotaCheck(context.Background(), update, 5, 0, update.UpdatedAt); !errors.Is(err, storage.ErrNotFound) {
 		t.Fatalf("replace error = %v, want storage.ErrNotFound", err)
 	}
 	got, err := inner.Get(initial.Slug)

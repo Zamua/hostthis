@@ -120,18 +120,25 @@ func TestUpdate_Characterization(t *testing.T) {
 	s := startStack(t)
 
 	t.Run("OwnedSlug_AppendsVersion_StderrShowsVersionNum", func(t *testing.T) {
-		stdout, _, _ := s.run("", []byte("<!doctype html><p>v1</p>"))
+		stdout, stderr, _ := s.run("", []byte("<!doctype html><p>v1</p>"))
+		// Every upload names what it was detected as.
+		if !strings.Contains(stderr, "html, 24B, v1.\n") {
+			t.Fatalf("create should report kind, size and version, stderr %q", stderr)
+		}
 		slug := extractSlug(stdout)
 		stdout2, stderr2, exit := s.run(slug, []byte("<!doctype html><p>v2</p>"))
+		if !strings.Contains(stderr2, "v2 saved: html, 24B.\n") {
+			t.Fatalf("update should report kind and size, stderr %q", stderr2)
+		}
 		if exit != 0 {
 			t.Fatalf("update exit: %d (%q)", exit, stderr2)
 		}
 		if !strings.HasPrefix(strings.TrimSpace(stdout2), s.httpURL+"/p/") {
 			t.Fatalf("expected URL on stdout, got %q", stdout2)
 		}
-		// Pinned update stderr line: "v2 saved."
-		if !strings.Contains(stderr2, "v2 saved.") {
-			t.Fatalf("expected 'v2 saved.' on stderr, got %q", stderr2)
+		// Pinned update stderr line: "v2 saved:"
+		if !strings.Contains(stderr2, "v2 saved:") {
+			t.Fatalf("expected 'v2 saved:' on stderr, got %q", stderr2)
 		}
 	})
 }

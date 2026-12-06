@@ -147,6 +147,8 @@ func (m *Manage) Show(slug domain.Slug, owner domain.Owner) (domain.Paste, io.Re
 type UpdateResult struct {
 	Paste     domain.Paste
 	PrevKind  domain.ContentKind // the kind the slug held before this update
+	NewKind   domain.ContentKind // the kind this update was detected as
+	NewSize   int                // this update's bytes, before compression
 	NewVer    int
 	WasPinned bool
 	PinnedAt  int // ver_num of the still-served version if WasPinned
@@ -218,6 +220,8 @@ func (m *Manage) Update(ctx context.Context, slug domain.Slug, owner domain.Owne
 	return UpdateResult{
 		Paste:     p,
 		PrevKind:  existing.Kind,
+		NewKind:   kind,
+		NewSize:   int(staged.RawSize),
 		NewVer:    res.NewVer,
 		WasPinned: res.WasPinned,
 		PinnedAt:  existing.PinnedVersion,
