@@ -167,6 +167,9 @@ after the slug.</p>
   <dt>layout</dt><dd>one top-level directory is flattened</dd>
   <dt>no index.html</dt><dd>browsable knowledge base</dd>
   <dt>redeploy</dt><dd>stores only changed files</dd>
+  <dt>.hostthis-immutable</dt><dd>directories of content-hashed files, one per
+  line (assets/), that browsers keep for a year without asking; send it with
+  every deploy</dd>
   <dt>.hostthis-keep</dt><dd>lines from <strong>have</strong> for files not sent,
   placed next to index.html; its directory is the site root. A stale base is
   refused: run have again</dd>

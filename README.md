@@ -79,6 +79,9 @@ routing                      a missing path without a file extension serves
 layout                       one top-level directory is flattened
 no index.html                browsable knowledge base
 redeploy                     stores only changed files
+.hostthis-immutable          directories of content-hashed files, one per
+                             line (assets/), that browsers keep for a year
+                             without asking; send it with every deploy
 .hostthis-keep               lines from `have` for files not sent, placed
                              next to index.html; its directory is the site
                              root. A stale base is refused: run have again

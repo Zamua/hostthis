@@ -13,6 +13,8 @@ import { rawContentType, renderShell } from "./shells.js";
 
 // Every content response's: stored by any cache, revalidated before each reuse.
 export const CONTENT_CACHE_CONTROL = "public, no-cache";
+// A file under a prefix its owner declared immutable (SPEC "Immutable paths").
+export const IMMUTABLE_CACHE_CONTROL = "public, max-age=31536000, immutable";
 
 // A shell, and everything else hostthis writes itself, never captures.
 const PERMISSIONS_POLICY = "camera=(), microphone=(), geolocation=(), usb=(), payment=()";
@@ -151,6 +153,9 @@ export function readPath(openBlob) {
 
     const stored = async (contentType, what) => {
       const headers = content(storedETag(entryValidator(entry)), STORED_PERMISSIONS_POLICY);
+      if (entry.immutable) {
+        headers["Cache-Control"] = IMMUTABLE_CACHE_CONTROL;
+      }
       if (unchanged(headers)) {
         return new Response(null, { status: 304, headers });
       }

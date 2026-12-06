@@ -4,9 +4,11 @@
 // a port.
 import { entryValidator } from "../read.js";
 import { statedLength } from "./length.js";
-import { CONTENT_CACHE_CONTROL } from "./reads.js";
+import { CONTENT_CACHE_CONTROL, IMMUTABLE_CACHE_CONTROL } from "./reads.js";
 
-const IMMUTABLE = "public, max-age=31536000, immutable";
+// On a stored response whose browser posture is immutable, since its own
+// Cache-Control is the edge's.
+const IMMUTABLE_MARK = "X-Hostthis-Immutable";
 const CONDITIONALS = ["If-None-Match", "If-Modified-Since"];
 // Passed to the cache lookup too, so a hit answers a range itself. A range
 // request that misses goes to the read path and, not being a 200, fills
@@ -176,7 +178,8 @@ const NULL_BODY_STATUSES = new Set([204, 205, 304]);
 // not the edge's. A 304 or a HEAD gets no body, whatever the cache handed back.
 function forBrowser(stored, method) {
   const headers = new Headers(stored.headers);
-  headers.set("Cache-Control", CONTENT_CACHE_CONTROL);
+  headers.set("Cache-Control", headers.has(IMMUTABLE_MARK) ? IMMUTABLE_CACHE_CONTROL : CONTENT_CACHE_CONTROL);
+  headers.delete(IMMUTABLE_MARK);
   headers.delete("Cache-Tag");
   let body = stored.body;
   if (method === "HEAD" || NULL_BODY_STATUSES.has(stored.status)) {
@@ -188,7 +191,7 @@ function forBrowser(stored, method) {
 
 // Whole read responses for ttl seconds. A hit answers GET, HEAD and
 // conditional requests (the cache answers the conditionals itself). Only an
-// unconditional GET fills it, and only with a 200 carrying the content
+// unconditional GET fills it, and only with a 200 carrying a content
 // posture and at most maxBytes: never an error, a 404, or a pending or failed
 // page. A fill that would end more than EDGE_FILL_WINDOW_MS after its read
 // began (by now, in ms) is abandoned. build names the code and shells serving
@@ -220,7 +223,9 @@ export function withEdgeCache(read, { cache, ttl, build, maxBytes = EDGE_CACHE_M
     const deadline = now() + EDGE_FILL_WINDOW_MS;
     const res = await read(request, env, ctx, target);
     const fills = method === "GET" && Object.keys(conditional).length === 0;
-    if (!fills || res.status !== 200 || res.headers.get("Cache-Control") !== CONTENT_CACHE_CONTROL || !res.body) {
+    const posture = res.headers.get("Cache-Control");
+    const content = posture === CONTENT_CACHE_CONTROL || posture === IMMUTABLE_CACHE_CONTROL;
+    if (!fills || res.status !== 200 || !content || !res.body) {
       return res;
     }
     // A stated size over the cap starts no fill; an unstated one is cut off
@@ -233,6 +238,9 @@ export function withEdgeCache(read, { cache, ttl, build, maxBytes = EDGE_CACHE_M
     const headers = new Headers(res.headers);
     headers.set("Cache-Control", `public, max-age=${ttl}`);
     headers.set("Cache-Tag", target.slug);
+    if (posture === IMMUTABLE_CACHE_CONTROL) {
+      headers.set(IMMUTABLE_MARK, "1");
+    }
     const sized = length !== null && fixedLengthStream ? { length, Stream: fixedLengthStream } : null;
     keep(ctx, cache, key, tee, { status: 200, headers }, { maxBytes, deadline, now }, sized);
     return new Response(tee.copies[0], { status: res.status, headers: res.headers });
@@ -255,7 +263,7 @@ export function withBlobCache(open, { cache, maxBytes, origin }) {
       return hit.body ?? new ReadableStream({ start: (c) => c.close() });
     }
     const tee = lockstepTee(await open(env, entry, ctx));
-    keep(ctx, cache, key, tee, { headers: { "Cache-Control": IMMUTABLE } }, { maxBytes });
+    keep(ctx, cache, key, tee, { headers: { "Cache-Control": IMMUTABLE_CACHE_CONTROL } }, { maxBytes });
     return tee.copies[0];
   };
 }

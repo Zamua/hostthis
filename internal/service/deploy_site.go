@@ -230,6 +230,8 @@ func (d *DeploySite) extract(ctx context.Context, body io.Reader, owner domain.O
 		err = d.applyKeepList(man, *keep, base, sink)
 	}
 	if err == nil {
+		// After the keep list, so carried files are marked by this deploy.
+		man.ApplyImmutable()
 		err = sink.Flush()
 	}
 	switch {
@@ -240,7 +242,8 @@ func (d *DeploySite) extract(ctx context.Context, body io.Reader, owner domain.O
 		err = ErrOverQuota
 	case errors.Is(err, domain.ErrUnsupportedKind):
 		err = domain.ErrUnsupportedKind
-	case errors.Is(err, domain.ErrBadKeepList), errors.Is(err, domain.ErrBaseMoved):
+	case errors.Is(err, domain.ErrBadKeepList), errors.Is(err, domain.ErrBadImmutableList),
+		errors.Is(err, domain.ErrBaseMoved):
 	case err != nil:
 		_, err = classifyCommitErr(err)
 	case len(man.Files) == 0:

@@ -561,3 +561,33 @@ test("a response that states its length is stored through a fixed-length stream 
   assert.deepEqual(made, [5]);
   assert.equal(stored, "hello");
 });
+
+// SPEC "Immutable paths".
+test("a file its owner declared immutable is served so, from the cell and from the edge, and its neighbours are not", async () => {
+  const immutable = "public, max-age=31536000, immutable";
+  const cache = new FakeCache();
+  const w = world(TTL);
+  const entry = (key, extra) => ({ Key: key, Size: 2, DecodedSize: 2, ContentType: "text/javascript; charset=utf-8", ...extra });
+  w.row(SLUG, {
+    ...hiRow(),
+    kind: "site",
+    manifest: { Files: { "index.html": entry("uploads/a/0"), "assets/a.js": entry("uploads/a/1", { Immutable: true }) } },
+  });
+  w.blob("uploads/a/0", "hi");
+  w.blob("uploads/a/1", "js");
+  await withCaches(cache, async () => {
+    for (const [path, want] of [["/assets/a.js", immutable], ["/", "public, no-cache"], ["/assets/route", "public, no-cache"]]) {
+      for (const round of ["miss", "hit"]) {
+        const res = await w.fetch(at(path));
+        assert.equal(res.headers.get("Cache-Control"), want, `${round} ${path}`);
+        assert.equal(res.headers.get("X-Hostthis-Immutable"), null);
+        await res.text();
+        await settle(w);
+      }
+    }
+    const revalidated = await w.fetch(at("/assets/a.js"), { headers: { "If-None-Match": storedETag("uploads/a/1") } });
+    assert.equal(revalidated.status, 304);
+    assert.equal(revalidated.headers.get("Cache-Control"), immutable);
+  });
+  assert.equal(w.cellRequests.length, 3, "each path was read once, then served from the edge");
+});

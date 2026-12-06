@@ -241,6 +241,8 @@ const ENTRY_FIELDS = {
   DIGEST: ["digest", "string"],
   // A document's title, which only its shell answer carries.
   TITLE: ["title", "string"],
+  // The owner declared the file's path immutable.
+  IMMUTABLE: ["immutable", "bool"],
 };
 
 function decodeManifest(value, accounting = false) {
@@ -328,7 +330,7 @@ function decodeEntry(value, accounting) {
     if (use === "accounting" && !accounting) {
       continue;
     }
-    const decoded = type === "string" ? asString(field) : asInt(field);
+    const decoded = DECODERS[type](field);
     if (as) {
       entry[as] = decoded;
     }
@@ -341,6 +343,9 @@ function decodeEntry(value, accounting) {
   }
   if (!entry.title) {
     delete entry.title;
+  }
+  if (!entry.immutable) {
+    delete entry.immutable;
   }
   return entry;
 }
@@ -358,6 +363,15 @@ function asString(value) {
   }
   return value;
 }
+
+function asBool(value) {
+  if (typeof value !== "boolean") {
+    throw new Undecodable();
+  }
+  return value;
+}
+
+const DECODERS = { string: asString, int: asInt, bool: asBool };
 
 // A Go int is 64 bits, and a number it would see in exponent form (1e21 and
 // up) or with a fraction fails it.

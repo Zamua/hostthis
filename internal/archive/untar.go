@@ -5,6 +5,7 @@ package archive
 
 import (
 	"archive/tar"
+	"cmp"
 	"compress/gzip"
 	"errors"
 	"fmt"
@@ -45,7 +46,7 @@ func Untar(src io.Reader, sink domain.FileSink, quotaBudget int64) (domain.Manif
 		}
 	}
 	man := ex.Finish()
-	if err := ex.KeepErr(); err != nil {
+	if err := cmp.Or(ex.KeepErr(), ex.ImmutableErr()); err != nil {
 		return domain.Manifest{}, nil, err
 	}
 	if kl, ok := ex.KeepList(); ok {

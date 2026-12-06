@@ -65,6 +65,15 @@ type SiteExtractor struct {
 	keep    *KeepList
 	keepRel string
 	keepErr error
+	// immutable holds the immutable list found in each directory that could
+	// turn out to be the site root.
+	immutable    map[string]immutableList
+	immutableErr error
+}
+
+type immutableList struct {
+	prefixes []string
+	err      error
 }
 
 // NewSiteExtractor starts an extraction with quotaBudget bytes available. The
@@ -73,6 +82,8 @@ func NewSiteExtractor(quotaBudget int64) *SiteExtractor {
 	return &SiteExtractor{
 		capBytes: max(min(quotaBudget, int64(MaxSiteBytes)), 0),
 		man:      NewManifest(),
+
+		immutable: map[string]immutableList{},
 	}
 }
 
@@ -115,6 +126,14 @@ func (e *SiteExtractor) Add(ent ArchiveEntry, body io.Reader, sink FileSink) err
 	}
 	if path.Base(rel) == KeepListName {
 		return e.addKeepList(rel, body)
+	}
+	if path.Base(rel) == ImmutableListName {
+		// One level deep at most, as a keep list.
+		if strings.Count(rel, "/") <= 1 {
+			prefixes, err := ParseImmutableList(body)
+			e.immutable[path.Dir(rel)] = immutableList{prefixes, err}
+		}
+		return nil
 	}
 	if len(rel) > MaxSitePathLen {
 		return fmt.Errorf("%w: path %q exceeds %d bytes", ErrTooManyFiles, rel, MaxSitePathLen)
@@ -166,31 +185,48 @@ func (e *SiteExtractor) Add(ent ArchiveEntry, body io.Reader, sink FileSink) err
 
 // Finish returns the manifest. Call once, after the last Add.
 func (e *SiteExtractor) Finish() Manifest {
+	root := e.stripToRoot()
+	list := e.immutable[root]
+	e.man.ImmutablePrefixes, e.immutableErr = list.prefixes, list.err
+	return e.man
+}
+
+// stripToRoot makes the manifest's paths relative to the site root and returns
+// the archive directory that is the root ("." for the top).
+func (e *SiteExtractor) stripToRoot() string {
 	// Strip a shared top-level directory so `tar czf - site/` serves index.html
 	// at the root. No-op when files are at root or span multiple directories.
 	if e.keep == nil {
+		dir := e.man.commonLeadingDir()
 		e.man.StripCommonLeadingDir()
-		return e.man
+		if dir == "" {
+			return "."
+		}
+		return dir
 	}
 	// A keep list's directory IS the site root: the files it names are
 	// root-relative, so the sent files must be stripped to the same root,
 	// never by the shared-directory guess.
 	root := path.Dir(e.keepRel)
 	if root == "." {
-		return e.man
+		return root
 	}
 	stripped := make(map[string]ManifestEntry, len(e.man.Files))
 	for p, entry := range e.man.Files {
 		rel, ok := strings.CutPrefix(p, root+"/")
 		if !ok {
 			e.keepErr = fmt.Errorf("%w: %s is outside %s/, where %s is", ErrBadKeepList, p, root, KeepListName)
-			return e.man
+			return root
 		}
 		stripped[rel] = entry
 	}
 	e.man.Files = stripped
-	return e.man
+	return root
 }
+
+// ImmutableErr is the site root's immutable list being invalid, read after
+// Finish.
+func (e *SiteExtractor) ImmutableErr() error { return e.immutableErr }
 
 // KeepErr is a keep list that cannot define the site root, read after Finish.
 func (e *SiteExtractor) KeepErr() error { return e.keepErr }

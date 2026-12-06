@@ -1470,7 +1470,7 @@ var userErrors = []error{
 	domain.ErrRoomKeyEmpty, domain.ErrRoomKeyTooLong, domain.ErrRoomKeyNotUTF8,
 	domain.ErrRoomKeyReserved, domain.ErrRoomValueNotText, domain.ErrRoomRemovalIncomplete,
 	domain.ErrPushInvalid, domain.ErrPushFull, domain.ErrPushRateLimited,
-	domain.ErrBadKeepList, domain.ErrNoOwner,
+	domain.ErrBadKeepList, domain.ErrBadImmutableList, domain.ErrNoOwner,
 }
 
 func isUserError(err error) bool {
