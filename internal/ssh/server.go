@@ -588,7 +588,8 @@ func (s *Server) verbUpload(sess gossh.Session, owner domain.Owner, argv []strin
 				return
 			}
 		}
-		_, _ = fmt.Fprintf(sess.Stderr(), "v%d saved.\n", res.NewVer)
+		// What the bytes were detected as, so a misdetection shows at once.
+		_, _ = fmt.Fprintf(sess.Stderr(), "v%d saved: %s, %s.\n", res.NewVer, res.NewKind, humanBytes(res.NewSize))
 		if note := kindChangeNote(slug, res); note != "" {
 			_, _ = fmt.Fprintln(sess.Stderr(), note)
 		}
@@ -616,6 +617,7 @@ func (s *Server) verbUpload(sess gossh.Session, owner domain.Owner, argv []strin
 		s.emitServiceErr(sess, err)
 		return
 	}
+	_, _ = fmt.Fprintf(sess.Stderr(), "%s, %s, v1.\n", res.Paste.Kind, humanBytes(res.Paste.Manifest.Size()))
 	if res.Paste.Name != "" {
 		_, _ = fmt.Fprintf(sess.Stderr(), "labeled %q.\n", res.Paste.Name)
 	}
@@ -645,7 +647,12 @@ func (s *Server) emitSite(sess gossh.Session, owner domain.Owner, res service.Si
 	if res.Site.Kind == domain.KindKnowledgeBase {
 		kind = "knowledge base"
 	}
-	_, _ = fmt.Fprintf(sess.Stderr(), "%s: %d file(s).\n", kind, len(res.Site.Manifest.Files))
+	_, _ = fmt.Fprintf(sess.Stderr(), "%s: %d file(s), %s, v%d.\n",
+		kind, len(res.Site.Manifest.Files), humanBytes(res.Site.Manifest.Size()), res.Version)
+	if res.WasPinned {
+		_, _ = fmt.Fprintf(sess.Stderr(), "note: this %s is pinned, so the URL still serves the pinned version, not v%d.\n", kind, res.Version)
+		_, _ = fmt.Fprintf(sess.Stderr(), "  ssh %s unpin %s        # always serve latest\n", s.apex(), res.Site.Slug)
+	}
 	s.emitURL(sess, owner, res.Site.Slug)
 }
 

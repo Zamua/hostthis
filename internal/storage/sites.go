@@ -107,23 +107,22 @@ func (a *Sites) InsertWithQuotaCheck(ctx context.Context, s domain.Site, storedB
 // Ownership is enforced here rather than inside the append: a slug that is not
 // a directory, and one owned by another identity, both yield not-found, so
 // "not yours" stays indistinguishable from "does not exist".
-func (a *Sites) ReplaceWithQuotaCheck(ctx context.Context, s domain.Site, storedBytes int, userCap int64, now time.Time) error {
+func (a *Sites) ReplaceWithQuotaCheck(ctx context.Context, s domain.Site, storedBytes int, userCap int64, now time.Time) (domain.AppendResult, error) {
 	if err := checkDirectoryKind(s); err != nil {
-		return err
+		return domain.AppendResult{}, err
 	}
 	existing, err := a.repo.Get(s.Slug)
 	if err != nil {
-		return err
+		return domain.AppendResult{}, err
 	}
 	if !existing.Kind.IsDirectory() || existing.Identity != s.Identity {
-		return ErrNotFound
+		return domain.AppendResult{}, ErrNotFound
 	}
 	// The appended version carries the shape THIS deploy decided, so a redeploy
 	// that adds or drops a root index.html changes what the slug serves as.
-	_, err = a.repo.AppendManifestVersion(
+	return a.repo.AppendManifestVersion(
 		ctx, s.Slug, existing.Generation, s.Kind, s.UploadID, s.Manifest, storedBytes, userCap, now, s.Base,
 	)
-	return err
 }
 
 // Head reads the latest live version of an owned directory and its manifest,

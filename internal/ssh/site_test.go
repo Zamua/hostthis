@@ -177,8 +177,13 @@ func TestSite_RedeployAndDeletePurge(t *testing.T) {
 			slug := extractSlug(stdout)
 			purger.take()
 
-			if _, stderr, exit := s.run(slug, makeSiteArchive(t, files)); exit != 0 {
+			_, stderr, exit = s.run(slug, makeSiteArchive(t, files))
+			if exit != 0 {
 				t.Fatalf("redeploy exit %d: stderr %q", exit, stderr)
+			}
+			// The redeploy names the version it made.
+			if !strings.Contains(stderr, name+": 1 file(s), ") || !strings.Contains(stderr, ", v2.\n") {
+				t.Fatalf("redeploy should report v2, stderr %q", stderr)
 			}
 			if got := purger.take(); !slices.Equal(got, []string{slug}) {
 				t.Fatalf("redeploy purged %v, want [%s]", got, slug)
@@ -265,7 +270,7 @@ func TestKnowledgeBase_DeployAndServe(t *testing.T) {
 	}
 	// The deploy names the shape it landed as, so a base of notes is not
 	// reported back as a site.
-	if !strings.Contains(stderr, "knowledge base: 3 file(s).") {
+	if !strings.Contains(stderr, "knowledge base: 3 file(s), 18B, v1.") {
 		t.Fatalf("deploy should narrate a knowledge base, stderr %q", stderr)
 	}
 	base := strings.TrimSpace(stdout)

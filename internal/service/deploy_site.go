@@ -25,7 +25,7 @@ type SiteRepo interface {
 	// site, and a site owned by another identity, both return
 	// domain.ErrNotFound, so "not yours" is indistinguishable from "does not
 	// exist". ErrOverUserQuota on quota overflow.
-	ReplaceWithQuotaCheck(ctx context.Context, s domain.Site, storedBytes int, userCap int64, now time.Time) error
+	ReplaceWithQuotaCheck(ctx context.Context, s domain.Site, storedBytes int, userCap int64, now time.Time) (domain.AppendResult, error)
 	Get(domain.Slug) (domain.Site, error)
 	// Head reads the latest live version of an owned site and its manifest;
 	// foreign and non-site slugs are domain.ErrNotFound.
@@ -126,6 +126,11 @@ func NewDeploySite(sites SiteRepo, pastes PasteByteSummer, blob BlobUnit) *Deplo
 // SiteResult is what Deploy produced for the SSH layer to format.
 type SiteResult struct {
 	Site domain.Site
+	// Version is the version this deploy created: 1 for a new site.
+	Version int
+	// WasPinned reports a redeploy of a site pinned to an older version, which
+	// therefore still serves that one.
+	WasPinned bool
 }
 
 // ErrEmptySite is returned when an archive safe-untars to zero files.
@@ -176,7 +181,7 @@ func (d *DeploySite) Deploy(ctx context.Context, body io.Reader, owner domain.Ow
 			_, terr := classifyCommitErr(err)
 			return SiteResult{}, terr
 		}
-		return SiteResult{Site: site}, nil
+		return SiteResult{Site: site, Version: 1}, nil
 	}
 	discardUpload(d.Blob, d.Logger, uploadID)
 	return SiteResult{}, ErrSlugTaken
@@ -354,13 +359,13 @@ func (d *DeploySite) DeployToSlug(ctx context.Context, slug domain.Slug, body io
 		CreatedAt: existing.CreatedAt, // preserved across re-deploys
 		UpdatedAt: now,
 	}
-	err = d.Sites.ReplaceWithQuotaCheck(context.Background(), site, man.CompressedSize(), int64(domain.UserQuotaBytes), now)
+	appended, err := d.Sites.ReplaceWithQuotaCheck(context.Background(), site, man.CompressedSize(), int64(domain.UserQuotaBytes), now)
 	if err != nil {
 		abandonUpload(d.Blob, d.Logger, uploadID, err)
 	}
 	switch class, terr := classifyCommitErr(err); {
 	case class == commitOK:
-		return SiteResult{Site: site}, nil
+		return SiteResult{Site: site, Version: appended.NewVer, WasPinned: appended.WasPinned}, nil
 	case errors.Is(err, domain.ErrNotFound):
 		// Deleted between the ownership check and the swap.
 		// Same shape the up-front check would have yielded.

@@ -89,7 +89,7 @@ func conformSiteRedeployChangesKind(t *testing.T, sr conformanceSiteRepo) {
 
 	site := siteOfV(slug, "key:kind", 60, "v2")
 	site.UploadID = "up-" + slug + "-v2"
-	if err := sr.ReplaceWithQuotaCheck(context.Background(), site, site.Manifest.Size(), 0, fixedNow); err != nil {
+	if _, err := sr.ReplaceWithQuotaCheck(context.Background(), site, site.Manifest.Size(), 0, fixedNow); err != nil {
 		t.Fatalf("redeploy with a root index: %v", err)
 	}
 	got, err = sr.Get(slug)
@@ -120,7 +120,7 @@ func conformSiteDeleteNamesEveryDeploy(t *testing.T, sr conformanceSiteRepo) {
 	insertSite(t, sr, first)
 	second := siteOfV("sdel1111", "key:sdel", 50, "v2")
 	second.UploadID = "up-sdel-v2"
-	if err := sr.ReplaceWithQuotaCheck(context.Background(), second, second.Manifest.Size(), 0, fixedNow); err != nil {
+	if _, err := sr.ReplaceWithQuotaCheck(context.Background(), second, second.Manifest.Size(), 0, fixedNow); err != nil {
 		t.Fatalf("redeploy: %v", err)
 	}
 	if got, err := sr.Get("sdel1111"); err != nil || got.UploadID != "up-sdel-v2" {
@@ -224,7 +224,7 @@ func conformSiteReplaceInPlace(t *testing.T, r conformanceRepo, sr conformanceSi
 	v2 := siteOfV(slug, "key:rp", 250, "v2")
 	v2.CreatedAt = later // a hostile caller can't move created_at via the row
 	v2.UpdatedAt = later
-	if err := sr.ReplaceWithQuotaCheck(context.Background(), v2, v2.Manifest.Size(), 0, later); err != nil {
+	if _, err := sr.ReplaceWithQuotaCheck(context.Background(), v2, v2.Manifest.Size(), 0, later); err != nil {
 		t.Fatalf("replace in place: %v", err)
 	}
 
@@ -268,14 +268,14 @@ func conformSiteReplaceInPlace(t *testing.T, r conformanceRepo, sr conformanceSi
 func conformSiteReplaceNotFoundShape(t *testing.T, r conformanceRepo, sr conformanceSiteRepo) {
 	// Missing slug: never deployed.
 	miss := siteOfV("rmiss123", "key:owner", 50, "v1")
-	if err := sr.ReplaceWithQuotaCheck(context.Background(), miss, miss.Manifest.Size(), 0, fixedNow); !errors.Is(err, storage.ErrNotFound) {
+	if _, err := sr.ReplaceWithQuotaCheck(context.Background(), miss, miss.Manifest.Size(), 0, fixedNow); !errors.Is(err, storage.ErrNotFound) {
 		t.Fatalf("replace of missing slug: got %v, want ErrNotFound", err)
 	}
 
 	// Foreign-owned: alice's site, replaced as mallory.
 	insertSite(t, sr, siteOfV("rfor1234", "key:alice", 100, "v1"))
 	foreign := siteOfV("rfor1234", "key:mallory", 100, "v2")
-	if err := sr.ReplaceWithQuotaCheck(context.Background(), foreign, foreign.Manifest.Size(), 0, fixedNow); !errors.Is(err, storage.ErrNotFound) {
+	if _, err := sr.ReplaceWithQuotaCheck(context.Background(), foreign, foreign.Manifest.Size(), 0, fixedNow); !errors.Is(err, storage.ErrNotFound) {
 		t.Fatalf("replace of foreign-owned site: got %v, want ErrNotFound (no ownership leak)", err)
 	}
 	// The rejected replace left the owner's row untouched.
@@ -292,7 +292,7 @@ func conformSiteReplaceNotFoundShape(t *testing.T, r conformanceRepo, sr conform
 		t.Fatalf("seed paste: %v", err)
 	}
 	asPaste := siteOfV("rpaste12", "key:owner", 10, "v1")
-	if err := sr.ReplaceWithQuotaCheck(context.Background(), asPaste, asPaste.Manifest.Size(), 0, fixedNow); !errors.Is(err, storage.ErrNotFound) {
+	if _, err := sr.ReplaceWithQuotaCheck(context.Background(), asPaste, asPaste.Manifest.Size(), 0, fixedNow); !errors.Is(err, storage.ErrNotFound) {
 		t.Fatalf("replace targeting a paste-only slug: got %v, want ErrNotFound", err)
 	}
 }
@@ -311,7 +311,7 @@ func conformSiteReplaceChargesEachVersion(t *testing.T, r conformanceRepo, sr co
 		t.Fatalf("seed 300 under cap: %v", err)
 	}
 	// A re-deploy fits while the TOTAL fits: 300 + 300 <= 1000.
-	if err := sr.ReplaceWithQuotaCheck(context.Background(), siteOfV("rq123456", "key:rq", 300, "v2"), 300, cap, fixedNow); err != nil {
+	if _, err := sr.ReplaceWithQuotaCheck(context.Background(), siteOfV("rq123456", "key:rq", 300, "v2"), 300, cap, fixedNow); err != nil {
 		t.Fatalf("re-deploy within cap: %v", err)
 	}
 	used, err := r.SumActiveBytesByOwner("key:rq", fixedNow)
@@ -322,7 +322,7 @@ func conformSiteReplaceChargesEachVersion(t *testing.T, r conformanceRepo, sr co
 		t.Fatalf("both versions charged: got %d, want 600", used)
 	}
 	// And is refused once the total would breach it: 600 + 500 > 1000.
-	if err := sr.ReplaceWithQuotaCheck(context.Background(), siteOfV("rq123456", "key:rq", 500, "v3"), 500, cap, fixedNow); !errors.Is(err, storage.ErrOverUserQuota) {
+	if _, err := sr.ReplaceWithQuotaCheck(context.Background(), siteOfV("rq123456", "key:rq", 500, "v3"), 500, cap, fixedNow); !errors.Is(err, storage.ErrOverUserQuota) {
 		t.Fatalf("over-cap re-deploy: got %v, want ErrOverUserQuota", err)
 	}
 	// The refusal left nothing behind.

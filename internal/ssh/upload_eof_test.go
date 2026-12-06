@@ -68,7 +68,7 @@ func TestDroppedConnectionDoesNotSaveTruncatedUpdate(t *testing.T) {
 	if code != 0 {
 		t.Fatalf("update: exit %d: %s", code, errOut)
 	}
-	if !strings.Contains(errOut, "v2 saved.") {
+	if !strings.Contains(errOut, "v2 saved:") {
 		t.Fatalf("the dropped upload was saved as a version; follow-up said %q", errOut)
 	}
 }
