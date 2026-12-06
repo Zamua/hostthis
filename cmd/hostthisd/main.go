@@ -278,6 +278,7 @@ func main() {
 	go denyGate.Run(ctx)
 
 	errs := make(chan error, 3)
+	listenerFailed := false
 	go func() { errs <- sshServer.ListenAndServe() }()
 	go func() {
 		logger.Printf("http: listening on %s", *httpAddr)
@@ -293,6 +294,9 @@ func main() {
 	case err := <-errs:
 		if err != nil && !errors.Is(err, http.ErrServerClosed) {
 			logger.Printf("server error: %v", err)
+			// A listener that died is a failure, so the process exits non-zero
+			// after the drain below and the orchestrator sees a crash.
+			listenerFailed = true
 		}
 	}
 
@@ -311,6 +315,9 @@ func main() {
 	// Last: the drain above can still queue purges.
 	if err := purgerShutdown(shutdownCtx); err != nil {
 		logger.Printf("shutdown: cache purger: %v", err)
+	}
+	if listenerFailed {
+		os.Exit(1)
 	}
 }
 
