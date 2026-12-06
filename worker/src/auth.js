@@ -151,6 +151,7 @@ const ADMIN_SCOPE = {
   paste: ["remove"],
   denylist: ["add", "remove"],
   purge: ["enqueue"],
+  migrate: ["run", "restore"],
   abuse: ["quarantine", "release", "room-delete", "ban-key", "ban-owner", "unban-owner"],
 };
 

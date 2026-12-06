@@ -4256,6 +4256,38 @@ Two read-only Paste ops answer a read without handing out the row:
 Neither carries the owner identity, the name, the generation, or any version
 but the served one.
 
+### Layout migration
+
+A cell written by an older release may hold a layout the current one only
+reads: an Identity cell's single `entries` value (current: `entry:<slug>`
+keys), a Paste cell's single `versions` value (current: `ver:<n>`, one
+manifest key per version, and `maxVer`), a Room cell's five keys `meta`, `kv`,
+`wire`, `bytes` and `seq` (current: the `state` document). Every class answers
+two internal ops that move a cell between them:
+
+- `migrate` rewrites the cell's legacy data into the current layout in one
+  transaction and answers `{empty, changed, conflicts, unconvertible}`. It
+  deletes nothing: each legacy value moves to the key `legacy-kept:<key>`, and
+  a marker `legacy-migrated:<layout>` records what the migration created, so
+  `restore` puts the cell back exactly as it was. A second `migrate` finds
+  nothing to change. A keyed entry already present wins over the legacy value
+  of the same slug, as on read. If a kept key already exists the layout is
+  listed in `conflicts` and nothing is written. A cell holding no stored value
+  at all answers `empty` and nothing is written, so the op never gives a cell a
+  stored form.
+- `restore` reverses a migration, answering the same shape.
+
+`unconvertible` counts, without writing, what a migration cannot make current:
+index entries without a generation, and versions without an upload id (only
+the paste cell knows the one, and the other names blobs a migration cannot
+move). A Room cell holding legacy keys but no `meta` and no `state` is no room
+and is left alone.
+
+The internal router takes the two ops for any class at `POST /migrate/run` and
+`POST /migrate/restore` with `{class, id}` (`class` one of `identity`, `paste`,
+`room`; `id` the cell's object id), under the admin scope. An invalid body or
+id is 400; the route addresses an existing id and never names a new cell.
+
 ### Change feed and room index
 
 An operator's usage scan reads what changed since its last run instead of

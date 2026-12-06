@@ -4,6 +4,7 @@ import { abuseRoute } from "./abuse-routes.js";
 import { countingPageReads } from "./activity.js";
 import { bearerIs, credentialScope, scopePermits } from "./auth.js";
 import { BLOB_PATH, handleBlob } from "./blobs.js";
+import { migrateRoute } from "./cells/migrate-route.js";
 import { DENYLIST_CELL, denylistPoll } from "./cells/denylist.js";
 import { purgeRoute } from "./cells/purge.js";
 import { TURN_CELL } from "./cells/turn.js";
@@ -65,6 +66,9 @@ const internalRouter = {
     }
     if (url.pathname === "/blob" || url.pathname.startsWith(BLOB_PATH)) {
       return handleBlob(request, env, url);
+    }
+    if (url.pathname.startsWith("/migrate/")) {
+      return migrateRoute(request, env, url);
     }
     if (url.pathname.startsWith("/room/")) {
       const room = url.searchParams.get("room");
