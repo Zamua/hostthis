@@ -24,7 +24,7 @@ COPY . .
 # No cgo dependencies, so CGO_ENABLED=0 gives a static binary that drops
 # straight into distroless.
 RUN CGO_ENABLED=0 GOOS=$TARGETOS GOARCH=$TARGETARCH \
-    go build -ldflags="-s -w" -o /out/hostthisd ./cmd/hostthisd
+    go build -trimpath -ldflags="-s -w" -o /out/hostthisd ./cmd/hostthisd
 
 # ---- runtime stage ----------------------------------------------------------
 FROM gcr.io/distroless/static-debian12:nonroot@sha256:afa5c872c891853ca7fcf1f12c3edb23f7eeef36189728842dd51042ff57f7ab
