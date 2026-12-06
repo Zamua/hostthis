@@ -2722,6 +2722,14 @@ the same rule hostthisd prints URLs by. `hostthisd -render-pages DIR`
 writes the filled-in page and the agent notes (`index.html`, `llms.txt`) to a
 directory and exits, for a front that serves them as static files.
 
+The page and the agent notes carry a strict policy of their own, since they
+are the operator's copy rather than uploaded content:
+`Content-Security-Policy: default-src 'none'; style-src 'unsafe-inline';
+base-uri 'none'; form-action 'none'; frame-ancestors 'none'`,
+`X-Frame-Options: DENY`, `X-Content-Type-Options: nosniff` and
+`Referrer-Policy: strict-origin-when-cross-origin`. A front serving the
+rendered files should send the same.
+
 ### Notes for agents
 
 `https://<apex>/llms.txt`, and the same bytes at `/AGENTS.md`, is a Markdown
@@ -5258,6 +5266,8 @@ Response headers on paste reads:
 - `Referrer-Policy: no-referrer` - visiting a paste leaks nothing about
   who sent it
 - `X-Robots-Tag: noindex, nofollow` - see "Search engines" above
+- `X-Content-Type-Options: nosniff` - a stored file is the type its
+  extension says and is never sniffed as anything else
 - `Content-Security-Policy` (https/wss only, forms same-origin) on stored
   bytes, as above
 - `Permissions-Policy: camera=(self), microphone=(self), display-capture=(self), geolocation=(), usb=(), payment=()`

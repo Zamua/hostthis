@@ -201,6 +201,7 @@ for (const v of vectors.vectors) {
         assert.equal(res.headers.get("x-frame-options"), "DENY");
         assert.equal(res.headers.get("referrer-policy"), "no-referrer");
         assert.equal(res.headers.get("x-robots-tag"), "noindex, nofollow");
+        assert.equal(res.headers.get("x-content-type-options"), "nosniff");
       }
       const body = await res.text();
       if (method === "HEAD") {

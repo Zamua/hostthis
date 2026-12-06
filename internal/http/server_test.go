@@ -42,6 +42,10 @@ func TestLanding_ApexRootOnly(t *testing.T) {
 		w.Header().Get("Content-Type") != "text/html; charset=utf-8" || w.Header().Get("Cache-Control") != "public, max-age=300" {
 		t.Fatalf("apex root: %d %q %v", w.Code, w.Body.String(), w.Header())
 	}
+	if h := w.Header(); h.Get("Content-Security-Policy") != apexPolicy || h.Get("X-Frame-Options") != "DENY" ||
+		h.Get("X-Content-Type-Options") != "nosniff" || h.Get("Referrer-Policy") == "" {
+		t.Fatalf("apex root security headers: %v", h)
+	}
 	for _, c := range []struct{ host, path string }{
 		{"abc23456.paste.test", "/"},
 		{"paste.test", "/p/abc23456"},

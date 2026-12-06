@@ -26,12 +26,15 @@ const SANDBOX_POLICY = "default-src 'self' https: data: blob: 'unsafe-inline' 'u
 
 const ROBOTS_TAG = "noindex, nofollow";
 
-// FNV-1a over the policy and the robots rule, as hostthisd computes it: a
-// stored file's ETag carries it, so a header change gives every cached copy a
-// new validator (a cache does not refresh a stored copy's headers from a 304).
+// A stored file is never content-sniffed: its type comes from its extension.
+const NOSNIFF = "nosniff";
+
+// FNV-1a over the policy, the robots rule and the sniffing rule: a stored
+// file's ETag carries it, so a header change gives every cached copy a new
+// validator (a cache does not refresh a stored copy's headers from a 304).
 const SANDBOX_TAG = (() => {
   let h = 0x811c9dc5;
-  for (const b of new TextEncoder().encode(`${SANDBOX_POLICY}\n${ROBOTS_TAG}`)) {
+  for (const b of new TextEncoder().encode(`${SANDBOX_POLICY}\n${ROBOTS_TAG}\n${NOSNIFF}`)) {
     h = Math.imul(h ^ b, 0x01000193) >>> 0;
   }
   return h.toString(16).padStart(8, "0");
@@ -55,7 +58,12 @@ export async function shellETag(version, title) {
 }
 
 function sandbox() {
-  return { "X-Frame-Options": "DENY", "Referrer-Policy": "no-referrer", "X-Robots-Tag": ROBOTS_TAG };
+  return {
+    "X-Frame-Options": "DENY",
+    "Referrer-Policy": "no-referrer",
+    "X-Robots-Tag": ROBOTS_TAG,
+    "X-Content-Type-Options": NOSNIFF,
+  };
 }
 
 // A failed read names the slug and the client's address, so the operator can
