@@ -41,8 +41,8 @@
       "Cache-Control": "public, max-age=31536000, immutable",
       "Content-Type": "text/javascript; charset=utf-8"
     },
-    "size": 20127,
-    "sha256": "747958c5418d7d49f2ad28e755cf53d83a29bc37e5bb6af9ddf635d9d0a3b36c"
+    "size": 20267,
+    "sha256": "c09e1e768308a5c2c6bb63d03d2d1fcbeffab73d9a3e96ecfab91a2c1226b7ac"
   },
   "asset/deeplink.js": {
     "status": 200,
@@ -203,8 +203,8 @@
       "Cache-Control": "public, max-age=31536000, immutable",
       "Content-Type": "text/css; charset=utf-8"
     },
-    "size": 13741,
-    "sha256": "dda80e7fa9398cc4cc2b02a029335a229f9efdca0eda5e9102adf6c3e3421d7a"
+    "size": 13798,
+    "sha256": "22ec74efd1ecdf18affa4f79f949e156e7e5607e1ac67d015ff93c4b4545ff29"
   },
   "asset/kb.js": {
     "status": 200,
@@ -212,8 +212,8 @@
       "Cache-Control": "public, max-age=31536000, immutable",
       "Content-Type": "text/javascript; charset=utf-8"
     },
-    "size": 27832,
-    "sha256": "e36f79c97064db51d4d6a1f4716ee908a5ae19dbe4e7595cdc74f7decfd12eed"
+    "size": 28342,
+    "sha256": "35ea5b0d250cddf209209011aec2a71a074907f046f65a983fb91bf3d23ce867"
   },
   "asset/linegutter.css": {
     "status": 200,
@@ -266,8 +266,8 @@
       "Cache-Control": "public, max-age=31536000, immutable",
       "Content-Type": "text/css; charset=utf-8"
     },
-    "size": 5475,
-    "sha256": "3062ea261345610d61597b9bf5d7e0b3d1ce4a1207ec674ab3560f08ccb0cd21"
+    "size": 5532,
+    "sha256": "d5ae754a77d6487de42e0c9b70bf17a4032de10030bc6b21524b8b3c869751fe"
   },
   "asset/md.js": {
     "status": 200,
@@ -275,8 +275,8 @@
       "Cache-Control": "public, max-age=31536000, immutable",
       "Content-Type": "text/javascript; charset=utf-8"
     },
-    "size": 5600,
-    "sha256": "ac4d7856eca3f5e6d8e093e03da557024af483543cc1032a7365f5dc3a23f608"
+    "size": 6299,
+    "sha256": "3d7f95d725a64cf6aa3e8b7b0829524b7965d90fd0af7cd96b16e52bc03b71f1"
   },
   "asset/mdshell/md.js": {
     "status": 200,
@@ -284,8 +284,8 @@
       "Cache-Control": "public, max-age=31536000, immutable",
       "Content-Type": "text/javascript; charset=utf-8"
     },
-    "size": 5600,
-    "sha256": "ac4d7856eca3f5e6d8e093e03da557024af483543cc1032a7365f5dc3a23f608"
+    "size": 6299,
+    "sha256": "3d7f95d725a64cf6aa3e8b7b0829524b7965d90fd0af7cd96b16e52bc03b71f1"
   },
   "asset/mermaid.css": {
     "status": 200,
@@ -302,8 +302,8 @@
       "Cache-Control": "public, max-age=31536000, immutable",
       "Content-Type": "text/javascript; charset=utf-8"
     },
-    "size": 1467,
-    "sha256": "dce4eb0bb797e2d97aa14a39c1efc702d012a0c2d4aebc2804b07f570332c72c"
+    "size": 1607,
+    "sha256": "91558a198e61c3e15f17d1556d1c7f8e430787d3b78335ebeb72fa1640434a36"
   },
   "asset/pdf.css": {
     "status": 200,
@@ -455,7 +455,7 @@
       "Cache-Control": "public, no-cache",
       "Content-Security-Policy": "default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: http: https:; media-src 'self' data: http: https:; font-src 'self' data: https:; connect-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'",
       "Content-Type": "text/html; charset=utf-8",
-      "Etag": "\"kbshell-v4\"",
+      "Etag": "\"kbshell-v5\"",
       "Last-Modified": "Sun, 07 Jun 2026 14:00:00 GMT",
       "Permissions-Policy": "camera=(), microphone=(), geolocation=(), usb=(), payment=()",
       "Referrer-Policy": "no-referrer",
@@ -463,8 +463,8 @@
       "X-Robots-Tag": "noindex, nofollow",
       "X-Content-Type-Options": "nosniff"
     },
-    "size": 2172,
-    "sha256": "10a2f9f2e61fc8c9c2f766f66352dcd080b5ff0c8492245af3811e566ad624ba"
+    "size": 2285,
+    "sha256": "cec665368ced9cb8c72e52f2d6bb4315091f7dbf8824a24e443502db9a68ec68"
   },
   "kb/files": {
     "status": 200,
@@ -522,7 +522,7 @@
       "Cache-Control": "public, no-cache",
       "Content-Security-Policy": "default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: http: https:; media-src 'self' data: http: https:; font-src 'self' data: https:; connect-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'",
       "Content-Type": "text/html; charset=utf-8",
-      "Etag": "\"kbshell-v4\"",
+      "Etag": "\"kbshell-v5\"",
       "Last-Modified": "Sun, 07 Jun 2026 14:00:00 GMT",
       "Permissions-Policy": "camera=(), microphone=(), geolocation=(), usb=(), payment=()",
       "Referrer-Policy": "no-referrer",
@@ -530,8 +530,8 @@
       "X-Robots-Tag": "noindex, nofollow",
       "X-Content-Type-Options": "nosniff"
     },
-    "size": 2172,
-    "sha256": "10a2f9f2e61fc8c9c2f766f66352dcd080b5ff0c8492245af3811e566ad624ba"
+    "size": 2285,
+    "sha256": "cec665368ced9cb8c72e52f2d6bb4315091f7dbf8824a24e443502db9a68ec68"
   },
   "raw/csv": {
     "status": 200,
@@ -746,7 +746,7 @@
       "Cache-Control": "public, no-cache",
       "Content-Security-Policy": "default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; worker-src 'self' blob:; child-src 'self' blob:; style-src 'self' 'unsafe-inline'; img-src 'self' data: http: https:; media-src 'self' data: http: https:; font-src 'self' data: https:; connect-src 'self' blob:; base-uri 'none'; form-action 'none'; frame-ancestors 'none'",
       "Content-Type": "text/html; charset=utf-8",
-      "Etag": "\"datashell-v7\"",
+      "Etag": "\"datashell-v8\"",
       "Last-Modified": "Sun, 07 Jun 2026 14:00:00 GMT",
       "Permissions-Policy": "camera=(), microphone=(), geolocation=(), usb=(), payment=()",
       "Referrer-Policy": "no-referrer",
@@ -754,8 +754,8 @@
       "X-Robots-Tag": "noindex, nofollow",
       "X-Content-Type-Options": "nosniff"
     },
-    "size": 1200,
-    "sha256": "a962c5f5193c2e1d57a365a705dd1ec4bbd80468aceeb39bd8a8ddebdf264bf2"
+    "size": 1309,
+    "sha256": "a6da9a50f1937bf67e7be582c799baa939e491683b266bed2aae3d5477f08a36"
   },
   "shell/diff": {
     "status": 200,
@@ -763,7 +763,7 @@
       "Cache-Control": "public, no-cache",
       "Content-Security-Policy": "default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: http: https:; media-src 'self' data: http: https:; font-src 'self' data: https:; connect-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'",
       "Content-Type": "text/html; charset=utf-8",
-      "Etag": "\"diffshell-v32\"",
+      "Etag": "\"diffshell-v33\"",
       "Last-Modified": "Sun, 07 Jun 2026 14:00:00 GMT",
       "Permissions-Policy": "camera=(), microphone=(), geolocation=(), usb=(), payment=()",
       "Referrer-Policy": "no-referrer",
@@ -771,8 +771,8 @@
       "X-Robots-Tag": "noindex, nofollow",
       "X-Content-Type-Options": "nosniff"
     },
-    "size": 1126,
-    "sha256": "93ca800e049f996030255a0f787bdb1d61c59cf6c02a64be4af5fe79c38b442d"
+    "size": 1252,
+    "sha256": "4ed29a6a137c0d49dca48c609caac29413d11f08aa08d2e8986c7f07d14dece4"
   },
   "shell/flamegraph": {
     "status": 200,
@@ -780,7 +780,7 @@
       "Cache-Control": "public, no-cache",
       "Content-Security-Policy": "default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: http: https:; media-src 'self' data: http: https:; font-src 'self' data: https:; connect-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'",
       "Content-Type": "text/html; charset=utf-8",
-      "Etag": "\"flameshell-v2\"",
+      "Etag": "\"flameshell-v3\"",
       "Last-Modified": "Sun, 07 Jun 2026 14:00:00 GMT",
       "Permissions-Policy": "camera=(), microphone=(), geolocation=(), usb=(), payment=()",
       "Referrer-Policy": "no-referrer",
@@ -788,8 +788,8 @@
       "X-Robots-Tag": "noindex, nofollow",
       "X-Content-Type-Options": "nosniff"
     },
-    "size": 888,
-    "sha256": "8bd10ae04f431a28cf4fb60b1dac42bd844411b60c405382fe1f51ef407f24d6"
+    "size": 1014,
+    "sha256": "ae76c43845b11be3a103d30428bbb5a6676101fe662c5c1d34a73e92108d638e"
   },
   "shell/json": {
     "status": 200,
@@ -797,7 +797,7 @@
       "Cache-Control": "public, no-cache",
       "Content-Security-Policy": "default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; worker-src 'self' blob:; child-src 'self' blob:; style-src 'self' 'unsafe-inline'; img-src 'self' data: http: https:; media-src 'self' data: http: https:; font-src 'self' data: https:; connect-src 'self' blob:; base-uri 'none'; form-action 'none'; frame-ancestors 'none'",
       "Content-Type": "text/html; charset=utf-8",
-      "Etag": "\"datashell-v7\"",
+      "Etag": "\"datashell-v8\"",
       "Last-Modified": "Sun, 07 Jun 2026 14:00:00 GMT",
       "Permissions-Policy": "camera=(), microphone=(), geolocation=(), usb=(), payment=()",
       "Referrer-Policy": "no-referrer",
@@ -805,8 +805,8 @@
       "X-Robots-Tag": "noindex, nofollow",
       "X-Content-Type-Options": "nosniff"
     },
-    "size": 1201,
-    "sha256": "3c7ff2445c65b1b2c205244d10baabbaf5ceab4d7c80499bee0441ffc1f4790c"
+    "size": 1310,
+    "sha256": "7bffd5634dd3361a997b190cc3d1946e75b4f5a598b080cd1954637df7309886"
   },
   "shell/knowledgebase": {
     "status": 200,
@@ -814,7 +814,7 @@
       "Cache-Control": "public, no-cache",
       "Content-Security-Policy": "default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: http: https:; media-src 'self' data: http: https:; font-src 'self' data: https:; connect-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'",
       "Content-Type": "text/html; charset=utf-8",
-      "Etag": "\"kbshell-v4\"",
+      "Etag": "\"kbshell-v5\"",
       "Last-Modified": "Sun, 07 Jun 2026 14:00:00 GMT",
       "Permissions-Policy": "camera=(), microphone=(), geolocation=(), usb=(), payment=()",
       "Referrer-Policy": "no-referrer",
@@ -822,8 +822,8 @@
       "X-Robots-Tag": "noindex, nofollow",
       "X-Content-Type-Options": "nosniff"
     },
-    "size": 2172,
-    "sha256": "10a2f9f2e61fc8c9c2f766f66352dcd080b5ff0c8492245af3811e566ad624ba"
+    "size": 2285,
+    "sha256": "cec665368ced9cb8c72e52f2d6bb4315091f7dbf8824a24e443502db9a68ec68"
   },
   "shell/log": {
     "status": 200,
@@ -831,7 +831,7 @@
       "Cache-Control": "public, no-cache",
       "Content-Security-Policy": "default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: http: https:; media-src 'self' data: http: https:; font-src 'self' data: https:; connect-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'",
       "Content-Type": "text/html; charset=utf-8",
-      "Etag": "\"logshell-v4\"",
+      "Etag": "\"logshell-v5\"",
       "Last-Modified": "Sun, 07 Jun 2026 14:00:00 GMT",
       "Permissions-Policy": "camera=(), microphone=(), geolocation=(), usb=(), payment=()",
       "Referrer-Policy": "no-referrer",
@@ -839,8 +839,8 @@
       "X-Robots-Tag": "noindex, nofollow",
       "X-Content-Type-Options": "nosniff"
     },
-    "size": 1185,
-    "sha256": "051817ba05d2674e237547187d3ccadfcb62dfaecf2e7887d9e5e1f7f57c05be"
+    "size": 1311,
+    "sha256": "58a5fb182b7148c419cdaded2f8a6819950cd8e879e9d0a7dff6a153ba5b3aba"
   },
   "shell/markdown": {
     "status": 200,
@@ -848,7 +848,7 @@
       "Cache-Control": "public, no-cache",
       "Content-Security-Policy": "default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: http: https:; media-src 'self' data: http: https:; font-src 'self' data: https:; connect-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'",
       "Content-Type": "text/html; charset=utf-8",
-      "Etag": "\"mdshell-v8\"",
+      "Etag": "\"mdshell-v9\"",
       "Last-Modified": "Sun, 07 Jun 2026 14:00:00 GMT",
       "Permissions-Policy": "camera=(), microphone=(), geolocation=(), usb=(), payment=()",
       "Referrer-Policy": "no-referrer",
@@ -856,8 +856,8 @@
       "X-Robots-Tag": "noindex, nofollow",
       "X-Content-Type-Options": "nosniff"
     },
-    "size": 506,
-    "sha256": "4c76f8671030a71e6958141c630a7dbe30a9777f43a2c311355f44d8acb25f28"
+    "size": 632,
+    "sha256": "a0895422a22ce534172139f8321a33785cf0f21c72823043f2c199142a03bd95"
   },
   "shell/mermaid": {
     "status": 200,
@@ -865,7 +865,7 @@
       "Cache-Control": "public, no-cache",
       "Content-Security-Policy": "default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: http: https:; media-src 'self' data: http: https:; font-src 'self' data: https:; connect-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'",
       "Content-Type": "text/html; charset=utf-8",
-      "Etag": "\"mermaidshell-v2\"",
+      "Etag": "\"mermaidshell-v3\"",
       "Last-Modified": "Sun, 07 Jun 2026 14:00:00 GMT",
       "Permissions-Policy": "camera=(), microphone=(), geolocation=(), usb=(), payment=()",
       "Referrer-Policy": "no-referrer",
@@ -873,8 +873,8 @@
       "X-Robots-Tag": "noindex, nofollow",
       "X-Content-Type-Options": "nosniff"
     },
-    "size": 512,
-    "sha256": "1f50915dd3af7cb2679b4c757f3e95d72870a430811cae2ee15c66600189af3d"
+    "size": 638,
+    "sha256": "93d5eccda85ee690632315dc930405db87959e7a783058c31bb7b354ec93c6d1"
   },
   "shell/pdf": {
     "status": 200,
@@ -882,7 +882,7 @@
       "Cache-Control": "public, no-cache",
       "Content-Security-Policy": "default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; worker-src 'self' blob:; child-src 'self' blob:; style-src 'self' 'unsafe-inline'; img-src 'self' data: http: https:; media-src 'self' data: http: https:; font-src 'self' data: https:; connect-src 'self' blob:; base-uri 'none'; form-action 'none'; frame-ancestors 'none'",
       "Content-Type": "text/html; charset=utf-8",
-      "Etag": "\"pdfshell-v4\"",
+      "Etag": "\"pdfshell-v5\"",
       "Last-Modified": "Sun, 07 Jun 2026 14:00:00 GMT",
       "Permissions-Policy": "camera=(), microphone=(), geolocation=(), usb=(), payment=()",
       "Referrer-Policy": "no-referrer",
@@ -890,8 +890,8 @@
       "X-Robots-Tag": "noindex, nofollow",
       "X-Content-Type-Options": "nosniff"
     },
-    "size": 791,
-    "sha256": "2cf3b8a9651330ffa046651246952010db18e937e307c8a9cbf9661e3599cb7f"
+    "size": 917,
+    "sha256": "b4bf46e53bc8351827ec80f29e43fe8fa4026b03f1d9055a8c50bd53d08fbb54"
   },
   "shell/text": {
     "status": 200,
@@ -899,7 +899,7 @@
       "Cache-Control": "public, no-cache",
       "Content-Security-Policy": "default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: http: https:; media-src 'self' data: http: https:; font-src 'self' data: https:; connect-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'",
       "Content-Type": "text/html; charset=utf-8",
-      "Etag": "\"textshell-v1\"",
+      "Etag": "\"textshell-v2\"",
       "Last-Modified": "Sun, 07 Jun 2026 14:00:00 GMT",
       "Permissions-Policy": "camera=(), microphone=(), geolocation=(), usb=(), payment=()",
       "Referrer-Policy": "no-referrer",
@@ -907,8 +907,8 @@
       "X-Robots-Tag": "noindex, nofollow",
       "X-Content-Type-Options": "nosniff"
     },
-    "size": 725,
-    "sha256": "7f49bdddeb81a9701ca0c087d6b048eaa233456df577d6aab12e1d73c9fe01f3"
+    "size": 851,
+    "sha256": "f82b326fb9cb22df9d7fac81417405174a4286c1995d358ed75307d17987352c"
   },
   "status/failed": {
     "status": 410,

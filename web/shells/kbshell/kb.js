@@ -277,6 +277,24 @@
 
   // -- rendering ------------------------------------------------------------
 
+  // sectionLink is the heading's own "#" link: a real anchor, so a keyboard or
+  // screen reader reaches it, that sets the fragment and reveals the section
+  // instead of the browser's jump.
+  function sectionLink(h, id) {
+    var a = document.createElement("a");
+    a.className = "anchor";
+    a.href = "#" + id;
+    a.textContent = "#";
+    a.setAttribute("aria-label", "link to this section");
+    a.addEventListener("click", function (ev) {
+      ev.preventDefault();
+      DL.setHash(id);
+      DL.reveal(h);
+    });
+    return a;
+  }
+
+
   // Heading anchors, added here because marked does not emit ids: without them
   // a #heading fragment has nothing to resolve against.
   function addHeadingIds(root) {
@@ -294,11 +312,7 @@
       }
       used[id] = true;
       h.classList.add("anchored");
-      h.title = "link to this section";
-      h.addEventListener("click", function () {
-        DL.setHash(id);
-        DL.reveal(h);
-      });
+      h.appendChild(sectionLink(h, id));
       headings.push({ el: h, id: id, text: text, level: parseInt(h.tagName.slice(1), 10) });
     });
   }
@@ -398,10 +412,11 @@
     decorateLinks(docEl);
     docEl.removeAttribute("aria-busy");
     rendered = path;
-    addHeadingIds(docEl);
-    buildTOC();
+    // The title is read before the headings gain their "#" links.
     var h1 = docEl.querySelector("h1");
     document.title = (h1 && h1.textContent.trim()) || path;
+    addHeadingIds(docEl);
+    buildTOC();
     mainEl.scrollTop = 0;
     afterPaint();
   }

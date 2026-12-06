@@ -46,7 +46,11 @@
     var d = document.createElement("div");
     d.className = "err";
     d.textContent = msg;
+    var src = document.createElement("a");
+    src.href = "?raw=1";
+    src.textContent = "Open the source.";
     content.appendChild(d);
+    content.appendChild(src);
   }
 
   // ---- csv ---------------------------------------------------------------

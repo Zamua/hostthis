@@ -17,7 +17,7 @@
   },
   "shells": {
     "mdshell": {
-      "version": "mdshell-v8",
+      "version": "mdshell-v9",
       "csp": "shell",
       "assets": {
         "marked.min.js": "text/javascript; charset=utf-8",
@@ -27,7 +27,7 @@
       }
     },
     "diffshell": {
-      "version": "diffshell-v32",
+      "version": "diffshell-v33",
       "csp": "shell",
       "assets": {
         "diff2html-ui-base.min.js": "text/javascript; charset=utf-8",
@@ -40,7 +40,7 @@
       }
     },
     "mermaidshell": {
-      "version": "mermaidshell-v2",
+      "version": "mermaidshell-v3",
       "csp": "shell",
       "note": "mdshell lazy-loads pele.min.js by name when a document has a mermaid fence.",
       "assets": {
@@ -50,7 +50,7 @@
       }
     },
     "pdfshell": {
-      "version": "pdfshell-v4",
+      "version": "pdfshell-v5",
       "csp": "wasmWorker",
       "assets": {
         "pdf.min.mjs": "text/javascript; charset=utf-8",
@@ -60,7 +60,7 @@
       }
     },
     "datashell": {
-      "version": "datashell-v7",
+      "version": "datashell-v8",
       "csp": "wasmWorker",
       "note": "duckdb-eh.wasm and codemirror.min.js load only with the SQL console. apache-arrow.js, flatbuffers.js and tslib.js resolve duckdb's bare specifiers, rewritten to this namespace at vendor time. CodeMirror is one bundle because separately loaded packages each get their own @codemirror/state, which CodeMirror rejects.",
       "assets": {
@@ -76,7 +76,7 @@
       }
     },
     "flameshell": {
-      "version": "flameshell-v2",
+      "version": "flameshell-v3",
       "csp": "shell",
       "assets": {
         "flame.js": "text/javascript; charset=utf-8",
@@ -84,7 +84,7 @@
       }
     },
     "textshell": {
-      "version": "textshell-v1",
+      "version": "textshell-v2",
       "csp": "shell",
       "assets": {
         "text.js": "text/javascript; charset=utf-8",
@@ -92,7 +92,7 @@
       }
     },
     "logshell": {
-      "version": "logshell-v4",
+      "version": "logshell-v5",
       "csp": "shell",
       "assets": {
         "log.js": "text/javascript; charset=utf-8",
@@ -101,7 +101,7 @@
       }
     },
     "kbshell": {
-      "version": "kbshell-v4",
+      "version": "kbshell-v5",
       "csp": "shell",
       "note": "Loads marked and DOMPurify from mdshell by name.",
       "assets": {
