@@ -6,10 +6,10 @@
 export const ENTRY_PREFIX = "entry:";
 export const LEGACY_ENTRIES = "entries";
 
-// Off: new entries still go to the single value, and an entry already keyed
-// stays keyed. That half reads what the other half writes, so turning it off
-// again after it ran is safe.
-export const KEYED_WRITES = false;
+// On: every write keys its entry and takes it out of the single value. Off,
+// new entries would join the single value and keyed ones stay keyed; a release
+// with it off reads what this one writes, so it is a safe rollback.
+export const KEYED_WRITES = true;
 
 const entryKey = (slug) => ENTRY_PREFIX + slug;
 
