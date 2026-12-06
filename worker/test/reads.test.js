@@ -82,8 +82,10 @@ test("pending, failed, unknown slugs, redirects and health are hostthisd's", asy
     w.row(SLUG, documentRow("markdown", status));
     await assertGolden(await w.fetch(at("/")), name);
   }
+  // An unknown slug on its own origin also clears what an earlier upload
+  // left in the browser (a service worker above all).
   const w = world();
-  await assertGolden(await w.fetch(at("/")), "error/notfound");
+  await assertGolden(await w.fetch(at("/")), "error/gone");
   await assertGolden(await w.fetch(at("/a//b?raw=1")), "redirect/clean");
   await assertGolden(await w.fetch(at("/a//b"), { method: "HEAD" }), "redirect/head");
   await assertGolden(await w.fetch(at("/_hostthis?v=x")), "redirect/tree");
