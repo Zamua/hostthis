@@ -880,6 +880,7 @@ export class Paste {
           return false;
         }
         await tx.delete("artifactTombstone");
+        await this.clearIncarnation(tx, pending);
       } else {
         const row = await tx.get("row");
         if (row?.generation === pending.generation) {
@@ -908,6 +909,21 @@ export class Paste {
     return { outcome: "refused", receipt };
   }
 
+  // A finished removal leaves no history: its versions, manifests (every file
+  // path it served), create fingerprint and its generation's receipts go, all
+  // but the removal's own, so a retried remove still reads its answer.
+  async clearIncarnation(tx, pending) {
+    const keep = this.receiptKey(pending.generation, pending.opId);
+    const keys = [LEGACY_VERSIONS, "maxVer", "createFingerprint"];
+    const maxVer = (await tx.get("maxVer")) ?? 0;
+    for (let ver = 1; ver <= maxVer; ver++) {
+      keys.push(versionKey(ver), manifestKey(ver));
+    }
+    const receipts = await tx.list({ prefix: `${ARTIFACT_RECEIPT_PREFIX}${pending.generation}:` });
+    keys.push(...[...receipts.keys()].filter((key) => key !== keep));
+    await deleteInBatches(tx, keys);
+  }
+
   async finishArtifactDrop(pending) {
     await this.state.storage.transaction(async (tx) => {
       if (!samePending(await tx.get(ARTIFACT_PENDING), pending, DROP)) {
@@ -919,6 +935,7 @@ export class Paste {
           return;
         }
         await tx.delete("artifactTombstone");
+        await this.clearIncarnation(tx, pending);
       }
       await tx.delete(ARTIFACT_PENDING);
       await tx.deleteAlarm();

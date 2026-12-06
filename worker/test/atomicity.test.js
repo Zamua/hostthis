@@ -1302,6 +1302,19 @@ test("Paste removal names every version's upload and replays it after re-creatio
   assert.deepStrictEqual(await responseJSON(await h.paste().remove(body)), removed);
 });
 
+test("A finished removal keeps no versions, manifests or receipts but its own", async () => {
+  const h = artifactHarness();
+  await appendUploads(h, [2, 3]);
+  const body = { opId: "remove-1", generation: "generation-1", identity: "owner", createdAt: 7 };
+  const removed = await responseJSON(await h.paste().remove(body));
+  assert.equal(await holdsPending(h.paste()), false);
+  assert.deepStrictEqual([...h.pasteStorage.data.keys()].filter((key) =>
+    /^(ver:|manifest:|artifact-receipt:|versions$|maxVer$|createFingerprint$|row$|artifactTombstone$)/.test(key)),
+  ["artifact-receipt:generation-1:remove-1"]);
+  assert.deepStrictEqual(await responseJSON(await h.paste().remove(body)), removed);
+  assert.equal(await putIncarnation(h), 204);
+});
+
 test("Paste removal reads a single-value history's upload ids", async () => {
   const h = deletableArtifactHarness();
   const legacy = h.pasteStorage.data.get("versions");
