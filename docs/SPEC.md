@@ -668,6 +668,8 @@ will arrive.
   "Phantom entries are accepted, not repaired"). It keeps its charged
   bytes and shows a loading screen until its owner deletes it, which also
   deletes whatever part of its prefix landed.
+- Once the bytes are written, a failed flip to `ready` is retried three
+  times over about 20 seconds before it is logged and left `pending`.
 - A `ready` paste is fully durable: bytes in the object store, metadata
   committed. Only bytes the uploader has not yet been told are permanent
   are at risk.

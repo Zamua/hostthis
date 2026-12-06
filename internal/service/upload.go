@@ -69,6 +69,9 @@ type Upload struct {
 	// success or failure. Test seam for waiting on the async half; nil in
 	// production.
 	onFinalizeDone func()
+	// markReadyWaits overrides the package's ready-flip retry pauses. Test
+	// seam; nil in production.
+	markReadyWaits []time.Duration
 }
 
 // NewUpload wires defaults.
@@ -136,6 +139,9 @@ var errStaging = errors.New("staging")
 // ctx bounds only the synchronous work: the background write of a new paste
 // outlives the request, so a client that leaves after its URL does not undo it.
 func (u *Upload) Create(ctx context.Context, body io.Reader, owner domain.Owner, name string, typeHint string) (Result, error) {
+	if name != "" && !validName(name) {
+		return Result{}, ErrInvalidName
+	}
 	// A gzip-tar archive is the SAME paste at a different cardinality, so the
 	// decision is made here, once, rather than by each transport (docs/SPEC.md
 	// "One paste, not two aggregates"). It must precede staging, which consumes
@@ -290,16 +296,37 @@ func (u *Upload) finalize(writeCtx context.Context, paste domain.Paste, staged s
 		discardUpload(u.Blob, u.Logger, paste.UploadID)
 		return
 	}
-	if err := u.Repo.MarkReady(paste); err != nil {
+	u.markReady(paste)
+}
+
+// markReadyWaits are the pauses before each retry of a failed ready flip.
+var markReadyWaits = []time.Duration{time.Second, 4 * time.Second, 15 * time.Second}
+
+// markReady flips a finalized paste to ready. The bytes are durable by now, and
+// nothing ages a pending paste out, so a failed flip would leave it a loading
+// page for good; it is retried a bounded number of times instead. A retry is
+// safe: MarkReady no-ops on a paste that is no longer pending.
+func (u *Upload) markReady(paste domain.Paste) {
+	waits := markReadyWaits
+	if u.markReadyWaits != nil {
+		waits = u.markReadyWaits
+	}
+	for attempt := 0; ; attempt++ {
+		err := u.Repo.MarkReady(paste)
+		if err == nil {
+			return
+		}
 		if errors.Is(err, domain.ErrNotFound) {
 			// The paste is gone and nothing else names this upload, so the
 			// object just written would leak.
 			discardUpload(u.Blob, u.Logger, paste.UploadID)
 			return
 		}
-		// The bytes ARE durable and only the status flip failed, so the paste
-		// stays pending and is served as a loading page until something flips
-		// it. Nothing retries the flip, so surface it loudly.
-		u.logf("upload: finalize %s: mark ready: %v", paste.Slug, err)
+		if attempt == len(waits) {
+			u.logf("upload: finalize %s: mark ready: %v (gave up after %d attempts)", paste.Slug, err, attempt+1)
+			return
+		}
+		u.logf("upload: finalize %s: mark ready: %v (retrying)", paste.Slug, err)
+		time.Sleep(waits[attempt])
 	}
 }
