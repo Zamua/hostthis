@@ -23,7 +23,11 @@ out of scope for v1 - see "Non-goals" at the bottom.
 - It IS: dev-first. The mental model is `git push` for documents - your ssh
   key is your identity, every operation is one line in a terminal.
 - It IS NOT: a general file host. ZIPs, binaries, photos, videos belong
-  elsewhere.
+  elsewhere as uploads of their own. That bar is on what a single upload can
+  be, not on what a site may carry: a site's files are its own, and a site
+  that offers a download of its uploader's own app or installer (an APK,
+  for instance, even one split into parts the page reassembles) is a site
+  doing its job. No upload rule singles that out.
 - It IS NOT: a comment/collaboration platform.
 - It IS NOT: a transient blob host for opaque bytes.
 
