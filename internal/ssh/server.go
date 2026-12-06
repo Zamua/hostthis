@@ -541,7 +541,8 @@ func (s *Server) verbUpload(sess gossh.Session, owner domain.Owner, argv []strin
 	//
 	// The peek also waits for the body to start (or end) before admission, so
 	// a session that sends nothing holds no upload slot.
-	peeked := bufio.NewReaderSize(uploadBody(sess), 512)
+	paced := &pacedReader{r: uploadBody(sess), now: time.Now}
+	peeked := bufio.NewReaderSize(paced, 512)
 	head, _ := peeked.Peek(2)
 	isArchive := s.Deploy != nil && args.Type == "" && domain.HasGzipMagic(head)
 	// Admission precedes every read past that small buffer, so a queued upload
@@ -555,6 +556,7 @@ func (s *Server) verbUpload(sess gossh.Session, owner domain.Owner, argv []strin
 			return
 		}
 		defer release()
+		paced.arm(s.Uploads.Pace())
 	}
 	limited := io.LimitReader(peeked, int64(domain.HardRawByteCap)+1)
 
@@ -1425,6 +1427,10 @@ func emitServiceErr(sess gossh.Session, err error) {
 		var refused *domain.PodRefusedError
 		errors.As(err, &refused)
 		_, _ = fmt.Fprintln(sess.Stderr(), "hostthis: "+refused.Error())
+	case errors.As(err, new(*SlowUploadError)):
+		var slow *SlowUploadError
+		errors.As(err, &slow)
+		_, _ = fmt.Fprintln(sess.Stderr(), "hostthis: "+slow.Error())
 	default:
 		fmt.Fprintf(sess.Stderr(), "hostthis: %v\n", err)
 	}

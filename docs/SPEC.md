@@ -3457,6 +3457,15 @@ the encoders that produce them.
   The next upload from that network is refused at once: `hostthis: 4 uploads
   already running from this network; try again when one finishes` (exit 10).
   A session whose network is unknown is counted under its key only.
+- **Least pace.** Once admitted, an upload's client must keep its body
+  moving: at least 32 KiB for every minute the server spends waiting on it
+  (`HOSTTHIS_UPLOAD_MIN_BYTES_PER_MINUTE`, 0 turns it off). Only that waiting
+  counts, never time the server spends storing what arrived, so a busy store
+  slows no client into failure. An upload below the pace fails and frees its
+  slot: `hostthis: upload too slow: under 32768 bytes arrived in 1m0s; check
+  the connection and try again` (exit 1), and nothing is saved. A client
+  feeding a byte at a time therefore holds a slot for about a minute, not the
+  whole session.
 - **Waits, never rejects.** An upload beyond the limit waits in arrival order
   (FIFO). While it waits the server reads none of its body past those first
   bytes, so SSH flow control holds the rest on the client once the channel's
