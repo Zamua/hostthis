@@ -85,8 +85,8 @@ export class Identity {
   // current link, when the owner's link is another, so the pod a create stores
   // its bytes in is decided by the same commit that admits it.
   async reserve(body) {
-    if (typeof body.size !== "number" || body.size < 0) {
-      return Response.json({ error: "negative-size" }, { status: 400 });
+    if (!requireShape(body, { size: "uint" })) {
+      return Response.json({ error: "invalid-size" }, { status: 400 });
     }
     const generation = body.generation ?? "";
     if (!generation) {

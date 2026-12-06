@@ -28,8 +28,11 @@ export function runOp(self, entry, body, url) {
 // query when the path names none. Undefined for an op the table lacks.
 export function opOf(table, request) {
   const url = new URL(request.url);
-  return table[url.pathname.split("/").pop()] ?? table[url.searchParams.get("op")];
+  return own(table, url.pathname.split("/").pop()) ?? own(table, url.searchParams.get("op"));
 }
+
+// The table's own entry, never an inherited Object member.
+const own = (table, name) => (name !== null && Object.hasOwn(table, name) ? table[name] : undefined);
 
 export async function dispatch(self, table, request) {
   const url = new URL(request.url);
@@ -37,7 +40,14 @@ export async function dispatch(self, table, request) {
   if (!entry) {
     return null;
   }
-  return runOp(self, entry, entry.body ? await request.json() : undefined, url);
+  let body;
+  if (entry.body) {
+    body = await request.json().catch(() => undefined);
+    if (body === null || typeof body !== "object" || Array.isArray(body)) {
+      return Response.json({ error: "invalid-body" }, { status: 400 });
+    }
+  }
+  return runOp(self, entry, body, url);
 }
 
 // One cell-to-cell POST: the cell named id in namespace ns, addressed by the
