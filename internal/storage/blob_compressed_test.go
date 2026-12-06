@@ -5,6 +5,7 @@ import (
 	"context"
 	"errors"
 	"io"
+	"path/filepath"
 	"strings"
 	"testing"
 
@@ -171,5 +172,21 @@ func TestCompressedBlobStore_DeleteUpload(t *testing.T) {
 		if err := c.DeleteUpload(context.Background(), bad); err == nil {
 			t.Fatalf("DeleteUpload(%q) = nil, want a refusal", bad)
 		}
+	}
+}
+
+// Spill files go to the configured staging directory, not the OS temp dir.
+func TestCompressedBlobStore_SpillsInSpillDir(t *testing.T) {
+	c := NewCompressedBlobStore(newFakeDurable())
+	c.SpillDir = filepath.Join(t.TempDir(), "missing")
+	if _, err := c.StageEncoding(context.Background(), "k", strings.NewReader("x")); err == nil || !strings.Contains(err.Error(), "missing") {
+		t.Fatalf("StageEncoding with an absent SpillDir: %v, want an error naming it", err)
+	}
+	if _, err := c.OpenPack("k"); err == nil || !strings.Contains(err.Error(), "missing") {
+		t.Fatalf("OpenPack with an absent SpillDir: %v, want an error naming it", err)
+	}
+	c.SpillDir = t.TempDir()
+	if _, err := c.StageEncoding(context.Background(), "k", strings.NewReader("x")); err != nil {
+		t.Fatalf("StageEncoding: %v", err)
 	}
 }

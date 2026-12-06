@@ -20,10 +20,13 @@ type Client struct {
 	Base  string
 	Token string
 	HTTP  *http.Client
+	// SpillDir holds a body of unknown length while it is measured; "" is the
+	// OS temp dir.
+	SpillDir string
 }
 
 func (c *Client) Screen(ctx context.Context, req domain.ScreenRequest) (domain.ScreenVerdict, error) {
-	body, size, err := sized(req.Body)
+	body, size, err := sized(req.Body, c.SpillDir)
 	if err != nil {
 		return domain.ScreenVerdict{}, err
 	}
@@ -75,7 +78,7 @@ func (c *Client) Screen(ctx context.Context, req domain.ScreenRequest) (domain.S
 
 // sized gives the body a known length: a file by its size, anything else
 // spilled to a temporary file.
-func sized(r io.Reader) (io.Reader, int64, error) {
+func sized(r io.Reader, spillDir string) (io.Reader, int64, error) {
 	if f, ok := r.(*os.File); ok {
 		info, err := f.Stat()
 		if err != nil {
@@ -87,7 +90,7 @@ func sized(r io.Reader) (io.Reader, int64, error) {
 		}
 		return io.NopCloser(f), info.Size() - off, nil
 	}
-	spill, err := os.CreateTemp("", "hostthis-screen-body-*")
+	spill, err := os.CreateTemp(spillDir, "hostthis-screen-body-*")
 	if err != nil {
 		return nil, 0, err
 	}

@@ -378,7 +378,9 @@ func buildBlobStore(logger *log.Logger) (*storage.CompressedBlobStore, error) {
 		return nil, fmt.Errorf("HOSTTHIS_WORKER_PUT_BUDGET_BYTES / HOSTTHIS_WORKER_PUT_WAIT: %w", err)
 	}
 	logger.Printf("blobs: worker at %s (zstd-compressed at rest; put budget %d bytes, wait %s)", base, budget, wait)
-	return storage.NewCompressedBlobStore(gated), nil
+	blobs := storage.NewCompressedBlobStore(gated)
+	blobs.SpillDir = os.Getenv("HOSTTHIS_STAGING_DIR")
+	return blobs, nil
 }
 
 // buildCachePurger reads HOSTTHIS_CACHE_BACKEND and returns the configured
@@ -541,6 +543,8 @@ func buildScreenGate(logger *log.Logger) (*service.ScreenGate, error) {
 			Base:  base,
 			Token: os.Getenv("HOSTTHIS_SCREEN_TOKEN"),
 			HTTP:  &http.Client{Timeout: 25 * time.Second},
+			// Spills go where the upload's own staging files go.
+			SpillDir: os.Getenv("HOSTTHIS_STAGING_DIR"),
 		},
 		Exempt: exempt,
 		Logger: logger,
