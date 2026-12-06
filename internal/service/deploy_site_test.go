@@ -52,16 +52,17 @@ func ownerCharge(t *testing.T, owner string) int64 {
 	return int64(n)
 }
 
-// noSites asserts the owner has no site rows: the db is fresh, so any listed
-// site means a row was persisted.
-func noSites(t *testing.T, d *DeploySite, sites *storage.Sites, owner string) {
+// noSites asserts the owner has no rows: the db is fresh, so anything listed
+// means a failed deploy persisted one. A site is a paste of a directory kind,
+// so the paste listing is where it would show.
+func noSites(t *testing.T, owner string) {
 	t.Helper()
-	rows, err := sites.ListSitesByOwner(owner, d.Now().UTC())
+	rows, err := newRepo(t).ListByOwner(owner)
 	if err != nil {
-		t.Fatalf("list sites: %v", err)
+		t.Fatalf("list: %v", err)
 	}
 	if len(rows) != 0 {
-		t.Fatalf("site rows left behind: %v", rows)
+		t.Fatalf("rows left behind: %v", rows)
 	}
 }
 
@@ -416,7 +417,7 @@ func TestDeploySite_ChargesEveryStoredCopy(t *testing.T) {
 // 1 MiB per-identity cap.
 func TestGuard_DeployBombStoresNothing(t *testing.T) {
 	withSmallQuota(t, 1<<20)
-	d, sites, _, root := deployStack(t)
+	d, _, _, root := deployStack(t)
 	owner := "key:bomber"
 
 	arc := gzipTar(t, map[string]string{
@@ -427,7 +428,7 @@ func TestGuard_DeployBombStoresNothing(t *testing.T) {
 	if !errors.Is(err, ErrOverQuota) {
 		t.Fatalf("bomb deploy: got %v, want ErrOverQuota", err)
 	}
-	noSites(t, d, sites, owner)
+	noSites(t, owner)
 	assertNoObjects(t, root)
 
 	// Zero bytes charged: the abort never crossed the persistence boundary, so
@@ -448,7 +449,7 @@ func TestGuard_DeployBombStoresNothing(t *testing.T) {
 // all-or-nothing. One unsafe entry voids the whole deploy and persists no site
 // row, even though the archive also carries a valid index.html.
 func TestGuard_DeployTraversalStoresNothing(t *testing.T) {
-	d, sites, _, root := deployStack(t)
+	d, _, _, root := deployStack(t)
 	// Ordered so valid files are staged before the unsafe entry trips.
 	arc := gzipTarEntries(t, [][2]string{
 		{"index.html", "<h1>ok</h1>"},
@@ -459,7 +460,7 @@ func TestGuard_DeployTraversalStoresNothing(t *testing.T) {
 	if !errors.Is(err, domain.ErrUnsafeArchive) {
 		t.Fatalf("traversal deploy: got %v, want ErrUnsafeArchive", err)
 	}
-	noSites(t, d, sites, "key:test")
+	noSites(t, "key:test")
 	assertNoObjects(t, root)
 }
 
@@ -467,7 +468,7 @@ func TestGuard_DeployTraversalStoresNothing(t *testing.T) {
 // rejects with ErrTooManyFiles and persists no site row, through the full
 // service path (the domain test pins the cap in isolation).
 func TestGuard_DeployManifestSizeCapStoresNothing(t *testing.T) {
-	d, sites, _, root := deployStack(t)
+	d, _, _, root := deployStack(t)
 
 	// ~900-byte paths so the path-text total crosses MaxManifestBytes (1 MiB)
 	// well before MaxSiteFiles (5000), isolating the cap under test.
@@ -482,7 +483,7 @@ func TestGuard_DeployManifestSizeCapStoresNothing(t *testing.T) {
 	if !errors.Is(err, domain.ErrTooManyFiles) {
 		t.Fatalf("manifest cap deploy: got %v, want ErrTooManyFiles", err)
 	}
-	noSites(t, d, sites, "key:test")
+	noSites(t, "key:test")
 	assertNoObjects(t, root)
 }
 
@@ -613,7 +614,7 @@ func TestDeploySite_SlugCollisionDoesNotRestageArchive(t *testing.T) {
 		if _, err := d.Deploy(context.Background(), bytes.NewReader(gzipTar(t, files)), ownerOf("key:owner")); !errors.Is(err, ErrSlugTaken) {
 			t.Fatalf("deploy = %v, want ErrSlugTaken", err)
 		}
-		noSites(t, d, sites, "key:owner")
+		noSites(t, "key:owner")
 		assertNoObjects(t, root)
 	})
 }
@@ -643,7 +644,7 @@ func TestGuard_DeployArchiveCap(t *testing.T) {
 		"inflates to none": {append(emptyGzipMembers(t, 4096), arc...), 64 << 10, ErrSiteArchiveTooLarge},
 	} {
 		t.Run(name, func(t *testing.T) {
-			d, sites, _, root := deployStack(t)
+			d, _, _, root := deployStack(t)
 			d.MaxArchiveBytes = tc.limit
 			owner := "key:archive-cap"
 			_, err := d.Deploy(context.Background(), bytes.NewReader(tc.body), ownerOf(owner))
@@ -651,7 +652,7 @@ func TestGuard_DeployArchiveCap(t *testing.T) {
 				t.Fatalf("deploy: got %v, want %v", err, tc.want)
 			}
 			if tc.want != nil {
-				noSites(t, d, sites, owner)
+				noSites(t, owner)
 				assertNoObjects(t, root)
 			}
 		})

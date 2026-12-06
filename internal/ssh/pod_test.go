@@ -96,7 +96,6 @@ func startPodStack(t *testing.T, acp, register bool, storages ...string) *podSta
 	sites := storage.NewSites(repo)
 	deploy := service.NewDeploySite(sites, repo, blobUnit)
 	deploy.UploadIDs = pods.UploadID
-	upload.Archive = service.ArchiveAdapter{Deployer: deploy}
 	// The origin passes every request to the Worker with its Host intact, so
 	// the Worker answers it as the apex.
 	target, err := url.Parse(rt.URL)

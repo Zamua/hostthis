@@ -63,9 +63,9 @@ func main() {
 	}
 	abuse := abuselog.New(logger.Printf)
 
-	// Deliberately a file, not a /debug/pprof endpoint: a profiling handler on
-	// a public daemon is a disclosure and denial-of-service surface, and this
-	// answers the same question without listening anywhere.
+	// A CPU profile of the whole run, written to a file. The live /debug/pprof
+	// routes listen only on the private metrics port (below), never the
+	// public one.
 	if *cpuProfile != "" {
 		f, err := os.Create(*cpuProfile)
 		if err != nil {
@@ -117,9 +117,6 @@ func main() {
 	// quota as pastes.
 	deploySvc := service.NewDeploySite(siteRepo, pasteRepo, blobUnit)
 	deploySvc.Logger = logger
-	// Create dispatches the multi-file shape itself, so no transport forks on
-	// content (docs/SPEC.md "One paste, not two aggregates").
-	uploadSvc.Archive = service.ArchiveAdapter{Deployer: deploySvc}
 
 	// Linked owners' uploads store their bytes in their pod (docs/SPEC.md "Pod
 	// storage").

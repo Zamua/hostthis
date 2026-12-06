@@ -5,7 +5,6 @@
 package service
 
 import (
-	"bufio"
 	"context"
 	"errors"
 	"fmt"
@@ -54,9 +53,6 @@ type Upload struct {
 	// Sniff is the domain.MIMESniffer port. Overridable so a test can drive a
 	// branch without hunting for bytes that sniff a particular way.
 	Sniff domain.MIMESniffer
-	// Archive handles the multi-file shape. nil disables archive uploads, which
-	// is what a deploy with no site support wants.
-	Archive ArchiveDeployer
 	// StagingDir holds upload spill files; "" is the OS temp dir.
 	StagingDir string
 	// finalizeWG tracks this instance's in-flight background finalizers.
@@ -93,21 +89,6 @@ type Result struct {
 	OwnerBytes int64
 }
 
-// ArchiveDeployer is the multi-file half of an upload, injected so Create can
-// own the whole decision rather than leaving it to the transport.
-//
-// It is a PORT, not the concrete deploy service: upload does not import it, so
-// the two can be merged without a circular dependency and the transport keeps
-// one entry point either way (docs/SPEC.md "One paste, not two aggregates").
-type ArchiveDeployer interface {
-	Deploy(ctx context.Context, body io.Reader, owner domain.Owner) (Result, error)
-}
-
-// archivePeek is the buffered-reader size for the gzip-magic peek. Only 2
-// bytes are examined; the buffer just has to be large enough that the peek
-// cannot short-read.
-const archivePeek = 512
-
 // ErrOverQuota is returned when accepting the upload would push the identity's
 // total active COMPRESSED bytes above UserQuotaBytes. The number is derived
 // from the constant so the message cannot drift from the enforced limit.
@@ -142,19 +123,6 @@ func (u *Upload) Create(ctx context.Context, body io.Reader, owner domain.Owner,
 	if name != "" && !validName(name) {
 		return Result{}, ErrInvalidName
 	}
-	// A gzip-tar archive is the SAME paste at a different cardinality, so the
-	// decision is made here, once, rather than by each transport (docs/SPEC.md
-	// "One paste, not two aggregates"). It must precede staging, which consumes
-	// the stream; the peek is non-destructive.
-	if u.Archive != nil && typeHint == "" {
-		peeked := bufio.NewReaderSize(body, archivePeek)
-		head, _ := peeked.Peek(2)
-		if domain.HasGzipMagic(head) {
-			return u.Archive.Deploy(ctx, peeked, owner)
-		}
-		body = peeked
-	}
-
 	staged, err := streamUpload(body, u.StagingDir)
 	// Freed here EXCEPT where ownership transfers to the finalize goroutine,
 	// which discards it itself once the background write is done.
@@ -179,9 +147,9 @@ func (u *Upload) Create(ctx context.Context, body io.Reader, owner domain.Owner,
 	if err != nil {
 		return Result{}, err
 	}
-	// Reaching here with an archive means the peek above did not catch it -
-	// only possible when no ArchiveDeployer is wired. Persisting the raw gzip
-	// as a single document would skip every untar guard.
+	// Archives go to DeploySite, which the transport picks before calling
+	// Create. Persisting a raw gzip as a single document would skip every
+	// untar guard.
 	if kind == domain.KindSite {
 		return Result{}, domain.ErrUnsupportedKind
 	}

@@ -60,19 +60,19 @@ func TestParseOutputFormat(t *testing.T) {
 }
 
 // listOutput renders the list verb for the given rows.
-func listOutput(t *testing.T, format outputFormat, pastes []domain.Paste, sites []domain.Site) (string, string) {
+func listOutput(t *testing.T, format outputFormat, pastes []domain.Paste) (string, string) {
 	t.Helper()
 	var stdout, stderr bytes.Buffer
-	if err := writeList(&stdout, &stderr, format, newListView(pastes, sites)); err != nil {
+	if err := writeList(&stdout, &stderr, format, newListView(pastes)); err != nil {
 		t.Fatalf("writeList: %v", err)
 	}
 	return stdout.String(), stderr.String()
 }
 
 // listJSON is the list verb's -o json array, one object per row.
-func listJSON(t *testing.T, pastes []domain.Paste, sites []domain.Site) []map[string]any {
+func listJSON(t *testing.T, pastes []domain.Paste) []map[string]any {
 	t.Helper()
-	out, _ := listOutput(t, formatJSON, pastes, sites)
+	out, _ := listOutput(t, formatJSON, pastes)
 	var rows []map[string]any
 	if err := json.Unmarshal([]byte(out), &rows); err != nil {
 		t.Fatalf("list json %q: %v", out, err)
@@ -91,42 +91,33 @@ func TestListJSONRow(t *testing.T) {
 	cases := []struct {
 		name  string
 		paste *domain.Paste
-		site  *domain.Site
 		want  map[string]any
 	}{
 		{"unnamed paste keeps empty name, not the table dash",
-			&domain.Paste{Slug: "abc12345", Kind: "html"}, nil,
+			&domain.Paste{Slug: "abc12345", Kind: "html"},
 			map[string]any{"name": "", "kind": "html", "size_bytes": 0.0, "served_size_bytes": 0.0, "served_version": 0.0, "latest_version": 0.0, "pinned_version": 0.0}},
 		{"unpinned serves latest",
-			&domain.Paste{Slug: "s", Kind: "html", LatestVersion: 5, Size: 7}, nil,
+			&domain.Paste{Slug: "s", Kind: "html", LatestVersion: 5, Size: 7},
 			map[string]any{"kind": "html", "size_bytes": 7.0, "served_size_bytes": 7.0, "served_version": 5.0, "latest_version": 5.0, "pinned_version": 0.0}},
 		{"pinned serves the pin",
-			&domain.Paste{Slug: "s", Kind: "html", PinnedVersion: 3, LatestVersion: 5, Size: 7}, nil,
+			&domain.Paste{Slug: "s", Kind: "html", PinnedVersion: 3, LatestVersion: 5, Size: 7},
 			map[string]any{"size_bytes": 7.0, "served_version": 3.0, "latest_version": 5.0, "pinned_version": 3.0}},
 		{"multi-version paste is charged every live version",
-			&domain.Paste{Slug: "p", Kind: "html", Size: 14266, StoredBytes: 40890, LatestVersion: 3}, nil,
+			&domain.Paste{Slug: "p", Kind: "html", Size: 14266, StoredBytes: 40890, LatestVersion: 3},
 			map[string]any{"size_bytes": 40890.0, "served_size_bytes": 14266.0, "served_version": 3.0}},
 		{"absent stored total falls back to the served size, never zero",
-			&domain.Paste{Slug: "p", Kind: "html", Size: 777, LatestVersion: 1}, nil,
+			&domain.Paste{Slug: "p", Kind: "html", Size: 777, LatestVersion: 1},
 			map[string]any{"size_bytes": 777.0, "served_size_bytes": 777.0}},
-		{"site is charged StoredBytes, not the manifest total, with null versions",
-			nil, &domain.Site{Slug: "sitezzz1", Kind: domain.KindSite, Manifest: man, StoredBytes: 1500},
-			map[string]any{"kind": "site", "size_bytes": 1500.0, "served_size_bytes": nil, "served_version": nil, "latest_version": nil, "pinned_version": nil}},
+		{"a site is charged its stored total, not the manifest total",
+			&domain.Paste{Slug: "sitezzz1", Kind: domain.KindSite, Manifest: man, Size: 4000, StoredBytes: 1500, LatestVersion: 1},
+			map[string]any{"kind": "site", "size_bytes": 1500.0}},
 		{"a knowledge base lists under its own kind, not as a site",
-			nil, &domain.Site{Slug: "kbasezz1", Kind: domain.KindKnowledgeBase, Manifest: man, StoredBytes: 900},
+			&domain.Paste{Slug: "kbasezz1", Kind: domain.KindKnowledgeBase, Manifest: man, Size: 4000, StoredBytes: 900, LatestVersion: 1},
 			map[string]any{"kind": "knowledgebase", "size_bytes": 900.0}},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			var pastes []domain.Paste
-			var sites []domain.Site
-			if tc.paste != nil {
-				pastes = append(pastes, *tc.paste)
-			}
-			if tc.site != nil {
-				sites = append(sites, *tc.site)
-			}
-			rows := listJSON(t, pastes, sites)
+			rows := listJSON(t, []domain.Paste{*tc.paste})
 			if len(rows) != 1 {
 				t.Fatalf("rows = %v, want one", rows)
 			}
@@ -142,10 +133,10 @@ func TestListJSONRow(t *testing.T) {
 
 // An empty list is [] in json mode and one stderr line in table mode.
 func TestListEmpty(t *testing.T) {
-	if out, errOut := listOutput(t, formatJSON, nil, nil); strings.TrimSpace(out) != "[]" || errOut != "" {
+	if out, errOut := listOutput(t, formatJSON, nil); strings.TrimSpace(out) != "[]" || errOut != "" {
 		t.Fatalf("json = (%q, %q), want [] and no stderr", out, errOut)
 	}
-	if out, errOut := listOutput(t, formatTable, nil, nil); out != "" || errOut != "no active pastes\n" {
+	if out, errOut := listOutput(t, formatTable, nil); out != "" || errOut != "no active pastes\n" {
 		t.Fatalf("table = (%q, %q)", out, errOut)
 	}
 }
@@ -156,10 +147,10 @@ func TestListTableMultiVersionNote(t *testing.T) {
 	const note = "SIZE counts every live version"
 	single := domain.Paste{Slug: "single12", Kind: "html", Size: 500, StoredBytes: 500, LatestVersion: 1}
 	multi := domain.Paste{Slug: "multi123", Kind: "html", Size: 500, StoredBytes: 1500, LatestVersion: 3}
-	if _, errOut := listOutput(t, formatTable, []domain.Paste{single}, nil); strings.Contains(errOut, note) {
+	if _, errOut := listOutput(t, formatTable, []domain.Paste{single}); strings.Contains(errOut, note) {
 		t.Fatalf("single-version list carries the note: %q", errOut)
 	}
-	if _, errOut := listOutput(t, formatTable, []domain.Paste{single, multi}, nil); !strings.Contains(errOut, note) {
+	if _, errOut := listOutput(t, formatTable, []domain.Paste{single, multi}); !strings.Contains(errOut, note) {
 		t.Fatalf("multi-version list lacks the note: %q", errOut)
 	}
 }

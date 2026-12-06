@@ -63,16 +63,7 @@ func TestArtifactSites_InsertGetAndList(t *testing.T) {
 		t.Fatalf("round trip = %+v", got)
 	}
 
-	// The site listing reports LEGACY rows only: a paste-backed directory
-	// is already in the paste listing the caller concatenates this onto, so
-	// returning it here too would show it twice.
-	listed, err := sites.ListSitesByOwner(s.Identity.String(), fixedNow)
-	if err != nil {
-		t.Fatalf("list: %v", err)
-	}
-	if len(listed) != 0 {
-		t.Fatalf("list = %+v, want empty: the paste listing already carries it", listed)
-	}
+	// A directory lists as a paste of a site kind.
 	arts, err := repo.ListByOwner(s.Identity.String())
 	if err != nil {
 		t.Fatalf("paste list: %v", err)

@@ -61,7 +61,7 @@ type Paste struct {
 // initial upload; each `update` or redeploy writes a new row with ver_num+1.
 // The manifest is what makes ONE paste type enough for both a document (one
 // entry at Root) and a directory (N entries); nothing downstream distinguishes
-// them (docs/SPEC.md "One paste, not two aggregates"). Kind/Size describe the
+// them (docs/SPEC.md "One artifact, not two aggregates"). Kind/Size describe the
 // ROOT entry.
 //
 // Deleted=true is a tombstone: the row stays so version numbers are never

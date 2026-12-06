@@ -21,12 +21,9 @@ type Site struct {
 	Manifest Manifest // path -> object key + size + content-type
 	// Base is the version a redeploy was computed against; zero shares
 	// nothing (docs/SPEC.md "Redeploy reuse").
-	Base int
-	// StoredBytes is what the quota charged for this site. Zero on a Site that
-	// has not been read from storage.
-	StoredBytes int
-	CreatedAt   time.Time
-	UpdatedAt   time.Time
+	Base      int
+	CreatedAt time.Time
+	UpdatedAt time.Time
 }
 
 // ManifestEntry is one file in a site. ContentType is a function of the

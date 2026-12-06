@@ -1,8 +1,8 @@
 package domain
 
 // Allowance is an identity's quota position: how much it may hold, and how much
-// it already does. Constructed per check, since Used is derived by scanning the
-// enumeration indexes rather than stored.
+// it already does. Constructed per check from the charged total the metadata
+// store keeps for the owner.
 type Allowance struct {
 	// Cap is the ceiling in bytes. Zero or negative means unlimited.
 	Cap int64

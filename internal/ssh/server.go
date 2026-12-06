@@ -692,14 +692,8 @@ func (s *Server) warnQuotaAt(sess gossh.Session, owner domain.Owner, used, quota
 	if err != nil {
 		return
 	}
-	var sites []domain.Site
-	if s.Deploy != nil {
-		if sites, err = s.Deploy.ListSites(owner); err != nil {
-			return
-		}
-	}
 	var largest listItemView
-	for _, it := range newListView(pastes, sites) {
+	for _, it := range newListView(pastes) {
 		if it.SizeBytes > largest.SizeBytes {
 			largest = it
 		}
@@ -724,18 +718,7 @@ func (s *Server) verbList(sess gossh.Session, owner domain.Owner, argv []string)
 		emitServiceErr(sess, err)
 		return
 	}
-	// Sites count against the same quota as pastes, so `list` must show them or
-	// the quota is invisible and unfreeable. A nil Deploy means static-site
-	// hosting is disabled.
-	var sites []domain.Site
-	if s.Deploy != nil {
-		sites, err = s.Deploy.ListSites(owner)
-		if err != nil {
-			emitServiceErr(sess, err)
-			return
-		}
-	}
-	if err := writeList(sess, sess.Stderr(), format, newListView(pastes, sites)); err != nil {
+	if err := writeList(sess, sess.Stderr(), format, newListView(pastes)); err != nil {
 		emitServiceErr(sess, err)
 		return
 	}

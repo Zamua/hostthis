@@ -146,31 +146,13 @@ func newPasteListItem(p domain.Paste) listItemView {
 	}
 }
 
-// newSiteListItem maps a domain.Site to a list item under the directory's OWN
-// kind, so a knowledge base is not reported as a site. A directory carries no
-// label; SizeBytes is what the quota charged, so a list sums to the figure
-// whoami reports.
-func newSiteListItem(s domain.Site) listItemView {
-	return listItemView{
-		updatedAt: s.UpdatedAt,
-		Slug:      string(s.Slug),
-		Name:      "",
-		SizeBytes: s.StoredBytes,
-		Kind:      string(s.Kind),
-		// version fields nil: this path carries no version timeline
-	}
-}
-
-// newListView merges pastes + sites into one slice, most recently updated
-// first. Guaranteed non-nil so json renders `[]` rather than `null` when the
+// newListView lists the owner's pastes (sites included: a site is a paste of
+// a directory kind), most recently updated first. Guaranteed non-nil so json renders `[]` rather than `null` when the
 // owner has nothing.
-func newListView(pastes []domain.Paste, sites []domain.Site) []listItemView {
-	views := make([]listItemView, 0, len(pastes)+len(sites))
+func newListView(pastes []domain.Paste) []listItemView {
+	views := make([]listItemView, 0, len(pastes))
 	for _, p := range pastes {
 		views = append(views, newPasteListItem(p))
-	}
-	for _, s := range sites {
-		views = append(views, newSiteListItem(s))
 	}
 	sort.SliceStable(views, func(i, j int) bool {
 		return views[i].updatedAt.After(views[j].updatedAt)

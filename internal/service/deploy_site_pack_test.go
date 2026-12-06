@@ -92,7 +92,7 @@ func TestDeploySite_PackWriteFailureFailsDeploy(t *testing.T) {
 	if _, err := d.Deploy(context.Background(), bytes.NewReader(arc), ownerOf("key:packfail")); err == nil {
 		t.Fatal("deploy with a failing pack write succeeded")
 	}
-	noSites(t, d, sites, "key:packfail")
+	noSites(t, "key:packfail")
 	if len(raw.deleted) == 0 {
 		t.Fatal("failed deploy did not delete its upload")
 	}
