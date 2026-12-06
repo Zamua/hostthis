@@ -1211,8 +1211,10 @@ assets/
   absolute path or one holding `.`, `..`, an empty segment or a backslash. An
   invalid file refuses the whole deploy, with an error naming the line.
 - **Effect.** A file whose path starts with a listed prefix is served with
-  `Cache-Control: public, max-age=31536000, immutable`. Everything else is
-  unchanged, as are the misses: a route-shaped miss under a prefix serves the
+  `Cache-Control: public, max-age=31536000, immutable`, unless it is an HTML
+  or XHTML page: a held page would be out of reach of every later redeploy or
+  takedown, so a page is never immutable. Everything else is unchanged, as are
+  the misses: a route-shaped miss under a prefix serves the
   root `index.html` with its usual posture, and a 404 stays a 404.
 - **The owner's promise.** A browser that holds such a file does not ask again
   for a year, so a redeploy, delete or quarantine does not reach that copy. A
@@ -1220,7 +1222,8 @@ assets/
 - **Per deploy.** The file is read from each archive and never stored or
   served, so it is not in `have`'s answer: a redeploy that omits it declares
   nothing, whatever its keep list carries. It is read only from the directory
-  that becomes the site root, and ignored anywhere else. A knowledge base has
+  that becomes the site root; one anywhere else is dropped unread or ignored,
+  and none is ever published. A knowledge base has
   no immutable files.
 
 ### Byte-identical validation harness

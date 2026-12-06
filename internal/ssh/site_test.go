@@ -21,6 +21,43 @@ import (
 
 const siteIndex = "<!doctype html><h1>home</h1>"
 
+// docs/SPEC.md "Immutable paths", from the upload to the header the Worker
+// serves.
+func TestSite_ImmutablePaths(t *testing.T) {
+	s := startStack(t, withSites())
+	stdout, stderr, exit := s.run("", makeSiteArchive(t, map[string]string{
+		"dist/index.html":          siteIndex,
+		"dist/assets/x.js":         "console.log('x')",
+		"dist/assets/page.html":    "<h1>page</h1>",
+		"dist/.hostthis-immutable": "assets/\n",
+	}))
+	if exit != 0 {
+		t.Fatalf("deploy exit %d: stderr %q", exit, stderr)
+	}
+	base := strings.TrimSpace(stdout)
+	for _, c := range []struct {
+		path  string
+		code  int
+		cache string
+	}{
+		{"/assets/x.js", 200, "public, max-age=31536000, immutable"},
+		{"/", 200, "public, no-cache"},
+		{"/assets/page.html", 200, "public, no-cache"},
+	} {
+		resp, _ := httpGet(t, base+c.path)
+		if resp.StatusCode != c.code {
+			t.Errorf("GET %s: code %d, want %d", c.path, resp.StatusCode, c.code)
+		}
+		if got := resp.Header.Get("Cache-Control"); got != c.cache {
+			t.Errorf("GET %s: Cache-Control %q, want %q", c.path, got, c.cache)
+		}
+	}
+	// The list is not published: its path falls back to the index as any miss.
+	if _, body := getBody(t, base+"/.hostthis-immutable"); body != siteIndex {
+		t.Errorf("GET /.hostthis-immutable: %q, want the root index", body)
+	}
+}
+
 // A gzip-tar piped with no verb and no flag deploys a site; a plain file on
 // the same server is still a paste. Site files serve with their content-type
 // and the sandbox headers, route-shaped misses fall back to the root index,

@@ -59,11 +59,13 @@ func ParseImmutableList(r io.Reader) ([]string, error) {
 
 // ApplyImmutable marks the files under the declared prefixes and clears every
 // other mark, such as one carried over from the base version. Only a site has
-// immutable files. Call once the manifest holds every file.
+// immutable files, and a page is never one: a held copy of it would be out of
+// reach of every later redeploy or takedown. Call once the manifest holds every file.
 func (m Manifest) ApplyImmutable() {
 	site := m.ArchiveKind() == KindSite
 	for p, e := range m.Files {
-		e.Immutable = site && slices.ContainsFunc(m.ImmutablePrefixes, func(prefix string) bool {
+		page := strings.HasPrefix(e.ContentType, "text/html") || strings.HasPrefix(e.ContentType, "application/xhtml+xml")
+		e.Immutable = site && !page && slices.ContainsFunc(m.ImmutablePrefixes, func(prefix string) bool {
 			return strings.HasPrefix(p, prefix)
 		})
 		m.Files[p] = e

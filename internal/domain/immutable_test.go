@@ -28,9 +28,10 @@ func TestApplyImmutable(t *testing.T) {
 	man.Add("index.html", ManifestEntry{Immutable: true}) // carried from a base
 	man.Add("assets/a.js", ManifestEntry{})
 	man.Add("assetsx/b.js", ManifestEntry{})
+	man.Add("assets/page.html", ManifestEntry{ContentType: "text/html; charset=utf-8"})
 	man.ImmutablePrefixes = []string{"assets/"}
 	man.ApplyImmutable()
-	for p, want := range map[string]bool{"index.html": false, "assets/a.js": true, "assetsx/b.js": false} {
+	for p, want := range map[string]bool{"index.html": false, "assets/a.js": true, "assetsx/b.js": false, "assets/page.html": false} {
 		if man.Files[p].Immutable != want {
 			t.Errorf("%s: immutable = %v, want %v", p, !want, want)
 		}
