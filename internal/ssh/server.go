@@ -551,7 +551,7 @@ func (s *Server) verbUpload(sess gossh.Session, owner domain.Owner, argv []strin
 		release, err := s.Uploads.AcquireFrom(sess.Context(), owner, uploadNetwork(sess))
 		if err != nil {
 			if sess.Context().Err() == nil {
-				emitServiceErr(sess, err)
+				s.emitServiceErr(sess, err)
 			}
 			return
 		}
@@ -576,7 +576,7 @@ func (s *Server) verbUpload(sess gossh.Session, owner domain.Owner, argv []strin
 		if err != nil {
 			// Through emitServiceErr like every other verb, so a foreign slug
 			// reports the same not-found text `get` and `delete` do.
-			emitServiceErr(sess, err)
+			s.emitServiceErr(sess, err)
 			return
 		}
 		if args.Name != "" {
@@ -584,7 +584,7 @@ func (s *Server) verbUpload(sess gossh.Session, owner domain.Owner, argv []strin
 			// paste kept its old one, so announcing the save hides half of what
 			// the command was asked to do.
 			if err := s.Manage.Rename(slug, owner, args.Name); err != nil {
-				emitServiceErr(sess, err)
+				s.emitServiceErr(sess, err)
 				return
 			}
 		}
@@ -613,7 +613,7 @@ func (s *Server) verbUpload(sess gossh.Session, owner domain.Owner, argv []strin
 
 	res, err := s.Upload.Create(sess.Context(), limited, owner, args.Name, args.Type)
 	if err != nil {
-		emitServiceErr(sess, err)
+		s.emitServiceErr(sess, err)
 		return
 	}
 	if res.Paste.Name != "" {
@@ -636,7 +636,7 @@ func (s *Server) verbUpload(sess gossh.Session, owner domain.Owner, argv []strin
 // ownership. Sites have no name field, so --name is ignored.
 func (s *Server) emitSite(sess gossh.Session, owner domain.Owner, res service.SiteResult, err error) {
 	if err != nil {
-		emitServiceErr(sess, err)
+		s.emitServiceErr(sess, err)
 		return
 	}
 	// The archive's shape is what the deploy landed as, so the line names it:
@@ -715,11 +715,11 @@ func (s *Server) verbList(sess gossh.Session, owner domain.Owner, argv []string)
 	}
 	pastes, err := s.Manage.List(owner)
 	if err != nil {
-		emitServiceErr(sess, err)
+		s.emitServiceErr(sess, err)
 		return
 	}
 	if err := writeList(sess, sess.Stderr(), format, newListView(pastes)); err != nil {
-		emitServiceErr(sess, err)
+		s.emitServiceErr(sess, err)
 		return
 	}
 	_ = sess.Exit(ExitOK)
@@ -770,7 +770,7 @@ func (s *Server) verbGet(sess gossh.Session, owner domain.Owner, argv []string) 
 	}
 	_, rc, err := s.Manage.Show(slug, owner)
 	if err != nil {
-		emitServiceErr(sess, err)
+		s.emitServiceErr(sess, err)
 		return
 	}
 	defer rc.Close() //nolint:errcheck
@@ -840,7 +840,7 @@ func (s *Server) verbRename(sess gossh.Session, owner domain.Owner, argv []strin
 	// path since an empty-string argument cannot survive that join either.
 	name := strings.Join(argv[1:], " ")
 	if err := s.Manage.Rename(slug, owner, name); err != nil {
-		emitServiceErr(sess, err)
+		s.emitServiceErr(sess, err)
 		return
 	}
 	if name == "" {
@@ -883,7 +883,7 @@ func (s *Server) verbDelete(sess gossh.Session, owner domain.Owner, argv []strin
 			}
 		}
 		if err != nil {
-			emitServiceErr(sess, err)
+			s.emitServiceErr(sess, err)
 			return
 		}
 		fmt.Fprintln(sess.Stderr(), "deleted.")
@@ -922,7 +922,7 @@ func (s *Server) verbDelete(sess gossh.Session, owner domain.Owner, argv []strin
 			fmt.Fprintf(sess.Stderr(), "hostthis: v%d is currently served. pin a different version first (or `unpin` if pinning was active)\n", verNum)
 			_ = sess.Exit(ExitUsage)
 		default:
-			emitServiceErr(sess, err)
+			s.emitServiceErr(sess, err)
 		}
 		return
 	default:
@@ -970,7 +970,7 @@ func (s *Server) deleteVersions(sess gossh.Session, owner domain.Owner, slug dom
 	res, err := s.Manage.DeleteVersions(slug, owner, pick, dryRun)
 	if dryRun {
 		if err != nil {
-			emitServiceErr(sess, err)
+			s.emitServiceErr(sess, err)
 			return
 		}
 		size := 0
@@ -990,7 +990,7 @@ func (s *Server) deleteVersions(sess gossh.Session, owner domain.Owner, slug dom
 		_, _ = fmt.Fprintf(sess.Stderr(), "deleted %d version(s). freed %s.\n", len(res.Deleted), humanBytes(res.FreedBytes))
 	}
 	if err != nil {
-		emitServiceErr(sess, err)
+		s.emitServiceErr(sess, err)
 		return
 	}
 	_ = sess.Exit(ExitOK)
@@ -1021,17 +1021,17 @@ func (s *Server) verbHave(sess gossh.Session, owner domain.Owner, argv []string)
 		return
 	}
 	if s.Deploy == nil {
-		emitServiceErr(sess, service.ErrNotFound)
+		s.emitServiceErr(sess, service.ErrNotFound)
 		return
 	}
 	held, err := s.Deploy.Have(slug, owner)
 	if err != nil {
-		emitServiceErr(sess, err)
+		s.emitServiceErr(sess, err)
 		return
 	}
 	if format == formatJSON {
 		if err := writeJSON(sess, haveView{Base: held.Base, Files: held.Files}); err != nil {
-			emitServiceErr(sess, err)
+			s.emitServiceErr(sess, err)
 			return
 		}
 		_ = sess.Exit(ExitOK)
@@ -1059,7 +1059,7 @@ func (s *Server) verbVersions(sess gossh.Session, owner domain.Owner, argv []str
 	}
 	vers, err := s.Manage.Versions(slug, owner)
 	if err != nil {
-		emitServiceErr(sess, err)
+		s.emitServiceErr(sess, err)
 		return
 	}
 	// Guard a caller that left Pastes nil: the render still works, minus the
@@ -1087,7 +1087,7 @@ func (s *Server) verbVersions(sess gossh.Session, owner domain.Owner, argv []str
 		// json mode: stdout carries only the object; the pin footer (normally
 		// on stderr) folds into the document.
 		if err := writeJSON(sess, newVersionsView(string(slug), p, vers, servedVer, now)); err != nil {
-			emitServiceErr(sess, err)
+			s.emitServiceErr(sess, err)
 			return
 		}
 		_ = sess.Exit(ExitOK)
@@ -1128,7 +1128,7 @@ func (s *Server) verbUnpin(sess gossh.Session, owner domain.Owner, argv []string
 		return
 	}
 	if err := s.Manage.Unpin(slug, owner); err != nil {
-		emitServiceErr(sess, err)
+		s.emitServiceErr(sess, err)
 		return
 	}
 	fmt.Fprintln(sess.Stderr(), "unpinned. URL now serves the latest version.")
@@ -1152,7 +1152,7 @@ func (s *Server) verbPin(sess gossh.Session, owner domain.Owner, argv []string) 
 	}
 	ver, err := s.Manage.Pin(slug, owner, verNum)
 	if err != nil {
-		emitServiceErr(sess, err)
+		s.emitServiceErr(sess, err)
 		return
 	}
 	fmt.Fprintf(sess.Stderr(), "pinned v%d.\n", ver.VerNum)
@@ -1170,13 +1170,13 @@ func (s *Server) verbWhoami(sess gossh.Session, owner domain.Owner, argv []strin
 	subnet := domain.SubnetOf(remoteIP(sess))
 	info, err := s.Manage.Whoami(owner, subnet)
 	if err != nil {
-		emitServiceErr(sess, err)
+		s.emitServiceErr(sess, err)
 		return
 	}
 
 	if format == formatJSON {
 		if err := writeJSON(sess, newWhoamiView(info)); err != nil {
-			emitServiceErr(sess, err)
+			s.emitServiceErr(sess, err)
 			return
 		}
 		_ = sess.Exit(ExitOK)
@@ -1380,7 +1380,7 @@ func emitUsageErr(sess gossh.Session, err error) {
 	_ = sess.Exit(ExitUsage)
 }
 
-func emitServiceErr(sess gossh.Session, err error) {
+func (s *Server) emitServiceErr(sess gossh.Session, err error) {
 	switch {
 	case errors.Is(err, service.ErrNotFound):
 		fmt.Fprintln(sess.Stderr(), "hostthis: not found")
@@ -1414,10 +1414,55 @@ func emitServiceErr(sess gossh.Session, err error) {
 		var slow *SlowUploadError
 		errors.As(err, &slow)
 		_, _ = fmt.Fprintln(sess.Stderr(), "hostthis: "+slow.Error())
+	case isUserError(err):
+		_, _ = fmt.Fprintln(sess.Stderr(), "hostthis: "+err.Error())
 	default:
-		fmt.Fprintf(sess.Stderr(), "hostthis: %v\n", err)
+		// An internal failure's text can name internal endpoints, so it goes to
+		// the log under a short reference the user can quote instead.
+		ref := errorRef()
+		s.Logger.Printf("ssh: internal error ref=%s: %v", ref, err)
+		_, _ = fmt.Fprintf(sess.Stderr(), "hostthis: internal error (ref %s); try again shortly\n", ref)
 	}
 	_ = sess.Exit(exitForServiceErr(err))
+}
+
+// userErrors are the service and domain errors whose text is written for the
+// person at the terminal. Any error outside them is internal.
+var userErrors = []error{
+	service.ErrSlugTaken, service.ErrOverQuota, service.ErrRawTooLarge,
+	service.ErrCompressedTooLarge, service.ErrEmptyUpload, service.ErrEmptySite,
+	service.ErrSiteArchiveTooLarge, service.ErrSybilRateLimit,
+	service.ErrVersionAlreadyDeleted, service.ErrVersionCurrentlyServed,
+	service.ErrVersionOutOfRange,
+	domain.ErrSlugTaken, domain.ErrOverUserQuota, domain.ErrRoomDataFull,
+	domain.ErrAppRoomsFull, domain.ErrVersionCurrentlyServed, domain.ErrArchiveTooLarge,
+	domain.ErrTooManyNewKeys, domain.ErrSlugEmpty, domain.ErrSlugWrongLength,
+	domain.ErrSlugBadAlphabet, domain.ErrRoomIDEmpty, domain.ErrRoomIDMalformed,
+	domain.ErrRoomKeyEmpty, domain.ErrRoomKeyTooLong, domain.ErrRoomKeyNotUTF8,
+	domain.ErrRoomKeyReserved, domain.ErrRoomValueNotText, domain.ErrRoomRemovalIncomplete,
+	domain.ErrPushInvalid, domain.ErrPushFull, domain.ErrPushRateLimited,
+	domain.ErrBadKeepList, domain.ErrNoOwner,
+}
+
+func isUserError(err error) bool {
+	for _, u := range userErrors {
+		if errors.Is(err, u) {
+			return true
+		}
+	}
+	return errors.As(err, new(*service.RefusedError)) ||
+		errors.As(err, new(*domain.PodMovedError)) ||
+		errors.As(err, new(*roomsUsageError)) ||
+		errors.As(err, new(*OwnerUploadsError)) ||
+		errors.As(err, new(*NetworkUploadsError))
+}
+
+// errorRef is a short random tag tying a user's generic error line to the
+// logged detail.
+func errorRef() string {
+	var b [4]byte
+	_, _ = rand.Read(b[:])
+	return hex.EncodeToString(b[:])
 }
 
 // exitForServiceErr maps a service-layer error to its exit code. There is no

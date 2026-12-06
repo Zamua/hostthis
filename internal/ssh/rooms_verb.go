@@ -52,18 +52,18 @@ func (s *Server) verbRooms(sess gossh.Session, owner domain.Owner, argv []string
 		return
 	}
 	if s.AppRooms == nil {
-		emitServiceErr(sess, service.ErrNotFound)
+		s.emitServiceErr(sess, service.ErrNotFound)
 		return
 	}
 	switch {
 	case len(rest) == 1:
 		rooms, err := s.AppRooms.List(slug, owner)
 		if err != nil {
-			emitServiceErr(sess, err)
+			s.emitServiceErr(sess, err)
 			return
 		}
 		if err := writeRooms(sess, sess.Stderr(), format, rooms); err != nil {
-			emitServiceErr(sess, err)
+			s.emitServiceErr(sess, err)
 			return
 		}
 	case rest[1] == "rm" && len(rest) > 2:
@@ -78,7 +78,7 @@ func (s *Server) verbRooms(sess gossh.Session, owner domain.Owner, argv []string
 			err = werr
 		}
 		if err != nil {
-			emitServiceErr(sess, err)
+			s.emitServiceErr(sess, err)
 			return
 		}
 	default:

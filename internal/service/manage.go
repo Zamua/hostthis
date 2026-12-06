@@ -294,6 +294,9 @@ type DeleteVersionResult struct {
 // tombstone. The caller chooses soft success or hard error.
 var ErrVersionAlreadyDeleted = errors.New("service: version already deleted")
 
+// ErrVersionOutOfRange is a version number below 1.
+var ErrVersionOutOfRange = errors.New("version must be >= 1")
+
 // ErrVersionCurrentlyServed is returned when the target version is the one the
 // URL serves. Freeing it requires `pin` to a different version, or `unpin`.
 var ErrVersionCurrentlyServed = errors.New("service: version is currently served by the URL; pin a different version first")
@@ -313,7 +316,7 @@ func (m *Manage) DeleteVersion(slug domain.Slug, owner domain.Owner, verNum int)
 		return DeleteVersionResult{}, err
 	}
 	if verNum < 1 {
-		return DeleteVersionResult{}, fmt.Errorf("version must be >= 1")
+		return DeleteVersionResult{}, ErrVersionOutOfRange
 	}
 	target, err := m.Repo.GetVersion(slug, verNum)
 	if err != nil {
@@ -357,7 +360,7 @@ func (m *Manage) Pin(slug domain.Slug, owner domain.Owner, verNum int) (domain.V
 		return domain.Version{}, err
 	}
 	if verNum < 1 {
-		return domain.Version{}, fmt.Errorf("version must be >= 1; use `unpin` to clear")
+		return domain.Version{}, fmt.Errorf("%w; use `unpin` to clear", ErrVersionOutOfRange)
 	}
 	ver, err := m.Repo.GetVersion(slug, verNum)
 	if err != nil {
