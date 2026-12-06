@@ -39,7 +39,26 @@ jobs:
       - name: go fix (modernize check)
         run: make fix-check
 
+      # TestPodStorageAgainstCSS skips without HOSTTHIS_TEST_CSS, so the pod
+      # flow gets a real Community Solid Server here rather than running nowhere.
+      - name: start a Community Solid Server
+        run: |
+          # Host networking on one port: CSS fetches its own issuer metadata
+          # at the base URL when it verifies a token, so the URL clients use
+          # must resolve inside the container too.
+          docker run -d --name css --network host \
+            solidproject/community-server:7.3.1@sha256:93a1c84f40c8e6091cf4a845f9ed1929db95b416783530c9c0ac86f998f8ea84 \
+            -p 3555 -b http://localhost:3555/
+          for _ in $(seq 60); do
+            curl -sf http://localhost:3555/.account/ >/dev/null && exit 0
+            sleep 1
+          done
+          docker logs css
+          exit 1
+
       - name: test
+        env:
+          HOSTTHIS_TEST_CSS: http://localhost:3555/
         run: make test
 
   # zd.wasm is committed; its pinned sources (zstd 1.5.7, zig 0.16 from a pinned
