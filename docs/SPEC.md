@@ -4174,7 +4174,12 @@ Four active classes are permanent because class names participate in stored
 identity:
 
 - **Identity**, one per owner: quota entries, listing summaries, first-seen,
-  durable intents, and the keygate reverse index.
+  durable intents, and the keygate reverse index. Each paste's entry is its own
+  stored value (`entry:<slug>`), so a write costs one entry and no owner's index
+  outgrows a value's size limit. Cells written before kept every entry in one
+  value; reads take both layouts, a keyed entry winning, and the move to keyed
+  writes ships separately from the reads, so either release rolls back to the
+  one before it.
 - **Paste**, one per app slug: paste row, per-version keys, claim, the app-scoped
   room creation and byte-budget coordinator, and the app's VAPID key pair. Room accounting works without a
   paste row, so a static site can own rooms under the same slug.

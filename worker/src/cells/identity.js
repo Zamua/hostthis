@@ -1,6 +1,7 @@
 import { solidEnabled } from "../solid/identity.js";
 import { cellRoute } from "./image.js";
 import { cellCall, dispatch, mutation, read, requireShape } from "./ops.js";
+import { OwnerIndex } from "./owner-index.js";
 import { CREATE_INTENT_GRACE_MS, INTENT_PREFIX, ROOM_CHARGE_PREFIX, artifactAccountKey, chargedSize, fence, intentKey, retryDelay, roomChargeKey, toRow } from "./records.js";
 
 // How long the identity-side subnet index keeps an entry (docs/SPEC.md "Sybil
@@ -101,7 +102,8 @@ export class Identity {
           return Response.json({ error: "pod-moved", pod }, { status: 409 });
         }
       }
-      const entries = (await tx.get("entries")) ?? {};
+      const index = new OwnerIndex(tx);
+      const entries = await index.all();
       const active = await ownerTotal(tx, entries);
       const existing = entries[body.slug];
       if (existing) {
@@ -123,7 +125,7 @@ export class Identity {
       if (body.userCap > 0 && active + body.size > body.userCap) {
         return Response.json({ error: "over-quota", active }, { status: 507 });
       }
-      entries[body.slug] = {
+      await index.put(body.slug, {
         generation,
         size: body.size,
         chargedSize: body.size,
@@ -136,10 +138,9 @@ export class Identity {
         kind: body.kind ?? "",
         name: body.name ?? "",
         createFingerprint: body.intent.fingerprint,
-      };
+      });
       const firstSeen = await tx.get("firstSeen");
       const updates = new Map([
-        ["entries", entries],
         [artifactAccountKey(body.slug, generation), {
           version: 0, allocated: body.size, target: body.size,
         }],
@@ -165,8 +166,8 @@ export class Identity {
       return Response.json({ error: "missing-generation" }, { status: 400 });
     }
     return this.state.storage.transaction(async (tx) => {
-      const entries = (await tx.get("entries")) ?? {};
-      const entry = entries[body.slug];
+      const index = new OwnerIndex(tx);
+      const entry = await index.get(body.slug);
       if (!entry) {
         return Response.json({ error: "reservation-absent" }, { status: 404 });
       }
@@ -176,7 +177,7 @@ export class Identity {
       if (!entry.status || entry.status === "pending") {
         entry.status = body.status ?? "ready";
       }
-      await tx.put("entries", entries);
+      await index.put(body.slug, entry);
       if (body.intentId) {
         await tx.delete(intentKey(body.intentId));
       }
@@ -192,8 +193,8 @@ export class Identity {
       return Response.json({ error: "missing-generation" }, { status: 400 });
     }
     return this.state.storage.transaction(async (tx) => {
-      const entries = (await tx.get("entries")) ?? {};
-      const entry = entries[body.slug];
+      const index = new OwnerIndex(tx);
+      const entry = await index.get(body.slug);
       if (entry && entry.generation !== body.generation) {
         return Response.json({ error: "generation-mismatch" }, { status: 409 });
       }
@@ -207,9 +208,8 @@ export class Identity {
             target: 0,
           });
         }
-        delete entries[body.slug];
+        await index.delete(body.slug);
       }
-      await tx.put("entries", entries);
       if (body.intentId) {
         await tx.delete(intentKey(body.intentId));
       }
@@ -306,7 +306,7 @@ export class Identity {
   // A point read of a maintained aggregate, not a scan: the identity cell
   // already holds every entry it charges for.
   async bytes() {
-    const entries = (await this.state.storage.get("entries")) ?? {};
+    const entries = await new OwnerIndex(this.state.storage).all();
     const rooms = await roomBytes(this.state.storage);
     const total = Object.values(entries).reduce((n, e) => n + chargedSize(e), 0) + rooms;
     // A negative charge cannot arise from any legal sequence of reserves and
@@ -325,7 +325,7 @@ export class Identity {
 
   // The owner's listing, from the maintained summary rather than a scan.
   async list() {
-    const entries = (await this.state.storage.get("entries")) ?? {};
+    const entries = await new OwnerIndex(this.state.storage).all();
     const out = Object.entries(entries).map(([slug, e]) => ({
       slug,
       ...e,
@@ -345,17 +345,18 @@ export class Identity {
   // Removes an index entry whose paste no longer exists. The caller has already
   // established the absence; the cell only owns the index.
   async drop(body) {
-    const entries = (await this.state.storage.get("entries")) ?? {};
-    const entry = entries[body.slug];
-    if (entry?.generation) {
-      return Response.json({ dropped: false, reason: "managed-artifact" });
-    }
-    const had = entry !== undefined;
-    if (had) {
-      delete entries[body.slug];
-      await this.state.storage.put("entries", entries);
-    }
-    return Response.json({ dropped: had });
+    return this.state.storage.transaction(async (tx) => {
+      const index = new OwnerIndex(tx);
+      const entry = await index.get(body.slug);
+      if (entry?.generation) {
+        return Response.json({ dropped: false, reason: "managed-artifact" });
+      }
+      const had = entry !== undefined;
+      if (had) {
+        await index.delete(body.slug);
+      }
+      return Response.json({ dropped: had });
+    });
   }
 
   async artifactDecide(body) {
@@ -363,7 +364,8 @@ export class Identity {
       return Response.json({ error: "invalid-artifact-decision" }, { status: 400 });
     }
     return this.state.storage.transaction(async (tx) => {
-      const entries = (await tx.get("entries")) ?? {};
+      const index = new OwnerIndex(tx);
+      const entries = await index.all();
       const entry = entries[body.slug];
       if (!entry) {
         return Response.json({ error: "artifact-absent" }, { status: 404 });
@@ -389,7 +391,8 @@ export class Identity {
         entry.size = body.target;
         entry.chargedSize = body.target;
       }
-      await tx.put(Object.fromEntries([[key, decision.record], ["entries", entries]]));
+      await tx.put(key, decision.record);
+      await index.put(body.slug, entry);
       return Response.json(decision.body, { status: decision.status });
     });
   }
@@ -406,7 +409,7 @@ export class Identity {
     return this.state.storage.transaction(async (tx) => {
       const key = roomChargeKey(body.slug);
       const current = (await tx.get(key)) ?? { version: 0, allocated: 0, target: 0 };
-      const total = await ownerTotal(tx, (await tx.get("entries")) ?? {});
+      const total = await ownerTotal(tx, await new OwnerIndex(tx).all());
       if (body.seed) {
         const record = { version: current.version + 1, allocated: body.target, target: body.target };
         await tx.put(key, record);
@@ -425,8 +428,8 @@ export class Identity {
       return Response.json({ error: "invalid-artifact-projection" }, { status: 400 });
     }
     return this.state.storage.transaction(async (tx) => {
-      const entries = (await tx.get("entries")) ?? {};
-      const entry = entries[body.slug];
+      const index = new OwnerIndex(tx);
+      const entry = await index.get(body.slug);
       if (!entry) {
         return Response.json({ error: "artifact-absent" }, { status: 404 });
       }
@@ -445,7 +448,7 @@ export class Identity {
       }
       // A stored contentSha would describe a version that may no longer be served.
       delete entry.contentSha;
-      await tx.put("entries", entries);
+      await index.put(body.slug, entry);
       return Response.json({ updated: true });
     });
   }
@@ -455,8 +458,8 @@ export class Identity {
       return Response.json({ error: "invalid-artifact-drop" }, { status: 400 });
     }
     return this.state.storage.transaction(async (tx) => {
-      const entries = (await tx.get("entries")) ?? {};
-      const entry = entries[body.slug];
+      const index = new OwnerIndex(tx);
+      const entry = await index.get(body.slug);
       const key = artifactAccountKey(body.slug, body.generation);
       const decision = await tx.get(key);
       // A drop leaves no account behind, so a retried one finds neither.
@@ -471,8 +474,7 @@ export class Identity {
         return Response.json({ error: "generation-mismatch" }, { status: 409 });
       }
       if (entry) {
-        delete entries[body.slug];
-        await tx.put("entries", entries);
+        await index.delete(body.slug);
       }
       await tx.delete(key);
       return Response.json({ dropped: Boolean(entry) });
