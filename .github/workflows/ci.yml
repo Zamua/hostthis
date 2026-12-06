@@ -43,9 +43,12 @@ jobs:
       # flow gets a real Community Solid Server here rather than running nowhere.
       - name: start a Community Solid Server
         run: |
-          docker run -d --name css -p 3555:3000 \
+          # Host networking on one port: CSS fetches its own issuer metadata
+          # at the base URL when it verifies a token, so the URL clients use
+          # must resolve inside the container too.
+          docker run -d --name css --network host \
             solidproject/community-server:7.3.1@sha256:93a1c84f40c8e6091cf4a845f9ed1929db95b416783530c9c0ac86f998f8ea84 \
-            -b http://localhost:3555/
+            -p 3555 -b http://localhost:3555/
           for _ in $(seq 60); do
             curl -sf http://localhost:3555/.account/ >/dev/null && exit 0
             sleep 1
