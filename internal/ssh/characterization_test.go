@@ -178,11 +178,11 @@ func TestList_Characterization(t *testing.T) {
 		}
 		// Pinned header columns. Output is space-padded, so match on the field
 		// tokens rather than a literal tab-joined string.
-		want := []string{"SLUG", "NAME", "SIZE", "KIND", "VERS"}
+		want := []string{"SLUG", "NAME", "SIZE", "KIND", "VERS", "UPDATED"}
 		if got := strings.Fields(lines[0]); !reflect.DeepEqual(got, want) {
 			t.Fatalf("list header drift:\n got: %v\nwant: %v", got, want)
 		}
-		// Each row has the header's 5 whitespace-separated columns. These
+		// Each row has the header's 6 whitespace-separated columns. These
 		// fixtures use single-word names and a bare v1 VERS, so field
 		// splitting is unambiguous.
 		for i, ln := range lines[1:] {

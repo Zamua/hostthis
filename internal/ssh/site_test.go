@@ -311,8 +311,8 @@ func TestSite_ListIncludesSites(t *testing.T) {
 	}
 	// A directory is a paste, so it is versioned and shows a version like
 	// any other.
-	if f := strings.Fields(siteRow); f[len(f)-1] != "v1" {
-		t.Fatalf("site VERS column should be 'v1', got %q in %q", f[len(f)-1], siteRow)
+	if f := strings.Fields(siteRow); f[len(f)-2] != "v1" {
+		t.Fatalf("site VERS column should be 'v1', got %q in %q", f[len(f)-2], siteRow)
 	}
 
 	jsonOut, _, _ := s.run("list -o json", nil)
