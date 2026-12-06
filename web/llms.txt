@@ -31,7 +31,7 @@ A gzip tarball is a static site: a missing extensionless path serves index.html,
 
 ## Persistence
 
-Key-value rooms at `{{PASTE_URL}}/api/rooms`, under the page's own URL. No auth: a room id, issued by `POST /api/rooms`, is the only key. `GET`, `PUT` and `DELETE /api/rooms/<id>/<key>`. 256 KiB and 256 keys per room.
+Key-value rooms at `{{PASTE_URL}}/api/rooms`, under the page's own URL. No auth: a room id, issued by `POST /api/rooms`, is the only key. `GET`, `PUT` and `DELETE /api/rooms/<id>/<key>`. 256 KiB and 256 keys per room. Errors are `{"error": "..."}` with the HTTP status.
 
 ## Websockets
 

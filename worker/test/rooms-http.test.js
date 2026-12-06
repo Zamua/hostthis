@@ -79,15 +79,15 @@ function world(vars = {}) {
 
 const url = (path, slug = APP) => `http://${slug}.${APEX}${path}`;
 
-async function goError(res, status, text) {
+async function apiError(res, status, message) {
   assert.equal(res.status, status);
-  assert.equal(res.headers.get("Content-Type"), "text/plain; charset=utf-8");
+  assert.equal(res.headers.get("Content-Type"), "application/json; charset=utf-8");
   assert.equal(res.headers.get("X-Content-Type-Options"), "nosniff");
   assert.equal(res.headers.get("Cache-Control"), "no-store");
-  assert.equal(await res.text(), text);
+  assert.deepEqual(await res.json(), { error: message });
 }
 
-const notFound = (res) => goError(res, 404, "404 page not found\n");
+const notFound = (res) => apiError(res, 404, "not found");
 
 // The public router's 404 for a path outside the rooms surface.
 async function plainNotFound(res) {
@@ -125,7 +125,7 @@ test("room creation needs a live app and a POST", async () => {
     assert.equal(res.status, 405, method);
     assert.equal(res.headers.get("Allow"), "POST");
     assert.equal(res.headers.get("Cache-Control"), "no-store");
-    if (method !== "HEAD") assert.equal(await res.text(), "method not allowed\n\n");
+    if (method !== "HEAD") assert.deepEqual(await res.json(), { error: "method not allowed" });
   }
 });
 
@@ -145,7 +145,7 @@ test("an id the cell already holds is never handed out: creation retries a fresh
     assert.equal(res.status, 201);
     assert.deepEqual(await res.json(), { id: ids[1] });
     for (const id of ids.slice(2)) taken(id);
-    await goError(await w.fetch(url("/api/rooms"), { method: "POST" }), 500, "internal error\n\n");
+    await apiError(await w.fetch(url("/api/rooms"), { method: "POST" }), 500, "internal error");
     assert.equal(next, 7, "five tries, then a fault");
   } finally {
     crypto.randomUUID = mint;
@@ -164,7 +164,7 @@ test("creation is limited to 60 per subnet and 300 per app per hour", async () =
   seedLedger(w, Array.from({ length: 60 }, (_, n) => ({ id: `s${n}`, subnet: "203.0.113.0/24", at: now })));
   const limited = await w.fetch(url("/api/rooms"), from("203.0.113.77"));
   assert.equal(limited.headers.get("Retry-After"), "3600");
-  await goError(limited, 429, "room creation rate limit reached\n\n");
+  await apiError(limited, 429, "room creation rate limit reached");
   assert.equal((await w.fetch(url("/api/rooms"), from("198.51.100.1"))).status, 201);
   // An hour later the subnet's rows have aged out.
   seedLedger(w, Array.from({ length: 60 }, (_, n) => ({ id: `s${n}`, subnet: "203.0.113.0/24", at: now - 3_600_001 })));
@@ -268,7 +268,7 @@ test("a malformed room id is a 400 on every room path", async () => {
   for (const path of ["/api/rooms/nope", "/api/rooms/nope/key", "/api/rooms/nope/ws", "/api/rooms/nope/ice", "/api/rooms/nope/push/test",
     "/api/rooms/11111111-1111-3111-8111-111111111111"]) {
     for (const method of ["GET", "PUT", "POST", "DELETE"]) {
-      await goError(await w.fetch(url(path), { method }), 400, "malformed room id\n\n");
+      await apiError(await w.fetch(url(path), { method }), 400, "malformed room id");
     }
   }
   assert.deepEqual(w.calls, []);
@@ -310,13 +310,13 @@ test("keys come from the decoded path, bytes and all", async () => {
   for (const key of ["k%FF", "k%E2%82", "%C0%80", "%ED%A0%80"]) {
     for (const method of ["GET", "PUT", "DELETE"]) {
       const init = method === "PUT" ? { method, body: "v" } : { method };
-      await goError(await w.fetch(url(`/api/rooms/${id}/${key}`), init), 400, "invalid key\n\n");
+      await apiError(await w.fetch(url(`/api/rooms/${id}/${key}`), init), 400, "invalid key");
     }
   }
   assert.equal(w.calls.length, before);
   assert.equal((await put(w, id, "x".repeat(256), "3")).status, 204);
-  await goError(await put(w, id, "x".repeat(257), "3"), 400, "invalid key\n\n");
-  await goError(await w.fetch(url(`/api/rooms/${id}/${"%E2%82%AC".repeat(86)}`)), 400, "invalid key\n\n");
+  await apiError(await put(w, id, "x".repeat(257), "3"), 400, "invalid key");
+  await apiError(await w.fetch(url(`/api/rooms/${id}/${"%E2%82%AC".repeat(86)}`)), 400, "invalid key");
   const res = await w.fetch(url(`/api/rooms/${id}/k`), { method: "POST" });
   assert.equal(res.status, 405);
   assert.equal(res.headers.get("Allow"), "GET, PUT, DELETE");
@@ -327,23 +327,23 @@ test("writes hit the per-room and per-app caps as hostthisd's do", async () => {
   w.app();
   const id = await w.room();
   assert.equal((await put(w, id, "k", "x".repeat(256 * 1024))).status, 204);
-  await goError(await put(w, id, "k2", "y"), 413, "room is at its data cap\n\n");
-  await goError(await put(w, id, "k", "x".repeat(256 * 1024 + 1)), 413, "room is at its data cap\n\n");
+  await apiError(await put(w, id, "k2", "y"), 413, "room is at its data cap");
+  await apiError(await put(w, id, "k", "x".repeat(256 * 1024 + 1)), 413, "room is at its data cap");
   // A body far past the cap is read only to one byte past it.
-  await goError(await put(w, id, "k", new Uint8Array(4 * 1024 * 1024)), 413, "room is at its data cap\n\n");
+  await apiError(await put(w, id, "k", new Uint8Array(4 * 1024 * 1024)), 413, "room is at its data cap");
   assert.equal(w.doc(APP, id).bytes, 256 * 1024);
 
   const id2 = await w.room();
   const kv = Object.fromEntries(Array.from({ length: 256 }, (_, n) => [`k${n}`, ""]));
   const doc = w.doc(APP, id2);
   w.storageOf("ROOMS", `${APP}|${id2}`).data.set("state", { ...doc, kv, wire: {} });
-  await goError(await put(w, id2, "one-more", "v"), 413, "room is at its data cap\n\n");
+  await apiError(await put(w, id2, "one-more", "v"), 413, "room is at its data cap");
   assert.equal((await put(w, id2, "k0", "")).status, 204);
 
   const id3 = await w.room();
   w.storageOf("PASTES", APP).data.set("roomAllocated", 64 * 1024 * 1024);
-  await goError(await put(w, id3, "k", "v"), 507, "app room storage is at capacity\n\n");
-  await goError(await w.fetch(url("/api/rooms"), { method: "POST" }), 507, "app room storage is at capacity\n\n");
+  await apiError(await put(w, id3, "k", "v"), 507, "app room storage is at capacity");
+  await apiError(await w.fetch(url("/api/rooms"), { method: "POST" }), 507, "app room storage is at capacity");
 });
 
 test("a delete is idempotent and 404s only a missing room", async () => {
@@ -431,7 +431,7 @@ test("push subscriptions are added, listed and removed", async () => {
   res = await w.fetch(subs, { method: "DELETE", body: JSON.stringify({ endpoint: subscription(1).endpoint }) });
   assert.equal(res.status, 204);
   assert.equal(await (await w.fetch(subs)).text(), "[]\n");
-  await goError(await w.fetch(subs, { method: "DELETE", body: "{}" }), 400, "push: invalid\n\n");
+  await apiError(await w.fetch(subs, { method: "DELETE", body: "{}" }), 400, "push: invalid");
   res = await w.fetch(subs, { method: "POST" });
   assert.equal(res.status, 405);
   assert.equal(res.headers.get("Allow"), "GET, PUT, DELETE");
@@ -444,11 +444,11 @@ test("a subscription is validated before any cell sees it", async () => {
   const subs = url(`/api/rooms/${id}/push/subscriptions`);
   const p256dh = await devicePoint();
   const before = w.calls.length;
-  await goError(await w.fetch(subs, { method: "PUT", body: "{" }), 400, "malformed JSON body\n\n");
-  await goError(await w.fetch(subs, { method: "PUT", body: '{"endpoint":5}' }), 400, "malformed JSON body\n\n");
-  await goError(await w.fetch(subs, { method: "PUT", body: "" }), 400, "malformed JSON body\n\n");
-  await goError(await w.fetch(subs, { method: "PUT", body: JSON.stringify({ ...subscription(1, p256dh), endpoint: "https://evil.com/x" }) }),
-    400, "push: invalid: endpoint host is not a known push service\n\n");
+  await apiError(await w.fetch(subs, { method: "PUT", body: "{" }), 400, "malformed JSON body");
+  await apiError(await w.fetch(subs, { method: "PUT", body: '{"endpoint":5}' }), 400, "malformed JSON body");
+  await apiError(await w.fetch(subs, { method: "PUT", body: "" }), 400, "malformed JSON body");
+  await apiError(await w.fetch(subs, { method: "PUT", body: JSON.stringify({ ...subscription(1, p256dh), endpoint: "https://evil.com/x" }) }),
+    400, "push: invalid: endpoint host is not a known push service");
   assert.deepEqual(w.calls.slice(before).filter((c) => c.ns === "ROOMS"), []);
   assert.deepEqual((await (await w.fetch(subs)).json()), []);
   // Go's decoder: trailing data is ignored and field names fold.
@@ -465,8 +465,8 @@ test("the 17th subscription is refused 413", async () => {
   for (let n = 0; n < 16; n++) {
     assert.equal((await w.fetch(subs, { method: "PUT", body: JSON.stringify(subscription(n, p256dh)) })).status, 204);
   }
-  await goError(await w.fetch(subs, { method: "PUT", body: JSON.stringify(subscription(16, p256dh)) }),
-    413, "room is at its push subscription cap\n\n");
+  await apiError(await w.fetch(subs, { method: "PUT", body: JSON.stringify(subscription(16, p256dh)) }),
+    413, "room is at its push subscription cap");
 });
 
 test("a schedule round-trips in Go's shape", async () => {
@@ -495,10 +495,10 @@ test("a schedule round-trips in Go's shape", async () => {
       { id: "once", when: "2099-09-12T08:00:00-04:00", title: "Rota", body: "Deep clean" },
     ],
   });
-  await goError(await w.fetch(sched, { method: "PUT", body: JSON.stringify({ tz: "UTC", items: [{ id: "a", title: "" }] }) }),
-    400, "push: invalid: title must be 1 to 64 bytes (item 0)\n\n");
-  await goError(await w.fetch(sched, { method: "PUT", body: '{"tz":"UTC","items":[{"id":"a","days":[1.0]}]}' }),
-    400, "malformed JSON body\n\n");
+  await apiError(await w.fetch(sched, { method: "PUT", body: JSON.stringify({ tz: "UTC", items: [{ id: "a", title: "" }] }) }),
+    400, "push: invalid: title must be 1 to 64 bytes (item 0)");
+  await apiError(await w.fetch(sched, { method: "PUT", body: '{"tz":"UTC","items":[{"id":"a","days":[1.0]}]}' }),
+    400, "malformed JSON body");
   res = await w.fetch(sched, { method: "DELETE" });
   assert.equal(res.status, 405);
   assert.equal(res.headers.get("Allow"), "GET, PUT");
@@ -511,18 +511,18 @@ test("a push write the Room cell refuses is a 400 naming its rule, and the cell 
   const sched = url(`/api/rooms/${id}/push/schedule`);
   const comma = { tz: "UTC", items: [{ id: "x", when: "2099-09-12T08:00:00,5Z", title: "t", body: "b" }] };
   for (const [body, want] of [
-    [{ tz: "Mars/Olympus", items: [] }, "push: invalid: invalid-tz\n\n"],
-    [{ tz: "Local", items: [] }, "push: invalid: invalid-tz\n\n"],
-    [comma, "push: invalid: invalid-when\n\n"],
+    [{ tz: "Mars/Olympus", items: [] }, "push: invalid: invalid-tz"],
+    [{ tz: "Local", items: [] }, "push: invalid: invalid-tz"],
+    [comma, "push: invalid: invalid-when"],
   ]) {
-    await goError(await w.fetch(sched, { method: "PUT", body: JSON.stringify(body) }), 400, want);
+    await apiError(await w.fetch(sched, { method: "PUT", body: JSON.stringify(body) }), 400, want);
   }
   for (const tz of ["utc", "america/new_york"]) {
     assert.equal((await w.fetch(sched, { method: "PUT", body: JSON.stringify({ tz, items: [] }) })).status, 204, tz);
   }
   const sub = { ...subscription(1, await devicePoint()), endpoint: "https://fcm.googleapis.com:99999/fcm/send/1" };
-  await goError(await w.fetch(url(`/api/rooms/${id}/push/subscriptions`), { method: "PUT", body: JSON.stringify(sub) }),
-    400, "push: invalid: invalid-endpoint\n\n");
+  await apiError(await w.fetch(url(`/api/rooms/${id}/push/subscriptions`), { method: "PUT", body: JSON.stringify(sub) }),
+    400, "push: invalid: invalid-endpoint");
 });
 
 test("a test send runs inline and is limited to one a minute", async () => {
@@ -540,7 +540,7 @@ test("a test send runs inline and is limited to one a minute", async () => {
   res = await send();
   assert.equal(res.status, 429);
   assert.ok(Number(res.headers.get("Retry-After")) > 0 && Number(res.headers.get("Retry-After")) <= 60);
-  await goError(res, 429, "push test rate limit reached\n\n");
+  await apiError(res, 429, "push test rate limit reached");
   res = await w.fetch(url(`/api/rooms/${id}/push/test`));
   assert.equal(res.status, 405);
   assert.equal(res.headers.get("Allow"), "POST");
@@ -553,7 +553,7 @@ test("push routes 404 an unknown app first, then refuse other push paths", async
   }
   w.app();
   for (const sub of ["", "/", "/nope", "/test/x", "/subscriptions/x"]) {
-    await goError(await w.fetch(url(`/api/rooms/${MISSING_ROOM}/push${sub}`), { method: "GET" }), 400, "reserved key\n\n");
+    await apiError(await w.fetch(url(`/api/rooms/${MISSING_ROOM}/push${sub}`), { method: "GET" }), 400, "reserved key");
   }
   await notFound(await w.fetch(url(`/api/rooms/${MISSING_ROOM}/push/subscriptions`)));
   await notFound(await w.fetch(url(`/api/rooms/${MISSING_ROOM}/push/schedule`)));
@@ -596,7 +596,7 @@ test("the join is a new request built from the slug and the id alone", async () 
     const headers = { ...WS, Cookie: "c=1", "Sec-WebSocket-Protocol": "x", "X-Op": "put" };
     if (origin) headers.Origin = origin;
     const res = await w.fetch(url(`/api/rooms/${id.toUpperCase()}/ws?op=put&key=k`), { headers });
-    await goError(res, 429, "room connection limit reached\n\n");
+    await apiError(res, 429, "room connection limit reached");
   }
   assert.equal(w.joins.length, 4);
   for (const { name, request } of w.joins) {
@@ -752,11 +752,11 @@ test("an unknown room is 404 and a cell fault is 500, never a 101", async () => 
   w.app();
   const id = await w.room();
   w.joinAnswer = () => new Response("expected websocket\n", { status: 426 });
-  await goError(await w.fetch(url(`/api/rooms/${id}/ws`), { headers: WS }), 500, "internal error\n\n");
+  await apiError(await w.fetch(url(`/api/rooms/${id}/ws`), { headers: WS }), 500, "internal error");
   w.joinAnswer = () => {
     throw new Error("cell unavailable");
   };
-  await goError(await w.fetch(url(`/api/rooms/${id}/ws`), { headers: WS }), 500, "internal error\n\n");
+  await apiError(await w.fetch(url(`/api/rooms/${id}/ws`), { headers: WS }), 500, "internal error");
 });
 
 test("configured room value rules refuse a write before the room is touched", async () => {
@@ -768,10 +768,10 @@ test("configured room value rules refuse a write before the room is touched", as
   });
   w.app();
   const id = await w.room();
-  await goError(await put(w, id, "k", '{"tip":"https://TIPS.example/me"}'), 403,
-    "room value refused: personal use only (pay)\n\n");
-  await goError(await put(w, id, "k", new Uint8Array([0x4d, 0x5a, 0x90, 0])), 403,
-    "room value refused: it matched a content rule (exe)\n\n");
+  await apiError(await put(w, id, "k", '{"tip":"https://TIPS.example/me"}'), 403,
+    "room value refused: personal use only (pay)");
+  await apiError(await put(w, id, "k", new Uint8Array([0x4d, 0x5a, 0x90, 0])), 403,
+    "room value refused: it matched a content rule (exe)");
   assert.equal((await put(w, id, "k", '{"score":3}')).status, 204);
   assert.equal(w.doc(APP, id).bytes, '{"score":3}'.length);
 });
@@ -783,7 +783,7 @@ test("an unparseable rule list refuses nothing", async () => {
   assert.equal((await put(w, id, "k", "MZ")).status, 204);
 });
 
-const NOT_TEXT = "room values must be small text/JSON; host files as a site (tar czf - dir | ssh hostthis.dev)\n\n";
+const NOT_TEXT = "room values must be small text/JSON; host files as a site (tar czf - dir | ssh hostthis.dev)";
 // Spaced text never forms a long base64 run.
 const spacedText = (n) => "ab ".repeat(Math.ceil(n / 3)).slice(0, n);
 
@@ -791,10 +791,10 @@ test("with default room rules on, a stranger app's rooms hold only small text", 
   const w = world({ HOSTTHIS_DEFAULT_ROOM_RULES: "on", HOSTTHIS_PROTECTED_OWNERS: "SHA256:someone-else" });
   w.app();
   const id = await w.room();
-  await goError(await put(w, id, "pdf", "%PDF-1.4 plain ascii"), 415, NOT_TEXT);
-  await goError(await put(w, id, "bin", new Uint8Array([0xff, 0xfe, 0x00, 0x01])), 415, NOT_TEXT);
-  await goError(await put(w, id, "big", spacedText(64 * 1024 + 1)), 415, NOT_TEXT);
-  await goError(await put(w, id, "b64", `{"img":"${"A".repeat(8 * 1024 + 1)}"}`), 415, NOT_TEXT);
+  await apiError(await put(w, id, "pdf", "%PDF-1.4 plain ascii"), 415, NOT_TEXT);
+  await apiError(await put(w, id, "bin", new Uint8Array([0xff, 0xfe, 0x00, 0x01])), 415, NOT_TEXT);
+  await apiError(await put(w, id, "big", spacedText(64 * 1024 + 1)), 415, NOT_TEXT);
+  await apiError(await put(w, id, "b64", `{"img":"${"A".repeat(8 * 1024 + 1)}"}`), 415, NOT_TEXT);
   assert.equal((await put(w, id, "ok", `{"img":"${"A".repeat(8 * 1024)}"}`)).status, 204);
   assert.equal((await put(w, id, "json", '{"score":3}')).status, 204);
 });
@@ -815,7 +815,7 @@ test("a stranger app stops growing at 1 MiB but may replace in place", async () 
     }
   }
   assert.ok(refused, "the app never reached its ceiling");
-  await goError(refused.res, 507, "app room storage is at capacity\n\n");
+  await apiError(refused.res, 507, "app room storage is at capacity");
   // The room's last stored key can be replaced at the same size.
   assert.equal((await put(w, refused.id, `k${refused.k - 1}`, spacedText(60 * 1024))).status, 204);
 });
@@ -958,7 +958,7 @@ test("a private instance serves the rooms API only to a listed address or the to
   const vars = { HOSTTHIS_CLIENT_IP_SOURCE: "cf-connecting-ip", HOSTTHIS_ROOMS_ALLOW: "203.0.113.0/24, 2001:db8::/32", HOSTTHIS_ROOMS_TOKEN: "rooms-secret" };
   const w = world(vars);
   w.app();
-  const refusedBody = "the rooms API is private on this instance\n\n";
+  const refusedBody = { error: "the rooms API is private on this instance" };
   const post = (headers) => w.fetch(url("/api/rooms"), { method: "POST", headers });
 
   for (const headers of [
@@ -970,7 +970,7 @@ test("a private instance serves the rooms API only to a listed address or the to
   ]) {
     const res = await post(headers);
     assert.equal(res.status, 403, JSON.stringify(headers));
-    assert.equal(await res.text(), refusedBody);
+    assert.deepEqual(await res.json(), refusedBody);
   }
   const listed = await post({ "CF-Connecting-IP": "203.0.113.5" });
   assert.equal(listed.status, 201);

@@ -284,7 +284,7 @@ test("a room holds 64 sockets and refuses the 65th with 429", { skip }, async ()
   const { res } = await connect(id);
   assert.equal(res.status, 429);
   assert.equal(res.headers.get("Cache-Control"), "no-store");
-  assert.equal(await res.text(), "room connection limit reached\n\n");
+  assert.deepEqual(await res.json(), { error: "room connection limit reached" });
   clients.pop().ws.close(1000);
   let again;
   for (let tries = 0; tries < 50; tries++) {

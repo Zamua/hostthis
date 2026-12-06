@@ -42,33 +42,25 @@ import {
 const NO_STORE = { "Cache-Control": "no-store" };
 const ROOM_CREATE_TRIES = 5;
 
-// http.Error: the message plus the newline Fprintln adds. Most of hostthisd's
-// messages carry their own newline too, so their bodies end in two.
-function goError(status, message, headers = {}) {
-  return new Response(`${message}\n`, {
-    status,
-    headers: {
-      ...NO_STORE,
-      "Content-Type": "text/plain; charset=utf-8",
-      "X-Content-Type-Options": "nosniff",
-      ...headers,
-    },
-  });
+// Every error of the rooms surface: {"error": message} (docs/SPEC.md "Rooms
+// (app persistence)").
+function failure(status, message, headers = {}) {
+  return goJSON(status, JSON.stringify({ error: message }), { "X-Content-Type-Options": "nosniff", ...headers });
 }
 
-const notFound = () => goError(404, "404 page not found");
-const internalError = () => goError(500, "internal error\n");
-const malformedBody = () => goError(400, "malformed JSON body\n");
+const notFound = () => failure(404, "not found");
+const internalError = () => failure(500, "internal error");
+const malformedBody = () => failure(400, "malformed JSON body");
 
 function methodNotAllowed(...allowed) {
-  return goError(405, "method not allowed\n", { Allow: allowed.join(", ") });
+  return failure(405, "method not allowed", { Allow: allowed.join(", ") });
 }
 
 // json.Encoder output: the document and a newline.
-function goJSON(status, text) {
+function goJSON(status, text, headers = {}) {
   return new Response(`${text}\n`, {
     status,
-    headers: { ...NO_STORE, "Content-Type": "application/json; charset=utf-8" },
+    headers: { ...NO_STORE, "Content-Type": "application/json; charset=utf-8", ...headers },
   });
 }
 
@@ -181,7 +173,7 @@ async function privateRefusal(request, env, client) {
   if (addressListed(address, allow)) {
     return null;
   }
-  return goError(403, "the rooms API is private on this instance\n");
+  return failure(403, "the rooms API is private on this instance");
 }
 
 async function serveRoute(request, env, app, route, client) {
@@ -197,7 +189,7 @@ async function serveRoute(request, env, app, route, client) {
     case "collection":
       return method === "POST" ? createRoom(request, env, app, client) : methodNotAllowed("POST");
     case "malformed":
-      return goError(400, "malformed room id\n");
+      return failure(400, "malformed room id");
     case "scan":
       return method === "GET" ? scanRoom(app.room(route.id)) : methodNotAllowed("GET");
     case "ws":
@@ -256,7 +248,7 @@ async function createRoom(request, env, app, client) {
     return internalError();
   }
   if (counts.body.perSubnet >= ROOMS_PER_SUBNET || counts.body.perApp >= ROOMS_PER_APP) {
-    return goError(429, "room creation rate limit reached\n", {
+    return failure(429, "room creation rate limit reached", {
       "Retry-After": String(ROOM_CREATE_WINDOW_MS / 1000),
     });
   }
@@ -273,7 +265,7 @@ async function createRoom(request, env, app, client) {
       },
     });
     if (created.status === 507) {
-      return goError(507, "app room storage is at capacity\n");
+      return failure(507, "app room storage is at capacity");
     }
     if (created.status >= 300) {
       return internalError();
@@ -308,7 +300,7 @@ async function roomValue(request, env, room, key) {
     return methodNotAllowed("GET", "PUT", "DELETE");
   }
   if (roomKeyProblem(key)) {
-    return goError(400, "invalid key\n");
+    return failure(400, "invalid key");
   }
   const text = byteStringText(key);
   if (method === "GET") {
@@ -333,12 +325,12 @@ async function roomValue(request, env, room, key) {
     try {
       bytes = await readCapped(request, ROOM_PUT_READ_LIMIT);
     } catch {
-      return goError(400, "read body\n");
+      return failure(400, "read body");
     }
     const refused = roomDenyMatch(env.HOSTTHIS_ROOM_DENY, bytes);
     if (refused) {
       const why = refused.message || "it matched a content rule";
-      return goError(403, `room value refused: ${why} (${refused.rule})\n`);
+      return failure(403, `room value refused: ${why} (${refused.rule})`);
     }
     res = await ask(room, "/room/put", {
       method: "POST",
@@ -348,13 +340,13 @@ async function roomValue(request, env, room, key) {
       },
     });
     if (res.status === 413) {
-      return goError(413, "room is at its data cap\n");
+      return failure(413, "room is at its data cap");
     }
     if (res.status === 415) {
-      return goError(415, `${ROOM_VALUE_NOT_TEXT}\n`);
+      return failure(415, ROOM_VALUE_NOT_TEXT);
     }
     if (res.status === 507) {
-      return goError(507, "app room storage is at capacity\n");
+      return failure(507, "app room storage is at capacity");
     }
   } else {
     res = await ask(room, "/room/del", { method: "POST", body: { key: text, now: Date.now() } });
@@ -381,11 +373,11 @@ async function joinRoom(request, env, app, id, client) {
   }
   const refused = upgradeRefusal(request.method, request.headers);
   if (refused) {
-    return goError(refused.status, refused.message, refused.headers);
+    return failure(refused.status, refused.message, refused.headers);
   }
   const origin = originRefusal(request.headers.get("Origin"), client.host, env.HOSTTHIS_APEX_DOMAIN, slugHostSuffix(env));
   if (origin) {
-    return goError(403, origin);
+    return failure(403, origin);
   }
   const join = new URL("https://cell/room/join");
   join.searchParams.set("room", `${app.slug}|${id}`);
@@ -394,7 +386,7 @@ async function joinRoom(request, env, app, id, client) {
     return new Response(null, { status: 101, webSocket: res.webSocket, headers: NO_STORE });
   }
   if (res.status === 429) {
-    return goError(429, "room connection limit reached\n");
+    return failure(429, "room connection limit reached");
   }
   return internalError();
 }
@@ -435,7 +427,7 @@ async function roomPush(request, env, app, route) {
     return notFound();
   }
   if (!PUSH_ROUTES.has(route.sub)) {
-    return goError(400, "reserved key\n");
+    return failure(400, "reserved key");
   }
   const room = app.room(route.id);
   const { method } = request;
@@ -463,10 +455,10 @@ function pushWritten(res, capCode) {
   }
   if (res.status === 400) {
     const code = typeof res.body?.error === "string" && res.body.error ? `: ${res.body.error}` : "";
-    return goError(400, `push: invalid${code}\n`);
+    return failure(400, `push: invalid${code}`);
   }
   if (res.status === 413 && res.body?.error === capCode) {
-    return goError(413, "room is at its push subscription cap\n");
+    return failure(413, "room is at its push subscription cap");
   }
   return res.status >= 300 ? internalError() : noContent();
 }
@@ -478,7 +470,7 @@ async function putSubscription(request, env, room) {
   }
   const problem = pushSubscriptionProblem(sub);
   if (problem) {
-    return goError(400, `${problem}\n`);
+    return failure(400, problem);
   }
   return pushWritten(await ask(room, "/room/pushsubput", {
     method: "POST",
@@ -496,7 +488,7 @@ async function deleteSubscription(request, room) {
   }
   const problem = pushEndpointProblem(body.endpoint);
   if (problem) {
-    return goError(400, `${problem}\n`);
+    return failure(400, problem);
   }
   const res = await ask(room, "/room/pushsubdel", { method: "POST", body: { endpoint: body.endpoint } });
   if (res.status === 404) {
@@ -525,7 +517,7 @@ async function putSchedule(request, env, room) {
   const now = Date.now();
   const problem = pushScheduleProblem(schedule, now);
   if (problem) {
-    return goError(400, `${problem}\n`);
+    return failure(400, problem);
   }
   return pushWritten(await ask(room, "/room/pushscheduleput", {
     method: "POST",
@@ -556,7 +548,7 @@ async function testPush(room) {
   }
   if (res.status === 429) {
     const wait = Number(res.body?.retryAfter);
-    return goError(429, "push test rate limit reached\n", {
+    return failure(429, "push test rate limit reached", {
       "Retry-After": String(wait > 0 ? Math.ceil(wait) : 60),
     });
   }
