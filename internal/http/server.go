@@ -59,6 +59,7 @@ func (s *Server) Handler() http.Handler {
 		case (r.URL.Path == "/llms.txt" || r.URL.Path == "/AGENTS.md") && len(s.AgentNotes) > 0:
 			w.Header().Set("Content-Type", "text/markdown; charset=utf-8")
 			w.Header().Set("Cache-Control", "public, max-age=300")
+			setApexHeaders(w.Header())
 			_, _ = w.Write(s.AgentNotes)
 		default:
 			http.NotFound(w, r)
@@ -113,5 +114,19 @@ func (s *Server) serveLanding(w http.ResponseWriter, _ *http.Request) {
 	// visible within minutes without hitting origin per visitor.
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
 	w.Header().Set("Cache-Control", "public, max-age=300")
+	setApexHeaders(w.Header())
 	_, _ = w.Write(s.LandingHTML)
+}
+
+// apexPolicy fits the landing page as it is: inline styles, no scripts, no
+// images, no forms, and nothing that should frame it.
+const apexPolicy = "default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'"
+
+// setApexHeaders hardens the apex's own pages, which are the operator's
+// static copy rather than uploaded content.
+func setApexHeaders(h http.Header) {
+	h.Set("Content-Security-Policy", apexPolicy)
+	h.Set("X-Frame-Options", "DENY")
+	h.Set("X-Content-Type-Options", "nosniff")
+	h.Set("Referrer-Policy", "strict-origin-when-cross-origin")
 }
