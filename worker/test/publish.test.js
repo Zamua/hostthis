@@ -3,7 +3,7 @@ import test from "node:test";
 
 import worker, { Identity, Paste } from "../src/index.js";
 import { PUBLISH_PATH } from "../src/publish.js";
-import { FakeStorage, state } from "./harness.js";
+import { FakeStorage, ownerEntries, state } from "./harness.js";
 
 const TOKEN = "full-token";
 const READ = "read-token";
@@ -75,7 +75,7 @@ async function json(res) {
   return { status: res.status, body: await res.json() };
 }
 
-const entries = (w) => w.storageOf(`identity:${OWNER}`).data.get("entries") ?? {};
+const entries = (w) => ownerEntries(w.storageOf(`identity:${OWNER}`));
 const intents = (w) => [...w.storageOf(`identity:${OWNER}`).data.keys()].filter((k) => k.startsWith("intent:"));
 const rowOf = (w, slug = "slugone1") => w.storageOf(`paste:${slug}`).data.get("row");
 

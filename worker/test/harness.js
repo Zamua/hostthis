@@ -176,3 +176,15 @@ export function denylistEnv() {
     },
   };
 }
+
+// An Identity cell's paste index, whichever layout holds each entry
+// (src/cells/owner-index.js): a keyed entry wins over the single value.
+export function ownerEntries(storage) {
+  const out = { ...(storage.data.get("entries") ?? {}) };
+  for (const [key, entry] of storage.data) {
+    if (key.startsWith("entry:")) {
+      out[key.slice("entry:".length)] = entry;
+    }
+  }
+  return out;
+}
