@@ -255,3 +255,28 @@ test("refused marks a key already banned when it is on the live denylist, even w
   await call(w.denylist, "add", { entry: k6, reason: "direct" });
   assert.equal((await call(w.abuse, "refused", undefined, "?since=0&limit=50")).body.entries[0].already_banned, true);
 });
+
+test("a full audit log cannot reset the watcher's hourly ban cap", async () => {
+  const w = abuseWorld();
+  for (let i = 1; i <= 5; i++) {
+    assert.equal((await call(w.abuse, "bankey", { identity: "SHA256:" + String(i).repeat(64), reason: "x", actor: "watcher", now: NOW + i })).status, 200);
+  }
+  // 1000 refused calls push every accepted ban out of the audit ring.
+  for (let i = 0; i < 1000; i++) {
+    await call(w.abuse, "bankey", { identity: "SHA256:" + "8".repeat(64), reason: "r", actor: "watcher", now: NOW + 10 + i });
+  }
+  const log = await call(w.abuse, "audit");
+  assert.ok(!JSON.stringify(log.body).includes("1".repeat(64)), "the first ban left the ring");
+  assert.equal((await call(w.abuse, "bankey", { identity: "SHA256:" + "9".repeat(64), reason: "y", actor: "watcher", now: NOW + 2000 })).status, 429);
+  // An hour after the bans the cap opens again.
+  assert.equal((await call(w.abuse, "bankey", { identity: "SHA256:" + "9".repeat(64), reason: "y", actor: "watcher", now: NOW + 3_600_001 + 5 })).status, 200);
+});
+
+test("a cell that predates the ban-time list seeds the cap from its audit log", async () => {
+  const w = abuseWorld();
+  for (let i = 1; i <= 5; i++) {
+    await call(w.abuse, "bankey", { identity: "SHA256:" + String(i).repeat(64), reason: "x", actor: "watcher", now: NOW + i });
+  }
+  await w.abuse.state.storage.delete("watcher-ban-times");
+  assert.equal((await call(w.abuse, "bankey", { identity: "SHA256:" + "9".repeat(64), reason: "y", actor: "watcher", now: NOW + 100 })).status, 429);
+});

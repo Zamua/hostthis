@@ -13,6 +13,7 @@ import { dispatch, mutation, read } from "./ops.js";
 const WATCHER_BANS_PER_HOUR = 5;
 const HOUR_MS = 3_600_000;
 const AUDIT_MAX = 1000;
+const WATCHER_BAN_TIMES = "watcher-ban-times";
 // Longest address text a record keeps (an IPv6 address is at most 45 characters).
 const ADDR_MAX = 64;
 const FRESH_MAX = 2000;
@@ -26,6 +27,7 @@ const ACTIONS = {
   quarantine: "quarantine", release: "release", bankey: "ban-key", roomdelete: "room-delete",
   banowner: "ban-owner", unbanowner: "unban-owner",
 };
+const WATCHER_BAN_ACTIONS = new Set([ACTIONS.bankey, ACTIONS.banowner]);
 const ROOM_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 
 async function ownerHash(identity) {
@@ -78,10 +80,13 @@ export class Abuse {
   }
 
   async record(body, target, outcome, extra = {}) {
+    const action = ACTIONS[body.op];
+    if (body.actor === "watcher" && outcome === "ok" && WATCHER_BAN_ACTIONS.has(action)) {
+      const times = await this.watcherBanTimes(body.now);
+      await this.state.storage.put(WATCHER_BAN_TIMES, [...times, body.now]);
+    }
     const log = (await this.state.storage.get("audit")) ?? [];
-    log.push({
-      at: body.now, actor: body.actor, action: ACTIONS[body.op], target, reason: body.reason ?? "", outcome, ...extra,
-    });
+    log.push({ at: body.now, actor: body.actor, action, target, reason: body.reason ?? "", outcome, ...extra });
     await this.state.storage.put("audit", log.slice(-AUDIT_MAX));
   }
 
@@ -91,16 +96,23 @@ export class Abuse {
     await this.record({ op, actor: `ban:${record.banId}`, now, reason }, slug, "ok", { owner: record.owner, banId: record.banId });
   }
 
-  // Accepted watcher actions of one kind in the hour before now.
-  async watcherCount(action, now) {
-    const log = (await this.state.storage.get("audit")) ?? [];
-    return log.filter((e) => e.actor === "watcher" && e.action === action && e.outcome === "ok"
-      && now - e.at < HOUR_MS).length;
+  // When the watcher's accepted bans (key and owner) landed in the hour before
+  // now. Kept apart from the audit log, which refused calls and ban steps can
+  // fill, so nothing written to the log can reset the cap. A cell that predates
+  // the list seeds it from the log once.
+  async watcherBanTimes(now) {
+    let times = await this.state.storage.get(WATCHER_BAN_TIMES);
+    if (times === undefined) {
+      const log = (await this.state.storage.get("audit")) ?? [];
+      times = log.filter((e) => e.actor === "watcher" && WATCHER_BAN_ACTIONS.has(e.action) && e.outcome === "ok")
+        .map((e) => e.at);
+    }
+    return times.filter((at) => now - at < HOUR_MS);
   }
 
   // Key bans and owner bans share the watcher's hourly cap.
   async watcherBans(now) {
-    return await this.watcherCount(ACTIONS.bankey, now) + await this.watcherCount(ACTIONS.banowner, now);
+    return (await this.watcherBanTimes(now)).length;
   }
 
   validReason(reason) {

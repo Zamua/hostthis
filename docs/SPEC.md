@@ -5481,7 +5481,9 @@ operator routes skip:
 - **Rate cap on bans.** At most 5 watcher bans (key and owner bans together) in any rolling hour. Past the
   cap the route answers 429 `rate-capped` and does nothing, so the watcher
   escalates to a person instead. Quarantines are not capped: they are
-  reversible and keep everything.
+  reversible and keep everything. The cap counts from its own list of
+  accepted ban times, not from the audit log, so refused calls or a large
+  cascade filling the log cannot reset it.
 
 Every action, accepted or refused, is appended to the audit log. A
 quarantine or release answers with two purge fields. `purgeQueued` is true
