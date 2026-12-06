@@ -2,7 +2,7 @@ package service
 
 import (
 	"context"
-	"log"
+	"log/slog"
 	"net/netip"
 	"sync/atomic"
 	"time"
@@ -26,7 +26,7 @@ const DefaultDenylistRefresh = 30 * time.Second
 type DenyGate struct {
 	Source   DenylistSource
 	Interval time.Duration
-	Logger   *log.Logger
+	Logger   *slog.Logger
 	Now      func() time.Time // defaults to time.Now
 	list     atomic.Pointer[compiledDenylist]
 }
@@ -72,7 +72,7 @@ func (g *DenyGate) Run(ctx context.Context) {
 	defer t.Stop()
 	for {
 		if err := g.Refresh(ctx); err != nil && ctx.Err() == nil && g.Logger != nil {
-			g.Logger.Printf("denylist: refresh: %v", err)
+			g.Logger.Warn("denylist: refresh", "err", err)
 		}
 		select {
 		case <-ctx.Done():

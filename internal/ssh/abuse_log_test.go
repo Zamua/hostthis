@@ -2,7 +2,7 @@ package ssh_test
 
 import (
 	"encoding/json"
-	"fmt"
+	"log/slog"
 	"strings"
 	"sync"
 	"testing"
@@ -19,10 +19,16 @@ type abuseSink struct {
 	lines []string
 }
 
-func (a *abuseSink) printf(format string, args ...any) {
+// Write takes one record per call, as a slog handler writes them.
+func (a *abuseSink) Write(p []byte) (int, error) {
 	a.mu.Lock()
 	defer a.mu.Unlock()
-	a.lines = append(a.lines, fmt.Sprintf(format, args...))
+	a.lines = append(a.lines, string(p))
+	return len(p), nil
+}
+
+func (a *abuseSink) logger() *abuselog.Logger {
+	return abuselog.New(slog.New(slog.NewJSONHandler(a, nil)))
 }
 
 // await returns the lines once n have arrived: the session logs after the
@@ -51,14 +57,14 @@ func wantSSHLine(t *testing.T, lines []string, event string, status int) {
 		t.Fatalf("line is not JSON: %q", lines[0])
 	}
 	if got["event"] != event || got["route"] != "ssh" || got["status"] != float64(status) ||
-		got["addr"] != "127.0.0.1" || got["subnet"] != "127.0.0.0/24" || len(got) != 5 {
+		got["addr"] != "127.0.0.1" || got["subnet"] != "127.0.0.0/24" || got["msg"] != "abuse" || len(got) != 8 {
 		t.Fatalf("line %v, want event=%s route=ssh status=%d addr=127.0.0.1 subnet=127.0.0.0/24", got, event, status)
 	}
 }
 
 func TestAbuseLog_SybilRefusalIsRateLimited(t *testing.T) {
 	sink := &abuseSink{}
-	g := startStack(t, withKeyGate(2), withAbuse(abuselog.New(sink.printf)))
+	g := startStack(t, withKeyGate(2), withAbuse(sink.logger()))
 	for range 2 {
 		c, _ := newKeyClient(t, g.sshAddr)
 		if _, _, e := g.runOn(c, "whoami", nil); e != 0 {
@@ -78,7 +84,7 @@ func TestAbuseLog_SybilRefusalIsRateLimited(t *testing.T) {
 
 func TestAbuseLog_BannedNetworkIsAnAuthFailure(t *testing.T) {
 	sink := &abuseSink{}
-	g := startStack(t, withDenylist(), withAbuse(abuselog.New(sink.printf)))
+	g := startStack(t, withDenylist(), withAbuse(sink.logger()))
 	g.denylistOp("add", `{"entry":"127.0.0.0/8","reason":""}`)
 	c, _ := newKeyClient(t, g.sshAddr)
 	if _, _, e := g.runOn(c, "whoami", nil); e != 7 {
@@ -89,7 +95,7 @@ func TestAbuseLog_BannedNetworkIsAnAuthFailure(t *testing.T) {
 
 func TestAbuseLog_KeylessSessionIsAnAuthFailure(t *testing.T) {
 	sink := &abuseSink{}
-	g := startStack(t, withKeyGate(5), withAbuse(abuselog.New(sink.printf)))
+	g := startStack(t, withKeyGate(5), withAbuse(sink.logger()))
 	if _, _, e := g.runAnon("whoami", nil); e != 3 {
 		t.Fatalf("exit %d, want 3", e)
 	}
@@ -99,7 +105,7 @@ func TestAbuseLog_KeylessSessionIsAnAuthFailure(t *testing.T) {
 func TestAbuseLog_RefusedUploadIsRejected(t *testing.T) {
 	sink := &abuseSink{}
 	f := &fakeScreener{deny: denyContaining("EVIL")}
-	g := startStack(t, withScreen(&service.ScreenGate{Screener: f}), withAbuse(abuselog.New(sink.printf)))
+	g := startStack(t, withScreen(&service.ScreenGate{Screener: f}), withAbuse(sink.logger()))
 	if _, _, e := g.run("", []byte("<!doctype html><h1>EVIL</h1>")); e != 8 {
 		t.Fatalf("exit %d, want 8", e)
 	}
@@ -109,7 +115,7 @@ func TestAbuseLog_RefusedUploadIsRejected(t *testing.T) {
 func TestAbuseLog_NormalSessionsLogNothing(t *testing.T) {
 	sink := &abuseSink{}
 	logged := &syncBuffer{}
-	g := startStack(t, withKeyGate(5), withAbuse(abuselog.New(sink.printf)), withLogOutput(logged))
+	g := startStack(t, withKeyGate(5), withAbuse(sink.logger()), withLogOutput(logged))
 	if _, _, e := g.run("", []byte("<!doctype html><p>hi</p>")); e != 0 {
 		t.Fatalf("upload exit %d", e)
 	}
@@ -130,7 +136,7 @@ func TestAbuseLog_NormalSessionsLogNothing(t *testing.T) {
 // session has not exited yet. A returning key and a refused key are not.
 func TestAbuseLog_NewKeyOnASubnetIsACreation(t *testing.T) {
 	sink := &abuseSink{}
-	g := startStack(t, withKeyGate(2), withAbuse(abuselog.New(sink.printf)))
+	g := startStack(t, withKeyGate(2), withAbuse(sink.logger()))
 	_, cfg := freshKeyConfig(t)
 	dial := func() *xssh.Client {
 		cli, err := xssh.Dial("tcp", g.sshAddr, cfg)
@@ -156,7 +162,7 @@ func TestAbuseLog_NewKeyOnASubnetIsACreation(t *testing.T) {
 
 func TestAbuseLog_RefusedKeyIsNotACreation(t *testing.T) {
 	sink := &abuseSink{}
-	g := startStack(t, withKeyGate(1), withAbuse(abuselog.New(sink.printf)))
+	g := startStack(t, withKeyGate(1), withAbuse(sink.logger()))
 	c1, _ := newKeyClient(t, g.sshAddr)
 	g.runOn(c1, "whoami", nil)
 	c2, _ := newKeyClient(t, g.sshAddr)
@@ -173,7 +179,7 @@ func TestAbuseLog_RefusedKeyIsNotACreation(t *testing.T) {
 // forwarder's, and the /24 or /40 it groups under.
 func TestAbuseLog_ProxiedAddressIsTheClients(t *testing.T) {
 	sink := &abuseSink{}
-	g := startStack(t, withProxyProto(), withKeyGate(100), withAbuse(abuselog.New(sink.printf)))
+	g := startStack(t, withProxyProto(), withKeyGate(100), withAbuse(sink.logger()))
 	for _, tc := range []struct{ family, ip, subnet string }{
 		{"TCP4", "203.0.113.77", "203.0.113.0/24"},
 		{"TCP4", "198.51.100.200", "198.51.100.0/24"},

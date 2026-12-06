@@ -5,7 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
-	"log"
+	"log/slog"
 	"strings"
 	"time"
 	"unicode"
@@ -49,7 +49,7 @@ type ScreenGate struct {
 	Screener Screener
 	// Exempt holds key fingerprints (SHA256:...) that skip screening.
 	Exempt map[string]bool
-	Logger *log.Logger
+	Logger *slog.Logger
 }
 
 // applies reports whether owner's uploads are screened.
@@ -67,13 +67,13 @@ func (g *ScreenGate) check(owner domain.Owner, req domain.ScreenRequest) error {
 	verdict, err := g.Screener.Screen(ctx, req)
 	if err != nil {
 		if g.Logger != nil {
-			g.Logger.Printf("screen: %s upload refused, screener unavailable: %v", req.Shape, err)
+			g.Logger.Warn("screen: upload refused, screener unavailable", "shape", req.Shape, "err", err)
 		}
 		return ErrScreenUnavailable
 	}
 	if !verdict.Allow {
 		if g.Logger != nil {
-			g.Logger.Printf("screen: %s upload refused by rule %q", req.Shape, verdict.Rule)
+			g.Logger.Info("screen: upload refused by rule", "shape", req.Shape, "rule", verdict.Rule)
 		}
 		return &RefusedError{Rule: verdict.Rule, Message: printable(verdict.Message)}
 	}

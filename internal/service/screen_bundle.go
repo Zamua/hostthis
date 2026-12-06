@@ -120,7 +120,7 @@ func (g *ScreenGate) checkBundle(owner domain.Owner, b *screenBundle) error {
 	req, err := b.request()
 	if err != nil {
 		if g.Logger != nil {
-			g.Logger.Printf("screen: bundle: %v", err)
+			g.Logger.Warn("screen: bundle", "err", err)
 		}
 		return ErrScreenUnavailable
 	}

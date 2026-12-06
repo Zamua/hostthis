@@ -7,7 +7,7 @@ import (
 	"bytes"
 	"context"
 	"errors"
-	"log"
+	"log/slog"
 	"slices"
 	"strings"
 	"testing"
@@ -154,7 +154,7 @@ func TestDelete_ByteFailureDoesNotFailTheDelete(t *testing.T) {
 	p := createReady(t, up, "<!doctype html><p>doomed</p>")
 	var logs bytes.Buffer
 	m := NewManage(repo, failingDeleteUnit{BlobUnit: blobs})
-	m.Logger = log.New(&logs, "", 0)
+	m.Logger = slog.New(slog.NewTextHandler(&logs, nil))
 
 	if err := m.Delete(p.Slug, ownerOf(bytesOwner)); err != nil {
 		t.Fatalf("delete = %v, want nil", err)

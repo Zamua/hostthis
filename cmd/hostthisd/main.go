@@ -7,7 +7,7 @@ import (
 	"errors"
 	"flag"
 	"fmt"
-	"log"
+	"log/slog"
 	"net/http"
 	httppprof "net/http/pprof"
 	"os"
@@ -36,6 +36,15 @@ import (
 )
 
 func main() {
+	// Before the flags: reading their env defaults can already fail.
+	logger, err := newLogger(os.Stderr, os.Getenv("HOSTTHIS_LOG_FORMAT"))
+	if err != nil {
+		slog.Error("config error", "err", err)
+		os.Exit(2)
+	}
+	// Dependencies that use the log package write through the same handler.
+	slog.SetDefault(logger)
+
 	var (
 		dataDir         = flag.String("data-dir", envOr("HOSTTHIS_DATA_DIR", "./data"), "where the ssh host key lives")
 		sshAddr         = flag.String("ssh-addr", envOr("HOSTTHIS_SSH_ADDR", ":2222"), "ssh listen address")
@@ -53,15 +62,14 @@ func main() {
 	)
 	flag.Parse()
 
-	logger := log.New(os.Stderr, "hostthis ", log.LstdFlags|log.LUTC)
 	if *pagesDir != "" {
 		vars := pageVars{Apex: *apexDomain, Scheme: *scheme, Mode: *urlMode, Suffix: slugHostSuffix(*apexDomain, *slugSuffix)}
 		if err := renderPages(*pagesDir, *landingPath, vars); err != nil {
-			logger.Fatalf("%v", err)
+			fatal(logger, "render pages", "err", err)
 		}
 		return
 	}
-	abuse := abuselog.New(logger.Printf)
+	abuse := abuselog.New(logger)
 
 	// A CPU profile of the whole run, written to a file. The live /debug/pprof
 	// routes listen only on the private metrics port (below), never the
@@ -69,12 +77,12 @@ func main() {
 	if *cpuProfile != "" {
 		f, err := os.Create(*cpuProfile)
 		if err != nil {
-			logger.Fatalf("cpuprofile: %v", err)
+			fatal(logger, "cpuprofile", "err", err)
 		}
 		if err := pprof.StartCPUProfile(f); err != nil {
-			logger.Fatalf("cpuprofile: %v", err)
+			fatal(logger, "cpuprofile", "err", err)
 		}
-		logger.Printf("cpu profile: writing to %s until shutdown", *cpuProfile)
+		logger.Info("cpu profile: writing until shutdown", "path", *cpuProfile)
 		defer func() {
 			pprof.StopCPUProfile()
 			_ = f.Close()
@@ -82,18 +90,18 @@ func main() {
 	}
 
 	if *apexDomain == "" {
-		logger.Fatalf("--apex-domain is required (or set HOSTTHIS_APEX_DOMAIN). Pass the public domain hostthis serves on, e.g. paste.example.com.")
+		fatal(logger, "--apex-domain is required (or set HOSTTHIS_APEX_DOMAIN). Pass the public domain hostthis serves on, e.g. paste.example.com.")
 	}
 
 	metadata, err := buildMetadata(*apexDomain, logger)
 	if err != nil {
-		logger.Fatalf("metadata backend: %v", err)
+		fatal(logger, "metadata backend", "err", err)
 	}
 	pasteRepo := metadata.Repo
 	keyGateRepo := metadata.KeyGate
 	blobUnit, err := buildBlobStore(logger)
 	if err != nil {
-		logger.Fatalf("blob store: %v", err)
+		fatal(logger, "blob store", "err", err)
 	}
 	siteRepo := metadata.Sites
 
@@ -103,7 +111,7 @@ func main() {
 	// tier's CAS layer. A repo decorator, so the upload service stays unaware.
 	admissionWidth := envParse("HOSTTHIS_CREATE_ADMISSION_WIDTH", service.DefaultCreateAdmissionWidth, strconv.Atoi, "an integer")
 	if admissionWidth < 1 {
-		logger.Fatalf("HOSTTHIS_CREATE_ADMISSION_WIDTH must be >= 1, got %d", admissionWidth)
+		fatal(logger, "HOSTTHIS_CREATE_ADMISSION_WIDTH must be >= 1", "got", admissionWidth)
 	}
 	createGate := service.NewCreateAdmission(admissionWidth)
 	uploadSvc := service.NewUpload(service.GateCreates(pasteRepo, createGate), blobUnit)
@@ -133,7 +141,7 @@ func main() {
 
 	screenGate, err := buildScreenGate(logger)
 	if err != nil {
-		logger.Fatalf("%v", err)
+		fatal(logger, "config error", "err", err)
 	}
 	uploadSvc.Screen = screenGate
 	manageSvc.Screen = screenGate
@@ -144,37 +152,37 @@ func main() {
 	keyGate.Window = *freshKeysWindow
 	// Whoami reports per-session subnet and budget info from the keygate.
 	manageSvc.KeyGate = keyGate
-	logger.Printf("config: fresh_keys/subnet=%d per %s", *freshKeysLimit, *freshKeysWindow)
+	logger.Info("config: fresh key limit", "fresh_keys/subnet", *freshKeysLimit, "window", *freshKeysWindow)
 
 	denyGate := service.NewDenyGate(metadata.Denylist)
 	denyGate.Logger = logger
 	sshAllow, err := sshAllowList(os.Getenv("HOSTTHIS_SSH_ALLOW"))
 	if err != nil {
-		logger.Fatalf("HOSTTHIS_SSH_ALLOW: %v", err)
+		fatal(logger, "HOSTTHIS_SSH_ALLOW", "err", err)
 	}
 	if sshAllow != nil {
-		logger.Printf("config: ssh allow-list with %d entries", sshAllow.Len())
+		logger.Info("config: ssh allow-list", "entries", sshAllow.Len())
 	}
 
 	vars := pageVars{Apex: *apexDomain, Scheme: *scheme, Mode: *urlMode, Suffix: slugHostSuffix(*apexDomain, *slugSuffix)}
 	landing, err := readTemplate(*landingPath, vars)
 	if err != nil {
-		logger.Printf("warn: landing not loaded from %q: %v (apex will serve a stub)", *landingPath, err)
+		logger.Warn("landing not loaded (apex will serve a stub)", "path", *landingPath, "err", err)
 	}
 	notesPath := notesPathFor(*landingPath)
 	notes, err := readTemplate(notesPath, vars)
 	if err != nil {
-		logger.Printf("warn: agent notes not loaded from %q: %v (/llms.txt will 404)", notesPath, err)
+		logger.Warn("agent notes not loaded (/llms.txt will 404)", "path", notesPath, "err", err)
 	}
 
 	uploadGate, err := buildUploadAdmission(logger)
 	if err != nil {
-		logger.Fatalf("%v", err)
+		fatal(logger, "config error", "err", err)
 	}
 
 	sshIdle, sshMax, err := sshConnectionBounds(logger, uploadGate.Wait())
 	if err != nil {
-		logger.Fatalf("%v", err)
+		fatal(logger, "config error", "err", err)
 	}
 
 	build := buildURL(*scheme, slugHostSuffix(*apexDomain, *slugSuffix), *apexDomain, *urlMode, logger)
@@ -184,7 +192,7 @@ func main() {
 	// CachePurger"). Noop unless a CDN is configured.
 	cachePurger, purgerShutdown, err := buildCachePurger(logger)
 	if err != nil {
-		logger.Fatalf("%v", err)
+		fatal(logger, "config error", "err", err)
 	}
 	exempt := purgeExempt(os.Getenv("HOSTTHIS_CACHE_SKIP_OWNERS"))
 	pasteMgr := service.NewCacheInvalidating(manageSvc, cachePurger, exempt)
@@ -253,7 +261,7 @@ func main() {
 		// execution trace legitimately holds the response open far longer than
 		// any public request may.
 		ReadHeaderTimeout: 5 * time.Second,
-		ErrorLog:          logger,
+		ErrorLog:          slog.NewLogLogger(logger.Handler(), slog.LevelError),
 	}
 
 	httpSrv := &http.Server{
@@ -267,7 +275,7 @@ func main() {
 		WriteTimeout:      30 * time.Second,
 		IdleTimeout:       60 * time.Second,
 		MaxHeaderBytes:    8 << 10, // 8 KiB
-		ErrorLog:          logger,
+		ErrorLog:          slog.NewLogLogger(logger.Handler(), slog.LevelError),
 	}
 
 	// The servers run concurrently; the first signalling event wins and tears
@@ -281,19 +289,19 @@ func main() {
 	listenerFailed := false
 	go func() { errs <- sshServer.ListenAndServe() }()
 	go func() {
-		logger.Printf("http: listening on %s", *httpAddr)
+		logger.Info("http: listening", "addr", *httpAddr)
 		errs <- httpSrv.ListenAndServe()
 	}()
 	go func() {
-		logger.Printf("metrics: listening on %s", *metricsAddr)
+		logger.Info("metrics: listening", "addr", *metricsAddr)
 		errs <- metricsSrv.ListenAndServe()
 	}()
 	select {
 	case <-ctx.Done():
-		logger.Printf("signal received; shutting down")
+		logger.Info("signal received; shutting down")
 	case err := <-errs:
 		if err != nil && !errors.Is(err, http.ErrServerClosed) {
-			logger.Printf("server error: %v", err)
+			logger.Error("server error", "err", err)
 			// A listener that died is a failure, so the process exits non-zero
 			// after the drain below and the orchestrator sees a crash.
 			listenerFailed = true
@@ -310,11 +318,11 @@ func main() {
 		sshServer,
 		uploadSvc.WaitFinalize,
 	); err != nil {
-		logger.Printf("shutdown: %v", err)
+		logger.Error("shutdown", "err", err)
 	}
 	// Last: the drain above can still queue purges.
 	if err := purgerShutdown(shutdownCtx); err != nil {
-		logger.Printf("shutdown: cache purger: %v", err)
+		logger.Error("shutdown: cache purger", "err", err)
 	}
 	if listenerFailed {
 		os.Exit(1)
@@ -336,7 +344,7 @@ const (
 
 // sshConnectionBounds reads how long an SSH connection may stay silent and
 // how long it may last in total (docs/SPEC.md "Connection limits").
-func sshConnectionBounds(logger *log.Logger, uploadWait time.Duration) (idle, max time.Duration, err error) {
+func sshConnectionBounds(logger *slog.Logger, uploadWait time.Duration) (idle, max time.Duration, err error) {
 	idle = envParse("HOSTTHIS_SSH_IDLE_TIMEOUT", defaultSSHIdleTimeout, time.ParseDuration, "a duration")
 	max = envParse("HOSTTHIS_SSH_MAX_SESSION", defaultSSHMaxSession, time.ParseDuration, "a duration")
 	if idle <= 0 || max <= 0 {
@@ -346,13 +354,13 @@ func sshConnectionBounds(logger *log.Logger, uploadWait time.Duration) (idle, ma
 	if idle <= uploadWait {
 		return 0, 0, fmt.Errorf("HOSTTHIS_SSH_IDLE_TIMEOUT: %s must exceed the upload wait limit %s", idle, uploadWait)
 	}
-	logger.Printf("config: ssh idle timeout %s, max session %s", idle, max)
+	logger.Info("config: ssh timeouts", "idle_timeout", idle, "max_session", max)
 	return idle, max, nil
 }
 
 // buildUploadAdmission bounds concurrent uploads per process, since each holds
 // an encoder and stream buffers (docs/SPEC.md "Upload admission").
-func buildUploadAdmission(logger *log.Logger) (*hostssh.UploadAdmission, error) {
+func buildUploadAdmission(logger *slog.Logger) (*hostssh.UploadAdmission, error) {
 	limit := envParse("HOSTTHIS_UPLOAD_CONCURRENCY", defaultUploadConcurrency, strconv.Atoi, "an integer")
 	wait := envParse("HOSTTHIS_UPLOAD_WAIT", defaultUploadWait, time.ParseDuration, "a duration")
 	perKey := envParse("HOSTTHIS_UPLOAD_PER_KEY", min(defaultUploadPerKey, limit), strconv.Atoi, "an integer")
@@ -368,14 +376,14 @@ func buildUploadAdmission(logger *log.Logger) (*hostssh.UploadAdmission, error) 
 	if err := gate.RequirePace(int64(minBytes), time.Minute); err != nil {
 		return nil, fmt.Errorf("HOSTTHIS_UPLOAD_MIN_BYTES_PER_MINUTE: %w", err)
 	}
-	logger.Printf("config: upload concurrency %d per process, %d per key, %d per network, wait %s, at least %d bytes a minute", limit, perKey, perNetwork, wait, minBytes)
+	logger.Info("config: upload concurrency", "per_process", limit, "per_key", perKey, "per_network", perNetwork, "wait", wait, "min_bytes_per_minute", minBytes)
 	return gate, nil
 }
 
 // buildBlobStore returns the Worker payload store under the compression layer.
 // The Worker holds in-flight upload bytes in memory, so its writes queue by weight
 // (docs/SPEC.md "Worker upload admission").
-func buildBlobStore(logger *log.Logger) (*storage.CompressedBlobStore, error) {
+func buildBlobStore(logger *slog.Logger) (*storage.CompressedBlobStore, error) {
 	base := envOr("HOSTTHIS_WORKER_ENDPOINT", "")
 	rt, err := workerTransport(base, storage.WorkerBlobTransport())
 	if err != nil {
@@ -392,7 +400,7 @@ func buildBlobStore(logger *log.Logger) (*storage.CompressedBlobStore, error) {
 	if err != nil {
 		return nil, fmt.Errorf("HOSTTHIS_WORKER_PUT_BUDGET_BYTES / HOSTTHIS_WORKER_PUT_WAIT: %w", err)
 	}
-	logger.Printf("blobs: worker at %s (zstd-compressed at rest; put budget %d bytes, wait %s)", base, budget, wait)
+	logger.Info("blobs: worker (zstd-compressed at rest)", "url", base, "put_budget_bytes", budget, "wait", wait)
 	blobs := storage.NewCompressedBlobStore(gated)
 	blobs.SpillDir = os.Getenv("HOSTTHIS_STAGING_DIR")
 	return blobs, nil
@@ -402,7 +410,7 @@ func buildBlobStore(logger *log.Logger) (*storage.CompressedBlobStore, error) {
 // CachePurger, defaulting to Noop, and the shutdown that sends what it still
 // holds. The worker backend hands every purge to the Worker's purge queue at
 // HOSTTHIS_WORKER_ENDPOINT (docs/SPEC.md "Purge queue").
-func buildCachePurger(logger *log.Logger) (service.CachePurger, func(context.Context) error, error) {
+func buildCachePurger(logger *slog.Logger) (service.CachePurger, func(context.Context) error, error) {
 	backend := strings.ToLower(envOr("HOSTTHIS_CACHE_BACKEND", "noop"))
 	switch backend {
 	case "", "noop":
@@ -416,7 +424,7 @@ func buildCachePurger(logger *log.Logger) (service.CachePurger, func(context.Con
 		if err != nil {
 			return nil, nil, err
 		}
-		logger.Printf("cache: purges go to the worker's queue at %s", base)
+		logger.Info("cache: purges go to the worker's queue", "url", base)
 		q := &cache.Queue{Endpoint: base, HTTPClient: &http.Client{Timeout: 10 * time.Second, Transport: rt}, Logger: logger}
 		return q, q.Shutdown, nil
 	default:
@@ -451,12 +459,12 @@ func slugHostSuffix(apex, flat string) string {
 // buildURL returns the URL emitter for a scheme, mode, slug host suffix and
 // apex. Subdomain mode is required in production; path mode is dev-only (SPEC
 // "Dev-only path mode").
-func buildURL(scheme, suffix, apex, mode string, logger *log.Logger) hostssh.URLBuilder {
+func buildURL(scheme, suffix, apex, mode string, logger *slog.Logger) hostssh.URLBuilder {
 	if _, err := pasteURL(scheme, suffix, apex, mode, ""); err != nil {
-		logger.Fatalf("%v", err)
+		fatal(logger, "config error", "err", err)
 	}
 	if strings.EqualFold(mode, "path") {
-		logger.Printf("WARN running in path mode - origin isolation is dev-only. " +
+		logger.Warn("running in path mode - origin isolation is dev-only. " +
 			"Production deploys MUST use --mode subdomain.")
 	}
 	return func(slug domain.Slug) string {
@@ -504,7 +512,7 @@ func envParse[T any](key string, fallback T, parse func(string) (T, error), want
 	}
 	n, err := parse(v)
 	if err != nil {
-		fmt.Fprintf(os.Stderr, "hostthisd: %s=%q is not %s\n", key, v, want)
+		slog.Error("config error", "err", fmt.Sprintf("%s=%q is not %s", key, v, want))
 		os.Exit(2)
 	}
 	return n
@@ -536,7 +544,7 @@ var keyFingerprint = regexp.MustCompile(`^SHA256:[0-9a-f]{64}$`)
 
 // buildScreenGate wires pre-publish screening when HOSTTHIS_SCREEN_URL names
 // a service (docs/SPEC.md "Pre-publish screening"); nil screens nothing.
-func buildScreenGate(logger *log.Logger) (*service.ScreenGate, error) {
+func buildScreenGate(logger *slog.Logger) (*service.ScreenGate, error) {
 	base := os.Getenv("HOSTTHIS_SCREEN_URL")
 	if base == "" {
 		return nil, nil
@@ -552,7 +560,7 @@ func buildScreenGate(logger *log.Logger) (*service.ScreenGate, error) {
 		}
 		exempt[item] = true
 	}
-	logger.Printf("config: pre-publish screening at %s, %d exempt keys", base, len(exempt))
+	logger.Info("config: pre-publish screening", "url", base, "exempt_keys", len(exempt))
 	return &service.ScreenGate{
 		Screener: &screen.Client{
 			Base:  base,

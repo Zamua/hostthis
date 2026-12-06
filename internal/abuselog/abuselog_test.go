@@ -2,7 +2,7 @@ package abuselog
 
 import (
 	"encoding/json"
-	"fmt"
+	"log/slog"
 	"math/rand"
 	"net"
 	"net/netip"
@@ -12,12 +12,20 @@ import (
 	"github.com/Zamua/hostthis/internal/domain"
 )
 
-func capture() (*Logger, *[]string) {
-	var lines []string
-	return New(func(format string, args ...any) { lines = append(lines, fmt.Sprintf(format, args...)) }), &lines
+type sink []string
+
+// Write takes one record per call, as a slog handler writes them.
+func (s *sink) Write(p []byte) (int, error) {
+	*s = append(*s, string(p))
+	return len(p), nil
 }
 
-// A line carries the event, route and status, the client's address in its
+func capture() (*Logger, *sink) {
+	lines := &sink{}
+	return New(slog.New(slog.NewJSONHandler(lines, nil))), lines
+}
+
+// A record carries the event, route and status, the client's address in its
 // canonical text, and the subnet that address groups under.
 func TestLineCarriesTheAddressAndItsSubnet(t *testing.T) {
 	rng := rand.New(rand.NewSource(20261103))
@@ -45,7 +53,7 @@ func TestLineCarriesTheAddressAndItsSubnet(t *testing.T) {
 		if err := json.Unmarshal([]byte(line), &fields); err != nil {
 			t.Fatalf("not JSON: %q", line)
 		}
-		if len(fields) != 5 || fields["event"] != "rate-limited" || fields["route"] != "collection" || fields["status"] != float64(429) {
+		if len(fields) != 8 || fields["msg"] != "abuse" || fields["event"] != "rate-limited" || fields["route"] != "collection" || fields["status"] != float64(429) {
 			t.Fatalf("fields %v in %q", fields, line)
 		}
 		want, _ := netip.AddrFromSlice(ip)

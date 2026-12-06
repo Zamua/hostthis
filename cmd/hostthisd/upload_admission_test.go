@@ -1,8 +1,7 @@
 package main
 
 import (
-	"io"
-	"log"
+	"log/slog"
 	"testing"
 	"time"
 )
@@ -10,7 +9,7 @@ import (
 // Defaults apply when unset, overrides are honored, and out-of-range values
 // stop startup.
 func TestBuildUploadAdmission(t *testing.T) {
-	logger := log.New(io.Discard, "", 0)
+	logger := slog.New(slog.DiscardHandler)
 
 	gate, err := buildUploadAdmission(logger)
 	if err != nil {

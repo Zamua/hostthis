@@ -7,7 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
-	"log"
+	"log/slog"
 	"net/http"
 	"strings"
 	"sync"
@@ -39,7 +39,7 @@ type Queue struct {
 	// token for it.
 	Endpoint   string
 	HTTPClient *http.Client
-	Logger     *log.Logger
+	Logger     *slog.Logger
 
 	Backoff    time.Duration // wait after the first failure, doubled per failure
 	MaxBackoff time.Duration // the most one wait grows to
@@ -144,15 +144,15 @@ func (q *Queue) run() {
 		var rej *rejection
 		if errors.As(err, &rej) && rej.status == http.StatusBadRequest {
 			// No retry can fix a request the Worker calls malformed.
-			q.logf("cache: purge refused: %v (%v)", err, slugs)
+			q.warn("cache: purge refused", "err", err, "slugs", slugs)
 			continue
 		}
 		q.giveBack(slugs, urgent)
-		q.logf("cache: purge not queued, trying again in %s: %v", backoff, err)
+		q.warn("cache: purge not queued, trying again", "in", backoff, "err", err)
 		select {
 		case <-time.After(backoff):
 		case <-q.ctx.Done():
-			q.logf("cache: %d purge(s) dropped at shutdown", q.pending())
+			q.warn("cache: purges dropped at shutdown", "count", q.pending())
 			return
 		}
 		backoff = min(backoff*2, q.maxBackoff())
@@ -252,8 +252,8 @@ func (q *Queue) client() *http.Client {
 	return &http.Client{Timeout: 10 * time.Second}
 }
 
-func (q *Queue) logf(format string, args ...any) {
+func (q *Queue) warn(msg string, args ...any) {
 	if q.Logger != nil {
-		q.Logger.Printf(format, args...)
+		q.Logger.Warn(msg, args...)
 	}
 }

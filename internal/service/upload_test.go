@@ -5,7 +5,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"log"
+	"log/slog"
 	"strings"
 	"sync"
 	"testing"
@@ -123,7 +123,7 @@ func TestUpload_Create_LogsSlugRemint(t *testing.T) {
 	repo := &slugTakenNTimesRepo{PasteRepo: newRepo(t), failures: 2}
 	u := NewUpload(repo, fakeBlobUnit())
 	var buf bytes.Buffer
-	u.Logger = log.New(&buf, "", 0)
+	u.Logger = slog.New(slog.NewTextHandler(&buf, nil))
 
 	res, err := u.Create(context.Background(), bytes.NewReader([]byte("# remint me")), ownerOf("key:owner"), "", "")
 	if err != nil {

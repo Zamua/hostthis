@@ -8,7 +8,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"log"
+	"log/slog"
 	"net/http"
 	"time"
 
@@ -35,7 +35,7 @@ type PasteRepo struct {
 
 	// Logger receives one line per stored manifest skipped as undecodable. Nil
 	// drops them.
-	Logger *log.Logger
+	Logger *slog.Logger
 }
 
 func NewPasteRepo(base string, c *http.Client) *PasteRepo { return &PasteRepo{cell: newCell(base, c)} }
@@ -207,7 +207,7 @@ func (r *PasteRepo) storedManifest(raw json.RawMessage, slug domain.Slug, ver in
 			if ver != 0 {
 				where = fmt.Sprintf("%s v%d", slug, ver)
 			}
-			r.Logger.Printf("worker: paste %s: undecodable manifest read as none: %v", where, err)
+			r.Logger.Warn("worker: undecodable manifest read as none", "paste", where, "err", err)
 		}
 		// A failed decode may have filled some entries; none of them is trusted.
 		return domain.Manifest{}

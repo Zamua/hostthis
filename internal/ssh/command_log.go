@@ -25,9 +25,9 @@ func (s *Server) commandLogMiddleware() wish.Middleware {
 			next(rec)
 			verb, slug := commandFields(sess.Command())
 			ip := remoteIP(sess)
-			s.Logger.Printf("ssh: command verb=%s slug=%s outcome=%s ms=%d key=%s auth=%s addr=%s subnet=%s",
-				verb, slug, outcomeLabel(rec), time.Since(start).Milliseconds(),
-				sessionKeyHash(sess), sessionAuthMethod(sess), domain.AddrText(ip), domain.SubnetOf(ip))
+			s.Logger.Info("ssh: command",
+				"verb", verb, "slug", slug, "outcome", outcomeLabel(rec), "ms", time.Since(start).Milliseconds(),
+				"key", sessionKeyHash(sess), "auth", sessionAuthMethod(sess), "addr", domain.AddrText(ip), "subnet", domain.SubnetOf(ip))
 			if rec.set && s.Abuse != nil {
 				if event, ok := abuseEvent(rec.code); ok {
 					s.Abuse.Log(event, "ssh", rec.code, ip)

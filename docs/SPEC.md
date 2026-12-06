@@ -4978,9 +4978,9 @@ edge's classification of a direct request (null on a forwarded one).
 
 ### Abuse log on hostthisd
 
-`hostthisd` writes the same line for the abuse events on its SSH surface, and
-nothing for normal traffic: `{"event","route","status","addr","subnet"}`, with
-no `country` or `asn`. The subnet grouping is the Worker's (IPv4 /24, IPv6 /40,
+`hostthisd` logs the same events for its SSH surface, and nothing for normal
+traffic: one `abuse` record carrying `event`, `route`, `status`, `addr` and
+`subnet`, with no `country` or `asn` (see "Log format on hostthisd"). The subnet grouping is the Worker's (IPv4 /24, IPv6 /40,
 IPv4-mapped IPv6 as IPv4, `unknown` for anything that does not parse), held to
 the same vectors (`testdata/abuse-subnet-vectors.json`). The events are an SSH
 key seen for the first time on its subnet (`created`, status 0, only when the
@@ -4993,7 +4993,7 @@ exit code.
 
 ### Command log on the SSH surface
 
-Every SSH session logs one line when it ends: the verb, the slug it targets
+Every SSH session logs one `ssh: command` record when it ends: the verb, the slug it targets
 (`-` for none), its outcome, and its duration, followed by who ran it and
 from where: `key` (the first 16 hex digits of the SHA-256 of the identity,
 the short owner hash the operator tools and the audit log use, or `-` for a
@@ -5005,6 +5005,15 @@ or `keyboard-interactive`), `addr` (the client's address) and `subnet` (the
 one, so no free-form client input reaches the log: no names, labels, flags,
 payload, or key material beyond that hash. These lines are kept as long as
 the deployment keeps its logs.
+
+### Log format on hostthisd
+
+`hostthisd` writes its log to stderr through `log/slog`, one record per line,
+with `time` (UTC), `level`, `msg` and the record's own fields. The default is
+`key=value` text; `HOSTTHIS_LOG_FORMAT=json` writes one JSON object per line,
+and any other value but `text` or unset refuses to start. `WARN` is a degraded
+or failed step the process carries on from; `ERROR` is an internal failure
+answered to a client, a server or shutdown failure, or a refusal to start.
 
 #### The bare URL always serves the shell (no `Accept` negotiation)
 
@@ -5713,6 +5722,7 @@ file). Defaults in parens:
 --landing                / HOSTTHIS_LANDING                 path to landing.html                    (web/landing.html)
 --fresh-keys-per-subnet  / HOSTTHIS_FRESH_KEYS_PER_SUBNET   sybil-gate threshold                    (20)
 --fresh-keys-window      / HOSTTHIS_FRESH_KEYS_WINDOW       sybil-gate rolling window               (24h)
+                         / HOSTTHIS_LOG_FORMAT              text | json                             (text)
 
 # Storage (metadata and blobs)
                          / HOSTTHIS_WORKER_ENDPOINT          Worker base URL                  (required)

@@ -1,8 +1,7 @@
 package main
 
 import (
-	"io"
-	"log"
+	"log/slog"
 	"testing"
 	"time"
 )
@@ -10,7 +9,7 @@ import (
 // Defaults apply when unset, overrides are honored, and a value that is not
 // positive or does not exceed the upload wait stops startup.
 func TestSSHConnectionBounds(t *testing.T) {
-	logger := log.New(io.Discard, "", 0)
+	logger := slog.New(slog.DiscardHandler)
 	const uploadWait = 30 * time.Second
 
 	idle, max, err := sshConnectionBounds(logger, uploadWait)

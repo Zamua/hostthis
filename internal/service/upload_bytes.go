@@ -3,7 +3,7 @@ package service
 import (
 	"context"
 	"errors"
-	"log"
+	"log/slog"
 
 	"github.com/Zamua/hostthis/internal/domain"
 )
@@ -12,18 +12,18 @@ import (
 // returned: the caller's outcome is already decided, and a leaked prefix costs
 // space, never a read. An empty id is a version recorded without an upload id,
 // which owns nothing to delete.
-func discardUpload(blob BlobUnit, logger *log.Logger, uploadID string) {
+func discardUpload(blob BlobUnit, logger *slog.Logger, uploadID string) {
 	if uploadID == "" {
 		return
 	}
 	if err := blob.DeleteUpload(context.Background(), uploadID); err != nil && logger != nil {
-		logger.Printf("upload %s: delete objects: %v", uploadID, err)
+		logger.Warn("upload: delete objects", "upload", uploadID, "err", err)
 	}
 }
 
 // discardRelease deletes what a version delete freed. Failures are logged, as
 // for discardUpload.
-func discardRelease(blob BlobUnit, logger *log.Logger, rel domain.VersionRelease) {
+func discardRelease(blob BlobUnit, logger *slog.Logger, rel domain.VersionRelease) {
 	if !rel.Listed {
 		discardUpload(blob, logger, rel.Upload)
 		return
@@ -32,7 +32,7 @@ func discardRelease(blob BlobUnit, logger *log.Logger, rel domain.VersionRelease
 		id, ok := domain.UploadIDOfPrefix(prefix)
 		if !ok {
 			if logger != nil {
-				logger.Printf("release: skip malformed prefix %q", prefix)
+				logger.Warn("release: skip malformed prefix", "prefix", prefix)
 			}
 			continue
 		}
@@ -40,7 +40,7 @@ func discardRelease(blob BlobUnit, logger *log.Logger, rel domain.VersionRelease
 	}
 	for _, key := range rel.Keys {
 		if err := blob.DeleteObject(context.Background(), key); err != nil && logger != nil {
-			logger.Printf("object %s: delete: %v", key, err)
+			logger.Warn("object: delete", "key", key, "err", err)
 		}
 	}
 }
@@ -49,13 +49,13 @@ func discardRelease(blob BlobUnit, logger *log.Logger, rel domain.VersionRelease
 // but only when the failure proves the write never lands. A lost response can
 // still publish later through the backend's recovery, and deleting its bytes
 // would break the version it publishes, so those objects are kept.
-func abandonUpload(blob BlobUnit, logger *log.Logger, uploadID string, commitErr error) {
+func abandonUpload(blob BlobUnit, logger *slog.Logger, uploadID string, commitErr error) {
 	if refusedCommit(commitErr) {
 		discardUpload(blob, logger, uploadID)
 		return
 	}
 	if logger != nil {
-		logger.Printf("upload %s: metadata outcome unknown, objects kept: %v", uploadID, commitErr)
+		logger.Warn("upload: metadata outcome unknown, objects kept", "upload", uploadID, "err", commitErr)
 	}
 }
 

@@ -6,7 +6,7 @@ package main
 import (
 	"errors"
 	"fmt"
-	"log"
+	"log/slog"
 	"net/http"
 	"time"
 
@@ -49,7 +49,7 @@ type siteStore interface {
 }
 
 // buildMetadata wires the worker adapters.
-func buildMetadata(apex string, logger *log.Logger) (*metadataBundle, error) {
+func buildMetadata(apex string, logger *slog.Logger) (*metadataBundle, error) {
 	base := envOr("HOSTTHIS_WORKER_ENDPOINT", "")
 	if base == "" {
 		return nil, errors.New("HOSTTHIS_WORKER_ENDPOINT is required")
@@ -68,7 +68,7 @@ func buildMetadata(apex string, logger *log.Logger) (*metadataBundle, error) {
 		return nil, err
 	}
 
-	logger.Printf("metadata: worker at %s", base)
+	logger.Info("metadata: worker", "url", base)
 	return &metadataBundle{
 		Repo:     repo,
 		KeyGate:  worker.NewKeyGateRepo(base, client),
