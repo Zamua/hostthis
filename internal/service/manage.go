@@ -6,8 +6,8 @@ import (
 	"fmt"
 	"io"
 	"log"
-	"strings"
 	"time"
+	"unicode"
 	"unicode/utf8"
 
 	"github.com/Zamua/hostthis/internal/domain"
@@ -69,7 +69,7 @@ var ErrNotFound = errors.New("service: not found")
 // ErrQuarantined tells an owner their paste is quarantined by the operator.
 var ErrQuarantined = errors.New("service: this paste is quarantined by the operator")
 
-// ErrInvalidName is returned by Rename when the name violates the length /
+// ErrInvalidName is returned by Create and Rename when the name violates the length /
 // unicode rules.
 var ErrInvalidName = errors.New("service: name must be 1–60 printable Unicode chars, no newlines")
 
@@ -417,8 +417,17 @@ func (m *Manage) Whoami(owner domain.Owner, subnet string) (WhoamiInfo, error) {
 	return info, nil
 }
 
-// validName holds the spec's rule: 1-60 printable Unicode chars, no newlines.
+// validName holds the spec's rule: 1-60 printable Unicode chars, which leaves
+// out newlines and every other control character.
 func validName(s string) bool {
 	n := utf8.RuneCountInString(s)
-	return n > 0 && n <= 60 && !strings.ContainsAny(s, "\n\r")
+	if n == 0 || n > 60 || !utf8.ValidString(s) {
+		return false
+	}
+	for _, r := range s {
+		if !unicode.IsPrint(r) {
+			return false
+		}
+	}
+	return true
 }

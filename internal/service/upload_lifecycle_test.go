@@ -304,3 +304,76 @@ func (f *fakeBlobs) Delete(key string) error {
 	delete(f.stored, key)
 	return nil
 }
+
+// flakyReadyRepo fails MarkReady a set number of times before passing through.
+type flakyReadyRepo struct {
+	PasteRepo
+	mu       sync.Mutex
+	failures int
+	calls    int
+}
+
+func (r *flakyReadyRepo) MarkReady(p domain.Paste) error {
+	r.mu.Lock()
+	r.calls++
+	fail := r.calls <= r.failures
+	r.mu.Unlock()
+	if fail {
+		return errors.New("metadata unavailable")
+	}
+	return r.PasteRepo.MarkReady(p)
+}
+
+func newFlakyReadyStack(t *testing.T, failures int) (*Upload, *flakyReadyRepo, PasteRepo, chan struct{}) {
+	t.Helper()
+	inner := newRepo(t)
+	repo := &flakyReadyRepo{PasteRepo: inner, failures: failures}
+	u := NewUpload(repo, storage.NewCompressedBlobStore(newFakeBlobs()))
+	u.markReadyWaits = []time.Duration{0, 0, 0}
+	done := make(chan struct{}, 8)
+	u.onFinalizeDone = func() { done <- struct{}{} }
+	t.Cleanup(u.WaitFinalize)
+	return u, repo, inner, done
+}
+
+// A ready flip that fails transiently is retried, so the durable paste does not
+// stay pending.
+func TestUpload_Finalize_RetriesFailedReadyFlip(t *testing.T) {
+	u, repo, inner, done := newFlakyReadyStack(t, 2)
+	res, err := u.Create(context.Background(), bytes.NewReader([]byte("<p>retry</p>")), ownerOf("key:owner"), "", "")
+	if err != nil {
+		t.Fatalf("create: %v", err)
+	}
+	waitFinalize(t, done)
+	got, err := inner.Get(res.Paste.Slug)
+	if err != nil {
+		t.Fatalf("get: %v", err)
+	}
+	if got.Status != domain.PasteStatusReady {
+		t.Fatalf("status after a flip that failed twice: got %q, want ready", got.Status)
+	}
+	if repo.calls != 3 {
+		t.Fatalf("MarkReady calls = %d, want 3", repo.calls)
+	}
+}
+
+// The retries are bounded: a flip that keeps failing gives up and leaves the
+// paste pending.
+func TestUpload_Finalize_ReadyFlipRetriesAreBounded(t *testing.T) {
+	u, repo, inner, done := newFlakyReadyStack(t, 100)
+	res, err := u.Create(context.Background(), bytes.NewReader([]byte("<p>stuck</p>")), ownerOf("key:owner"), "", "")
+	if err != nil {
+		t.Fatalf("create: %v", err)
+	}
+	waitFinalize(t, done)
+	if repo.calls != 4 {
+		t.Fatalf("MarkReady calls = %d, want 4 (one try and three retries)", repo.calls)
+	}
+	got, err := inner.Get(res.Paste.Slug)
+	if err != nil {
+		t.Fatalf("get: %v", err)
+	}
+	if got.Status != domain.PasteStatusPending {
+		t.Fatalf("status = %q, want pending", got.Status)
+	}
+}
