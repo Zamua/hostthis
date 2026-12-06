@@ -1423,6 +1423,13 @@ The remaining rules, shared by every route above:
   encoded surrogate), on GET, PUT and DELETE alike, before any storage call:
   such bytes have no single text form, so a key written under one could not
   be read back under the same one.
+- Every error under `/api/rooms`, and on `/api/push/key`, is a JSON object
+  `{"error": "<message>"}` (`application/json; charset=utf-8`, `X-Content-Type-Options:
+  nosniff`), whatever the status; the message is for a human and may be
+  reworded, so a client branches on the status. The 404 for a missing app,
+  room or key is `{"error": "not found"}`. A request the public router refuses
+  before it reaches the rooms (a host that is no app, a malformed escape) gets
+  the router's plain-text answer.
 - A route answers only its listed methods; any other method is a **405** with
   an `Allow` header naming them.
 - A PUT body is read to at most 256 KiB plus one byte, so an oversized body

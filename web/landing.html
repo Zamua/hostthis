@@ -186,7 +186,8 @@ Rooms are deleted with their site.</p>
   <dt>DELETE /api/rooms/&lt;id&gt;/&lt;key&gt;</dt><dd>remove</dd>
 </dl>
 <p class="ink-soft">In whole-room reads a value that parses as JSON nests as JSON;
-any other value is a string. 256 KiB and 256 keys per room, 64 MiB per app.</p>
+any other value is a string. 256 KiB and 256 keys per room, 64 MiB per app.
+Errors are <code>{"error": "..."}</code> with the HTTP status.</p>
 </div>
 
 <h2>Websockets</h2>

@@ -109,6 +109,7 @@ DELETE /api/rooms/<id>/<key>  remove
 
 In whole-room reads a value that parses as JSON nests as JSON; any other value
 is a string. 256 KiB and 256 keys per room, 64 MiB per app.
+Errors are `{"error": "..."}` with the HTTP status.
 
 ## WEBSOCKETS
 
