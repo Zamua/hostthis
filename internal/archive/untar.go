@@ -14,18 +14,13 @@ import (
 )
 
 // Untar streams a gzip-tar archive from src, applying the domain's guards to
-// every entry. quotaBudget is the identity's remaining quota in bytes.
+// every entry, and returns its manifest and its keep list, when it has one at
+// the site root (docs/SPEC.md "Redeploy reuse"). quotaBudget is the identity's
+// remaining quota in bytes.
 //
 // No durable I/O of its own: on error the caller persists nothing and deletes
 // whatever the sink already wrote.
-func Untar(src io.Reader, sink domain.FileSink, quotaBudget int64) (domain.Manifest, error) {
-	man, _, err := UntarKeep(src, sink, quotaBudget)
-	return man, err
-}
-
-// UntarKeep is Untar that also returns the archive's keep list, when it has
-// one at the site root (docs/SPEC.md "Redeploy reuse").
-func UntarKeep(src io.Reader, sink domain.FileSink, quotaBudget int64) (domain.Manifest, *domain.KeepList, error) {
+func Untar(src io.Reader, sink domain.FileSink, quotaBudget int64) (domain.Manifest, *domain.KeepList, error) {
 	ex := domain.NewSiteExtractor(quotaBudget)
 
 	gz, err := gzip.NewReader(src)

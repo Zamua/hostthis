@@ -15,7 +15,7 @@ import (
 )
 
 // PasteAdmin is the persistence interface for everything except "create a new
-// paste". internal/storage.PasteRepo satisfies it.
+// paste". internal/worker.PasteRepo satisfies it.
 type PasteAdmin interface {
 	Get(domain.Slug) (domain.Paste, error)
 	ListByOwner(owner string) ([]domain.Paste, error)

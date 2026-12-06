@@ -26,21 +26,18 @@ func TestListTableVersColumn(t *testing.T) {
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
 			tc.p.Slug, tc.p.Kind = "abcd2345", "html"
-			if got := tableRow(t, []domain.Paste{tc.p}, nil); got[1] != "-" || got[4] != tc.want {
+			if got := tableRow(t, []domain.Paste{tc.p}); got[1] != "-" || got[4] != tc.want {
 				t.Fatalf("row %q, want NAME - and VERS %q", got, tc.want)
 			}
 		})
 	}
 
-	if got := tableRow(t, nil, []domain.Site{{Slug: "site2345", Kind: domain.KindSite}}); got[4] != "-" {
-		t.Fatalf("site row %q, want VERS -", got)
-	}
 }
 
 // tableRow is the list table's only data row, split into its five columns.
-func tableRow(t *testing.T, pastes []domain.Paste, sites []domain.Site) []string {
+func tableRow(t *testing.T, pastes []domain.Paste) []string {
 	t.Helper()
-	out, _ := listOutput(t, formatTable, pastes, sites)
+	out, _ := listOutput(t, formatTable, pastes)
 	lines := strings.Split(strings.TrimRight(out, "\n"), "\n")
 	if len(lines) != 2 {
 		t.Fatalf("table %q, want a header and one row", out)

@@ -151,9 +151,3 @@ func (a *Sites) Delete(slug domain.Slug, wantIdentity domain.Identity, wantCreat
 func (a *Sites) SumActiveBytesByOwner(string, time.Time) (int64, error) {
 	return 0, nil
 }
-
-// ListSitesByOwner returns nothing, for the reason the sum returns zero: a
-// directory is already in the paste listing this is concatenated onto.
-func (a *Sites) ListSitesByOwner(string, time.Time) ([]domain.Site, error) {
-	return nil, nil
-}

@@ -8,7 +8,7 @@ import (
 )
 
 // KeyGateRepo is the persistence interface backing the per-IP-subnet
-// Sybil rate limit. internal/storage.KeyGateRepo satisfies it.
+// Sybil rate limit. internal/worker.KeyGateRepo satisfies it.
 type KeyGateRepo interface {
 	// AdmitNewKey is the atomic check: returns knownAlready=true if
 	// (identity, subnet) is already on file (no rate-limit accounting),

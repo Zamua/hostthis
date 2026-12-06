@@ -17,7 +17,7 @@ import (
 )
 
 // SiteRepo is the persistence interface the site-deploy + site-read
-// services need. internal/storage.SiteRepo satisfies it.
+// services need. internal/storage.Sites satisfies it.
 type SiteRepo interface {
 	InsertWithQuotaCheck(ctx context.Context, s domain.Site, storedBytes int, userCap int64, now time.Time) error
 	// ReplaceWithQuotaCheck re-deploys an EXISTING owned site in place. s.Slug
@@ -39,14 +39,10 @@ type SiteRepo interface {
 	// deploy path adds the paste-side sum to compute the budget the untar may
 	// fill before the persistence-time check.
 	SumActiveBytesByOwner(owner string, now time.Time) (int64, error)
-	// ListSitesByOwner returns the identity's active sites. A site counts
-	// against the shared quota, so `list` must show it or the quota is
-	// invisible and unfreeable.
-	ListSitesByOwner(owner string, now time.Time) ([]domain.Site, error)
 }
 
 // PasteByteSummer is the slice of the paste repo the deploy path needs for
-// its remaining-budget computation. internal/storage.PasteRepo satisfies it.
+// its remaining-budget computation. internal/worker.PasteRepo satisfies it.
 type PasteByteSummer interface {
 	SumActiveBytesByOwner(owner string, now time.Time) (int, error)
 }
@@ -85,7 +81,6 @@ type SiteDeployer interface {
 	Deploy(ctx context.Context, body io.Reader, owner domain.Owner) (SiteResult, error)
 	DeployToSlug(ctx context.Context, slug domain.Slug, body io.Reader, owner domain.Owner) (SiteResult, error)
 	Delete(slug domain.Slug, owner domain.Owner) error
-	ListSites(owner domain.Owner) ([]domain.Site, error)
 	Have(slug domain.Slug, owner domain.Owner) (Held, error)
 }
 
@@ -126,11 +121,6 @@ var _ SiteDeployer = (*DeploySite)(nil)
 // NewDeploySite wires defaults.
 func NewDeploySite(sites SiteRepo, pastes PasteByteSummer, blob BlobUnit) *DeploySite {
 	return &DeploySite{Sites: sites, Pastes: pastes, Blob: blob, Now: time.Now}
-}
-
-// ListSites returns the owner's active static sites.
-func (d *DeploySite) ListSites(owner domain.Owner) ([]domain.Site, error) {
-	return d.Sites.ListSitesByOwner(owner.String(), d.Now().UTC())
 }
 
 // SiteResult is what Deploy produced for the SSH layer to format.
@@ -230,7 +220,7 @@ func (d *DeploySite) extract(ctx context.Context, body io.Reader, owner domain.O
 		limit = domain.MaxSiteArchiveBytes
 	}
 	capped := &archiveCapReader{r: body, left: limit}
-	man, keep, err := archive.UntarKeep(capped, sink, budget)
+	man, keep, err := archive.Untar(capped, sink, budget)
 	if err == nil && keep != nil {
 		err = d.applyKeepList(man, *keep, base, sink)
 	}
@@ -624,25 +614,4 @@ func storeErr(p string, err error) error {
 		return domain.ErrArchiveTooLarge
 	}
 	return fmt.Errorf("blob put %q: %w", p, err)
-}
-
-// ArchiveAdapter presents DeploySite as the upload service's ArchiveDeployer,
-// so one Create call handles both cardinalities and no transport has to know
-// there are two services behind it.
-type ArchiveAdapter struct{ Deployer *DeploySite }
-
-func (a ArchiveAdapter) Deploy(ctx context.Context, body io.Reader, owner domain.Owner) (Result, error) {
-	res, err := a.Deployer.Deploy(ctx, body, owner)
-	if err != nil {
-		return Result{}, err
-	}
-	// Only the slug and owner are read downstream; the manifest stays on the
-	// stored paste rather than being copied into the response.
-	return Result{Paste: domain.Paste{
-		Slug:      res.Site.Slug,
-		Identity:  res.Site.Identity,
-		Kind:      res.Site.Kind,
-		CreatedAt: res.Site.CreatedAt,
-		UpdatedAt: res.Site.UpdatedAt,
-	}}, nil
 }

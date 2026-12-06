@@ -98,7 +98,7 @@ func TestSafeUntar_HappyPath(t *testing.T) {
 		{name: "sub/page.html", body: "<p>x</p>"},
 	})
 	sink := newRecordingSink()
-	man, err := archive.Untar(bytes.NewReader(arc), sink, int64(domain.UserQuotaBytes))
+	man, _, err := archive.Untar(bytes.NewReader(arc), sink, int64(domain.UserQuotaBytes))
 	if err != nil {
 		t.Fatalf("SafeUntar: %v", err)
 	}
@@ -152,7 +152,7 @@ func TestUntar_RejectsUnsafeEntries(t *testing.T) {
 		t.Run(c.name, func(t *testing.T) {
 			arc := makeGzipTar(t, []tarEntry{{name: "index.html", body: "<h1>ok</h1>"}, c.entry})
 			sink := newRecordingSink()
-			_, err := archive.Untar(bytes.NewReader(arc), sink, int64(domain.UserQuotaBytes))
+			_, _, err := archive.Untar(bytes.NewReader(arc), sink, int64(domain.UserQuotaBytes))
 			if !errors.Is(err, domain.ErrUnsafeArchive) {
 				t.Fatalf("%s: got %v, want domain.ErrUnsafeArchive", c.name, err)
 			}
@@ -169,7 +169,7 @@ func TestSafeUntar_AllowsDotSlashPrefix(t *testing.T) {
 	// "./index.html" is the common `tar czf - .` shape: accepted, and cleaned
 	// to "index.html".
 	arc := makeGzipTar(t, []tarEntry{{name: "./index.html", body: "<h1>ok</h1>"}})
-	man, err := archive.Untar(bytes.NewReader(arc), newRecordingSink(), int64(domain.UserQuotaBytes))
+	man, _, err := archive.Untar(bytes.NewReader(arc), newRecordingSink(), int64(domain.UserQuotaBytes))
 	if err != nil {
 		t.Fatalf("SafeUntar: %v", err)
 	}
@@ -188,7 +188,7 @@ func TestSafeUntar_RunningTotalAcrossEntries(t *testing.T) {
 		{name: "b.html", body: chunk},
 		{name: "c.html", body: chunk}, // 1.2 MiB cumulative > 1 MiB budget
 	})
-	_, err := archive.Untar(bytes.NewReader(arc), newRecordingSink(), 1<<20)
+	_, _, err := archive.Untar(bytes.NewReader(arc), newRecordingSink(), 1<<20)
 	if !errors.Is(err, domain.ErrArchiveTooLarge) {
 		t.Fatalf("running total: got %v, want domain.ErrArchiveTooLarge", err)
 	}
@@ -200,7 +200,7 @@ func TestSafeUntar_FileCountCap(t *testing.T) {
 	for i := range domain.MaxSiteFiles + 1 {
 		entries = append(entries, tarEntry{name: "f" + strconv.Itoa(i) + ".txt", body: "y"})
 	}
-	_, err := archive.Untar(bytes.NewReader(makeGzipTar(t, entries)), newRecordingSink(), int64(domain.UserQuotaBytes))
+	_, _, err := archive.Untar(bytes.NewReader(makeGzipTar(t, entries)), newRecordingSink(), int64(domain.UserQuotaBytes))
 	if !errors.Is(err, domain.ErrTooManyFiles) {
 		t.Fatalf("file count: got %v, want domain.ErrTooManyFiles", err)
 	}
@@ -208,7 +208,7 @@ func TestSafeUntar_FileCountCap(t *testing.T) {
 
 func TestSafeUntar_RejectsNonGzip(t *testing.T) {
 	// Plain bytes, no gzip wrapper: rejected as unsupported.
-	_, err := archive.Untar(strings.NewReader("not a gzip stream at all"), newRecordingSink(), int64(domain.UserQuotaBytes))
+	_, _, err := archive.Untar(strings.NewReader("not a gzip stream at all"), newRecordingSink(), int64(domain.UserQuotaBytes))
 	if !errors.Is(err, domain.ErrUnsupportedKind) {
 		t.Fatalf("non-gzip: got %v, want domain.ErrUnsupportedKind", err)
 	}
@@ -220,7 +220,7 @@ func TestSafeUntar_CorruptTarInGzip(t *testing.T) {
 	gz := gzip.NewWriter(&buf)
 	_, _ = gz.Write(bytes.Repeat([]byte{0x42}, 2048))
 	_ = gz.Close()
-	_, err := archive.Untar(bytes.NewReader(buf.Bytes()), newRecordingSink(), int64(domain.UserQuotaBytes))
+	_, _, err := archive.Untar(bytes.NewReader(buf.Bytes()), newRecordingSink(), int64(domain.UserQuotaBytes))
 	if !errors.Is(err, domain.ErrUnsupportedKind) {
 		t.Fatalf("corrupt tar: got %v, want domain.ErrUnsupportedKind", err)
 	}
@@ -233,7 +233,7 @@ func TestSafeUntar_IdenticalFilesAreSeparateObjects(t *testing.T) {
 		{name: "index.html", body: same},
 		{name: "copy.html", body: same},
 	})
-	man, err := archive.Untar(bytes.NewReader(arc), newRecordingSink(), int64(domain.UserQuotaBytes))
+	man, _, err := archive.Untar(bytes.NewReader(arc), newRecordingSink(), int64(domain.UserQuotaBytes))
 	if err != nil {
 		t.Fatalf("SafeUntar: %v", err)
 	}
@@ -265,7 +265,7 @@ func TestGuard_BombAbortsBeforeFullExpansion(t *testing.T) {
 	})
 
 	sink := newRecordingSink()
-	_, err := archive.Untar(bytes.NewReader(arc), sink, cap)
+	_, _, err := archive.Untar(bytes.NewReader(arc), sink, cap)
 	if !errors.Is(err, domain.ErrArchiveTooLarge) {
 		t.Fatalf("bomb: got %v, want domain.ErrArchiveTooLarge", err)
 	}
@@ -288,7 +288,7 @@ func TestGuard_ManifestPathTextCapRejected(t *testing.T) {
 	for i := range 2000 {
 		entries = append(entries, tarEntry{name: fmt.Sprintf("dir%06d%s.html", i, stem), body: "x"})
 	}
-	_, err := archive.Untar(bytes.NewReader(makeGzipTar(t, entries)), newRecordingSink(), int64(domain.UserQuotaBytes))
+	_, _, err := archive.Untar(bytes.NewReader(makeGzipTar(t, entries)), newRecordingSink(), int64(domain.UserQuotaBytes))
 	if !errors.Is(err, domain.ErrTooManyFiles) {
 		t.Fatalf("manifest path-text cap: got %v, want domain.ErrTooManyFiles", err)
 	}
@@ -302,7 +302,7 @@ func TestGuard_PerPathLengthCapRejected(t *testing.T) {
 		{name: "index.html", body: "<h1>ok</h1>"},
 		{name: long, body: "x"},
 	})
-	_, err := archive.Untar(bytes.NewReader(arc), newRecordingSink(), int64(domain.UserQuotaBytes))
+	_, _, err := archive.Untar(bytes.NewReader(arc), newRecordingSink(), int64(domain.UserQuotaBytes))
 	if !errors.Is(err, domain.ErrTooManyFiles) {
 		t.Fatalf("per-path length cap: got %v, want domain.ErrTooManyFiles", err)
 	}
