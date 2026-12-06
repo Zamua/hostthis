@@ -27,7 +27,7 @@ Append `?raw` to a page URL for the source bytes (fetching the page itself retur
 
 ## Sites
 
-A gzip tarball is a static site: a missing extensionless path serves index.html, a root 404.html answers every missing path, one top-level directory is flattened, and a redeploy stores only changed files (`have <slug>` lists what is held).
+A gzip tarball is a static site: a missing extensionless path serves index.html, a root 404.html answers every missing path, one top-level directory is flattened, and a redeploy stores only changed files (`have <slug>` lists what is held). A root `.hostthis-immutable` lists directories of content-hashed files, one per line (`assets/`), which browsers then keep for a year without asking; send it with every deploy.
 
 ## Persistence
 

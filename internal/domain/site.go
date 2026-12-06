@@ -58,6 +58,9 @@ type ManifestEntry struct {
 	// stored with the version it describes. Empty on a file inside a
 	// directory, on a document with none, and on entries written before it.
 	Title string `json:",omitempty"`
+	// Immutable marks a site file under a prefix the owner declared
+	// immutable.
+	Immutable bool `json:",omitempty"`
 }
 
 // Ref is where the entry's stored bytes live.
@@ -94,6 +97,9 @@ func (e ManifestEntry) DecodedLength() (int, bool) {
 // enforced by the safe-untar that produces them.
 type Manifest struct {
 	Files map[string]ManifestEntry
+	// ImmutablePrefixes is what the deploy's archive declared, for
+	// ApplyImmutable. Not stored: the entries carry the result.
+	ImmutablePrefixes []string `json:"-"`
 }
 
 // Limits on a single site deploy. These bound the untar so a hostile archive

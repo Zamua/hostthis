@@ -1194,6 +1194,35 @@ the explicit target. The fresh-random-slug path is only the no-slug
 create case. The `EnsureUnique` slug collision dance (the
 random-slug retry loop) does NOT apply to a targeted re-deploy.
 
+### Immutable paths
+
+By default every file of a site is revalidated on each load (see
+"Cache-Control posture"). A site whose build puts content-hashed names in known
+directories may say so, with a `.hostthis-immutable` file at the site root:
+
+```
+# vite
+assets/
+```
+
+- **Format.** One directory prefix per line, relative to the site root, ending
+  in `/`. Blank lines and lines starting `#` are skipped; surrounding space is
+  ignored. At most 4 KiB and 16 prefixes. The root cannot be named, nor can an
+  absolute path or one holding `.`, `..`, an empty segment or a backslash. An
+  invalid file refuses the whole deploy, with an error naming the line.
+- **Effect.** A file whose path starts with a listed prefix is served with
+  `Cache-Control: public, max-age=31536000, immutable`. Everything else is
+  unchanged, as are the misses: a route-shaped miss under a prefix serves the
+  root `index.html` with its usual posture, and a 404 stays a 404.
+- **The owner's promise.** A browser that holds such a file does not ask again
+  for a year, so a redeploy, delete or quarantine does not reach that copy. A
+  listed directory must only hold files whose name changes with their bytes.
+- **Per deploy.** The file is read from each archive and never stored or
+  served, so it is not in `have`'s answer: a redeploy that omits it declares
+  nothing, whatever its keep list carries. It is read only from the directory
+  that becomes the site root, and ignored anywhere else. A knowledge base has
+  no immutable files.
+
 ### Byte-identical validation harness
 
 The static-site contract is "what you upload is what is served": every
@@ -4695,7 +4724,8 @@ body is flowing, an error ends it.
 Content responses carry the sandbox headers (see "HTML sandboxing"),
 `Cache-Control: public, no-cache`, `ETag` and `Last-Modified`, and answer
 conditional requests before any payload is read (see "Cache-Control
-posture"). Raw bytes take the kind's raw type (`text/plain; charset=utf-8`
+posture"; a file under a declared prefix is the exception, see "Immutable
+paths"). Raw bytes take the kind's raw type (`text/plain; charset=utf-8`
 when it has none), a site or knowledge base file its stored type
 (`application/octet-stream` when empty). Every 500 is bare:
 its text with `Content-Type`, `X-Content-Type-Options: nosniff` and
@@ -4795,7 +4825,8 @@ off unless configured, and used only where the runtime has a Cache API
   304 itself, by RFC 9110's rules, and a `Range` with the part asked for)
   without a cell call or a payload read. A stored response that states its
   length keeps it, so a hit carries `Content-Length` as a miss does. A hit
-  reaches the client with `Cache-Control: public, no-cache`; a 304, or the
+  reaches the client with `Cache-Control: public, no-cache` (a file declared
+  immutable keeps its own, see "Immutable paths"); a 304, or the
   answer to a HEAD, carries no body. A conditional request, a range request
   or a HEAD that misses goes to the read path and fills nothing. Only a `200` with the
   content posture is stored: never a 5xx, a 404, or a pending or failed page.
@@ -4845,7 +4876,8 @@ hostthis has two scaling cliffs that a CDN solves:
 
 ### Cache-Control posture
 
-Every response that serves a paste's or site's content sets:
+Every response that serves a paste's or site's content sets the following
+(a site file under a declared prefix differs, see "Immutable paths"):
 
 ```
 Cache-Control: public, no-cache
@@ -4878,7 +4910,8 @@ lifecycle status").
 
 A site file's name is never taken as proof that its bytes are fixed: a name
 that looks content-hashed can carry different bytes after a redeploy, and a
-browser's stored copy cannot be recalled.
+browser's stored copy cannot be recalled. Only the owner can declare it (see
+"Immutable paths").
 
 The versioned renderer assets under `/_hostthis/` are
 `public, max-age=31536000, immutable`: their URLs carry the shell version.
