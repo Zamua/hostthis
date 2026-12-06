@@ -39,7 +39,8 @@ func main() {
 	// Before the flags: reading their env defaults can already fail.
 	logger, err := newLogger(os.Stderr, os.Getenv("HOSTTHIS_LOG_FORMAT"))
 	if err != nil {
-		slog.Error("config error", "err", err)
+		text, _ := newLogger(os.Stderr, "text")
+		text.Error("config error", "err", err)
 		os.Exit(2)
 	}
 	// Dependencies that use the log package write through the same handler.
@@ -152,7 +153,7 @@ func main() {
 	keyGate.Window = *freshKeysWindow
 	// Whoami reports per-session subnet and budget info from the keygate.
 	manageSvc.KeyGate = keyGate
-	logger.Info("config: fresh key limit", "fresh_keys/subnet", *freshKeysLimit, "window", *freshKeysWindow)
+	logger.Info("config: fresh key limit", "fresh_keys/subnet", *freshKeysLimit, "window", freshKeysWindow.String())
 
 	denyGate := service.NewDenyGate(metadata.Denylist)
 	denyGate.Logger = logger
@@ -354,7 +355,7 @@ func sshConnectionBounds(logger *slog.Logger, uploadWait time.Duration) (idle, m
 	if idle <= uploadWait {
 		return 0, 0, fmt.Errorf("HOSTTHIS_SSH_IDLE_TIMEOUT: %s must exceed the upload wait limit %s", idle, uploadWait)
 	}
-	logger.Info("config: ssh timeouts", "idle_timeout", idle, "max_session", max)
+	logger.Info("config: ssh timeouts", "idle_timeout", idle.String(), "max_session", max.String())
 	return idle, max, nil
 }
 
@@ -376,7 +377,7 @@ func buildUploadAdmission(logger *slog.Logger) (*hostssh.UploadAdmission, error)
 	if err := gate.RequirePace(int64(minBytes), time.Minute); err != nil {
 		return nil, fmt.Errorf("HOSTTHIS_UPLOAD_MIN_BYTES_PER_MINUTE: %w", err)
 	}
-	logger.Info("config: upload concurrency", "per_process", limit, "per_key", perKey, "per_network", perNetwork, "wait", wait, "min_bytes_per_minute", minBytes)
+	logger.Info("config: upload concurrency", "per_process", limit, "per_key", perKey, "per_network", perNetwork, "wait", wait.String(), "min_bytes_per_minute", minBytes)
 	return gate, nil
 }
 
@@ -400,7 +401,7 @@ func buildBlobStore(logger *slog.Logger) (*storage.CompressedBlobStore, error) {
 	if err != nil {
 		return nil, fmt.Errorf("HOSTTHIS_WORKER_PUT_BUDGET_BYTES / HOSTTHIS_WORKER_PUT_WAIT: %w", err)
 	}
-	logger.Info("blobs: worker (zstd-compressed at rest)", "url", base, "put_budget_bytes", budget, "wait", wait)
+	logger.Info("blobs: worker (zstd-compressed at rest)", "url", base, "put_budget_bytes", budget, "wait", wait.String())
 	blobs := storage.NewCompressedBlobStore(gated)
 	blobs.SpillDir = os.Getenv("HOSTTHIS_STAGING_DIR")
 	return blobs, nil

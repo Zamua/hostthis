@@ -4991,6 +4991,16 @@ authentication refusal (a session refused by the allow-list or the
 denylist, or without a usable key). `route` is `ssh`, and `status` is the SSH
 exit code.
 
+### Log format on hostthisd
+
+`hostthisd` writes its log to stderr through `log/slog`, one record per line,
+with `time` (UTC), `level`, `msg` and the record's own fields. The default is
+`key=value` text; `HOSTTHIS_LOG_FORMAT=json` writes one JSON object per line,
+and any other value but `text` or unset refuses to start. `WARN` is a degraded
+or failed step the process carries on from, a refusal while the screening
+service is unavailable included. `ERROR` is an SSH session that failed on an
+internal error, a server or shutdown failure, or a refusal to start.
+
 ### Command log on the SSH surface
 
 Every SSH session logs one `ssh: command` record when it ends: the verb, the slug it targets
@@ -5005,15 +5015,6 @@ or `keyboard-interactive`), `addr` (the client's address) and `subnet` (the
 one, so no free-form client input reaches the log: no names, labels, flags,
 payload, or key material beyond that hash. These lines are kept as long as
 the deployment keeps its logs.
-
-### Log format on hostthisd
-
-`hostthisd` writes its log to stderr through `log/slog`, one record per line,
-with `time` (UTC), `level`, `msg` and the record's own fields. The default is
-`key=value` text; `HOSTTHIS_LOG_FORMAT=json` writes one JSON object per line,
-and any other value but `text` or unset refuses to start. `WARN` is a degraded
-or failed step the process carries on from; `ERROR` is an internal failure
-answered to a client, a server or shutdown failure, or a refusal to start.
 
 #### The bare URL always serves the shell (no `Accept` negotiation)
 

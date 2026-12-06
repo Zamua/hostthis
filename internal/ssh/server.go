@@ -413,7 +413,7 @@ func (s *Server) ratelimitMiddleware() wish.Middleware {
 					_ = sess.Exit(ExitSybilRefuse)
 					return
 				}
-				s.Logger.Warn("ssh: key gate", "err", err)
+				s.Logger.Error("ssh: key gate", "err", err)
 				_, _ = fmt.Fprintf(sess.Stderr(), "hostthis: key gate: %v\n", err)
 				_ = sess.Exit(ExitErr)
 				return

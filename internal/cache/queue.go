@@ -148,7 +148,7 @@ func (q *Queue) run() {
 			continue
 		}
 		q.giveBack(slugs, urgent)
-		q.warn("cache: purge not queued, trying again", "in", backoff, "err", err)
+		q.warn("cache: purge not queued, trying again", "in", backoff.String(), "err", err)
 		select {
 		case <-time.After(backoff):
 		case <-q.ctx.Done():
