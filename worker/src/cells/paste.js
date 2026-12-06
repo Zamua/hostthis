@@ -117,7 +117,7 @@ export class Paste {
     const out = await work();
     const after = before && await this.stamp();
     if (after && after.stamp !== before.stamp) {
-      await noteChange(this.env, before.slug ?? after.slug ?? slug, "paste");
+      this.tellFeed(before.slug ?? after.slug ?? slug, "paste");
     }
     return out;
   }
@@ -206,8 +206,15 @@ export class Paste {
     }
     await storage.put(writes);
     if (tell) {
-      await noteChange(this.env, this.slug, "rooms");
+      this.tellFeed(this.slug, "rooms");
     }
+  }
+
+  // The feed is one cell for the deployment, so no write waits on it: the
+  // note goes out after the answer, and noteChange never throws.
+  tellFeed(slug, kind) {
+    const note = noteChange(this.env, slug, kind);
+    this.state.waitUntil?.(note);
   }
 
   async put(body) {

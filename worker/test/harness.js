@@ -126,6 +126,9 @@ export function state(storage) {
     acceptWebSocket() {},
     getWebSockets() { return []; },
     blockConcurrencyWhile(callback) { return callback(); },
+    // Work a cell left running after its answer; settle with Promise.all.
+    pending: [],
+    waitUntil(promise) { this.pending.push(promise); },
   };
 }
 

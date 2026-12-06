@@ -119,9 +119,24 @@ test("a request that changes the row tells the feed once, and a read does not", 
     method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body),
   }));
   assert.equal((await call("operatorrow")).status, 200);
+  await Promise.all(p.state.pending);
   assert.deepEqual(notes, []);
   assert.equal((await call("release", {})).status, 200);
+  await Promise.all(p.state.pending);
   assert.deepEqual(notes, [{ slug: "app1", kind: "paste" }]);
+});
+
+test("a write answers without waiting for the feed", async () => {
+  const appended = [];
+  const env = { FEED: { idFromName: (n) => n, get: () => ({ fetch: (req) => { appended.push(req); return new Promise(() => {}); } }) } };
+  const row = { slug: "app1", generation: "g", updatedAt: 1, status: "ready", kind: "html" };
+  const p = paste([["row", row], ["quarantine", { reason: "x", actor: "operator", at: 5 }]], env);
+  const res = await p.fetch(new Request("https://cell/paste/release?slug=app1", {
+    method: "POST", headers: { "content-type": "application/json" }, body: "{}",
+  }));
+  assert.equal(res.status, 200);
+  assert.equal(appended.length, 1);
+  assert.equal(p.state.pending.length, 1);
 });
 
 test("the feed lists entries since a time, oldest first, and prunes past retention", async () => {
