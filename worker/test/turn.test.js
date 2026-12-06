@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 
 import {
-  DEFAULT_BUDGET_GB, FRESH_FOR_MS, issuedKey, monthOf, READ_EVERY_MS, STUN_SERVER, Turn, TURN_CAPS, TURN_TTL_S, turnConfig,
+  DEFAULT_BUDGET_GB, FRESH_FOR_MS, issuedKey, monthOf, READ_EVERY_MS, STUN_SERVER, Turn, TURN_CAPS, TURN_TTL_S, turnConfig, UNKNOWN_SUBNET,
 } from "../src/cells/turn.js";
 import { FakeStorage, state } from "./harness.js";
 
@@ -56,11 +56,11 @@ function harness({ env = CONFIG, egress = 0, fail = new Set() } = {}) {
     return new Response("unexpected", { status: 404 });
   };
   const cell = new Turn(state(storage), { ...env, TURN_FETCH: turnFetch });
-  const issue = async ({ app = "app23456", room = "room-a", now = NOW } = {}) => {
+  const issue = async ({ app = "app23456", room = "room-a", now = NOW, subnet = "203.0.113.0/24" } = {}) => {
     const res = await cell.fetch(new Request("https://cell/turn/issue", {
       method: "POST",
       headers: { "content-type": "application/json" },
-      body: JSON.stringify({ app, now, room }),
+      body: JSON.stringify({ app, now, room, subnet }),
     }));
     return { status: res.status, body: await res.json() };
   };
@@ -237,7 +237,7 @@ test("a refused, unreachable or malformed credential request answers STUN only a
   assert.deepStrictEqual((await only53.issue()).body, { iceServers: [STUN_SERVER] });
 });
 
-test("caps: 64 per room, 512 per app and 4096 in total per UTC hour", async () => {
+test("caps: 64 per room, 128 per subnet, 512 per app and 4096 in total per UTC hour", async () => {
   const h = harness();
   for (let i = 0; i < TURN_CAPS.room; i++) {
     assert.equal((await h.issue()).body.iceServers.length, 2, `credential ${i + 1}`);
@@ -257,6 +257,16 @@ test("caps: 64 per room, 512 per app and 4096 in total per UTC hour", async () =
   const total = harness();
   await total.storage.put("window", { hour, total: TURN_CAPS.total, apps: {}, rooms: {} });
   assert.deepStrictEqual((await total.issue({ app: "other234" })).body, { iceServers: [STUN_SERVER] });
+
+  // One subnet reaches its cap across rooms; another network still gets one.
+  const net = harness();
+  await net.storage.put("window", { hour, total: 0, apps: {}, rooms: {}, subnets: { "203.0.113.0/24": TURN_CAPS.subnet } });
+  assert.deepStrictEqual((await net.issue({ room: "room-z" })).body, { iceServers: [STUN_SERVER] });
+  assert.equal((await net.issue({ room: "room-z", subnet: "198.51.100.0/24" })).body.iceServers.length, 2);
+  // A client the front end could not place is not counted per subnet.
+  const unplaced = harness();
+  await unplaced.storage.put("window", { hour, total: 0, apps: {}, rooms: {}, subnets: { unknown: TURN_CAPS.subnet } });
+  assert.equal((await unplaced.issue({ subnet: UNKNOWN_SUBNET })).body.iceServers.length, 2);
 });
 
 test("the alarm reads the budget, revokes on overrun, forgets expired credentials and stops when none remain", async () => {

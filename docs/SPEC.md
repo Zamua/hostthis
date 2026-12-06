@@ -1862,8 +1862,12 @@ cell's JSON followed by a newline.
 - the monthly budget is spent, or the TURN cell has no fresh reading of it
   (below);
 - an issuing cap is reached. Per fixed UTC hour: 64 credentials per room (a
-  room's socket cap, so each participant can fetch once an hour), 512 per app
-  and 4096 in total;
+  room's socket cap, so each participant can fetch once an hour), 128 per
+  client subnet (the /24 or /48 the room creation limits use: two full rooms,
+  so one network cannot spend the budget every app shares), 512 per app and
+  4096 in total. A client whose address the Worker cannot place is not
+  counted per subnet, since one shared bucket would let any caller starve the
+  rest;
 - Cloudflare refuses or does not answer the credential request within 10
   seconds.
 

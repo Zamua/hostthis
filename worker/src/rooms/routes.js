@@ -205,7 +205,7 @@ async function serveRoute(request, env, app, route, client) {
     case "push":
       return roomPush(request, env, app, route);
     case "ice":
-      return roomICE(method, env, app, route.id);
+      return roomICE(request, env, app, route.id, client);
     default:
       return roomValue(request, env, app.room(route.id), route.key);
   }
@@ -213,7 +213,8 @@ async function serveRoute(request, env, app, route, client) {
 
 // GET /api/rooms/<uuid>/ice: the TURN cell's iceServers for one participant
 // (docs/SPEC.md "TURN relay credentials"), its JSON passed on as it came.
-async function roomICE(method, env, app, id) {
+async function roomICE(request, env, app, id, client) {
+  const { method } = request;
   if (!(await app.exists())) {
     return notFound();
   }
@@ -227,10 +228,11 @@ async function roomICE(method, env, app, id) {
   if (meta.status !== 200) {
     return internalError();
   }
+  const subnet = clientSubnet(clientAddress(request.headers, env.HOSTTHIS_CLIENT_IP_SOURCE, client.forwarded));
   const res = await env.TURN.get(env.TURN.idFromName(TURN_CELL)).fetch(new Request("https://cell/turn/issue", {
     method: "POST",
     headers: { "content-type": "application/json" },
-    body: JSON.stringify({ app: app.slug, now: Date.now(), room: id }),
+    body: JSON.stringify({ app: app.slug, now: Date.now(), room: id, subnet }),
   }));
   if (res.status !== 200) {
     await res.body?.cancel();
