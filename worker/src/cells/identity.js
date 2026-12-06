@@ -1,7 +1,7 @@
 import { solidEnabled } from "../solid/identity.js";
 import { cellRoute } from "./image.js";
 import { cellCall, dispatch, mutation, read, requireShape } from "./ops.js";
-import { migrateIdentity, restoreIdentity } from "./legacy.js";
+import { dumpIdentity, migrateIdentity, restoreIdentity } from "./legacy.js";
 import { OwnerIndex } from "./owner-index.js";
 import { CREATE_INTENT_GRACE_MS, INTENT_PREFIX, ROOM_CHARGE_PREFIX, artifactAccountKey, chargedSize, fence, intentKey, retryDelay, roomChargeKey, toRow } from "./records.js";
 
@@ -41,6 +41,7 @@ export const IDENTITY_OPS = {
   linkbegin: mutation((self, body) => self.linkBegin(body)),
   linkcomplete: mutation((self, body) => self.linkComplete(body)),
   subnets: mutation((self, _body, url) => self.subnets(url), { body: false }),
+  legacy: read((self) => dumpIdentity(self.state.storage).then((r) => Response.json(r))),
   migrate: mutation((self) => migrateIdentity(self.state.storage).then((r) => Response.json(r)), { body: false }),
   restore: mutation((self) => restoreIdentity(self.state.storage).then((r) => Response.json(r)), { body: false }),
 };

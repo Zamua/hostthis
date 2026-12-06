@@ -4276,6 +4276,8 @@ two internal ops that move a cell between them:
   at all answers `empty` and nothing is written, so the op never gives a cell a
   stored form.
 - `restore` reverses a migration, answering the same shape.
+- `legacy` (a read) answers `{empty, values}`: each legacy key the cell holds
+  and its value, for an operator's export before a sweep. It writes nothing.
 
 `unconvertible` counts, without writing, what a migration cannot make current:
 index entries without a generation, and versions without an upload id (only
@@ -4283,8 +4285,8 @@ the paste cell knows the one, and the other names blobs a migration cannot
 move). A Room cell holding legacy keys but no `meta` and no `state` is no room
 and is left alone.
 
-The internal router takes the two ops for any class at `POST /migrate/run` and
-`POST /migrate/restore` with `{class, id}` (`class` one of `identity`, `paste`,
+The internal router takes the three ops for any class at `POST /migrate/run`,
+`POST /migrate/restore` and `POST /migrate/export` (the `legacy` read) with `{class, id}` (`class` one of `identity`, `paste`,
 `room`; `id` the cell's object id), under the admin scope. An invalid body or
 id is 400; the route addresses an existing id and never names a new cell.
 

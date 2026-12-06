@@ -233,7 +233,7 @@ test("every scoped operation is an operation of its cell, and every read-scope o
       if (family === "migrate") {
         // The router answers it itself (migrateRoute), and every class's table has both ops.
         for (const table of [PASTE_OPS, IDENTITY_OPS, ROOM_OPS]) {
-          assert.ok(table[op === "run" ? "migrate" : op], `no ${op} op`);
+          assert.ok(table[{ run: "migrate", export: "legacy" }[op] ?? op], `no ${op} op`);
         }
         continue;
       }

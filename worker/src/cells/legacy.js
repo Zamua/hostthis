@@ -9,6 +9,7 @@ import { LEGACY_VERSIONS, deleteInBatches, loadVersions, manifestKey, putInBatch
 
 export const KEPT_PREFIX = "legacy-kept:";
 export const MARKER_PREFIX = "legacy-migrated:";
+export const ROOM_LEGACY_KEYS = ["meta", "kv", "wire", "bytes", "seq"];
 const kept = (key) => KEPT_PREFIX + key;
 const marker = (name) => MARKER_PREFIX + name;
 
@@ -38,6 +39,20 @@ async function sweep(storage, layouts, step, inspect) {
     return report;
   });
 }
+
+// What a migration would move, read and not written: each legacy key's value,
+// for an operator's export before a sweep.
+async function dump(storage, keys) {
+  if (await isEmpty(storage)) {
+    return { empty: true, values: {} };
+  }
+  const found = await storage.get(keys);
+  return { empty: false, values: Object.fromEntries(found) };
+}
+
+export const dumpIdentity = (storage) => dump(storage, [LEGACY_ENTRIES]);
+export const dumpPaste = (storage) => dump(storage, [LEGACY_VERSIONS]);
+export const dumpRoom = (storage) => dump(storage, ROOM_LEGACY_KEYS);
 
 // ---- Identity: the owner index's single `entries` value ----
 
@@ -160,8 +175,6 @@ export const migratePaste = (storage) => sweep(storage, [versionsLayout], "migra
 export const restorePaste = (storage) => sweep(storage, [versionsLayout], "restore", pasteInspect);
 
 // ---- Room: the five keys before the single `state` document ----
-
-export const ROOM_LEGACY_KEYS = ["meta", "kv", "wire", "bytes", "seq"];
 
 const roomLayout = {
   name: "room",

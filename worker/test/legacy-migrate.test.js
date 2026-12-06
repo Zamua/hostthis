@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { migrateIdentity, migratePaste, migrateRoom, restoreIdentity, restorePaste, restoreRoom } from "../src/cells/legacy.js";
+import { dumpIdentity, dumpPaste, dumpRoom, migrateIdentity, migratePaste, migrateRoom, restoreIdentity, restorePaste, restoreRoom } from "../src/cells/legacy.js";
 import { migrateRoute } from "../src/cells/migrate-route.js";
 import { OwnerIndex } from "../src/cells/owner-index.js";
 import { loadManifest, loadVersions } from "../src/cells/records.js";
@@ -158,4 +158,19 @@ test("the route runs the op on the cell named by id, and refuses what it cannot 
   assert.equal((await call("/migrate/other", {})).status, 404);
   assert.equal((await call("/migrate/run", undefined, "GET")).status, 404);
   assert.equal(calls.length, 2);
+});
+
+test("export reads each class's legacy values and writes nothing", async () => {
+  const cells = [[dumpIdentity, identityCell(), ["entries"]], [dumpPaste, pasteCell(), ["versions"]],
+    [dumpRoom, roomCell(), ["meta", "kv", "wire", "bytes", "seq"]]];
+  for (const [dump, storage, keys] of cells) {
+    const before = snapshot(storage);
+    const out = await dump(storage);
+    assert.deepEqual(Object.keys(out.values).sort(), [...keys].sort());
+    assert.equal(out.empty, false);
+    assert.equal(snapshot(storage), before);
+    assert.equal(storage.commits, 0);
+  }
+  assert.deepEqual(await dumpPaste(new FakeStorage()), { empty: true, values: {} });
+  assert.deepEqual((await dumpIdentity(new FakeStorage(new Map([["entry:a", {}]])))).values, {});
 });

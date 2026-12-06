@@ -5,7 +5,7 @@
 const CLASSES = { identity: "IDENTITY", paste: "PASTES", room: "ROOMS" };
 
 export async function migrateRoute(request, env, url) {
-  const op = { "/migrate/run": "migrate", "/migrate/restore": "restore" }[url.pathname];
+  const op = { "/migrate/run": "migrate", "/migrate/restore": "restore", "/migrate/export": "legacy" }[url.pathname];
   if (!op || request.method !== "POST") {
     return new Response("not found\n", { status: 404 });
   }
