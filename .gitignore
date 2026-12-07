@@ -12,10 +12,6 @@
 /bin/
 /data/
 
-# locally-generated SSH host/test keys (never commit private keys)
-internal/ssh/id_ed25519
-internal/ssh/id_ed25519.pub
-
 # local-dev Go workspace
 go.work
 go.work.sum

@@ -4,7 +4,7 @@ package ssh_test
 // reverse port-forward (-R) at the global request, subsystem requests (sftp /
 // scp / arbitrary), and x11-req - with normal verb sessions unaffected.
 //
-// Driven through the real wish server and the real golang.org/x/crypto/ssh
+// Driven through the real server and the real golang.org/x/crypto/ssh
 // client, so an upstream default flip lights this red too.
 
 import (

@@ -9,12 +9,12 @@ import (
 	"fmt"
 	"log/slog"
 	"net"
+	"slices"
 	"strings"
 	"sync"
 	"time"
 
 	gossh "github.com/charmbracelet/ssh"
-	"github.com/charmbracelet/wish"
 	proxyproto "github.com/pires/go-proxyproto"
 	xssh "golang.org/x/crypto/ssh"
 
@@ -149,43 +149,44 @@ func (s *Server) ListenAndServe() error {
 	if err != nil {
 		return err
 	}
-	srv, err := wish.NewServer(
-		wish.WithAddress(s.Addr),
-		withHostSigner(signer),
-		// The callbacks only admit. A client may offer a key it cannot sign
+	srv := &gossh.Server{
+		Addr: s.Addr,
+		// The auth callbacks only admit. A client may offer a key it cannot sign
 		// for, so identity is read after authentication (sessionKeyFingerprint).
-		wish.WithPublicKeyAuth(func(gossh.Context, gossh.PublicKey) bool { return true }),
-		wish.WithPasswordAuth(func(ctx gossh.Context, _ string) bool {
+		PublicKeyHandler: func(gossh.Context, gossh.PublicKey) bool { return true },
+		PasswordHandler: func(ctx gossh.Context, _ string) bool {
 			ctx.SetValue(authMethodKey, "password")
 			return true
-		}),
-		wish.WithKeyboardInteractiveAuth(func(ctx gossh.Context, _ xssh.KeyboardInteractiveChallenge) bool {
+		},
+		KeyboardInteractiveHandler: func(ctx gossh.Context, _ xssh.KeyboardInteractiveChallenge) bool {
 			ctx.SetValue(authMethodKey, "keyboard-interactive")
 			return true
-		}),
-		// The LAST middleware in the list wraps the rest and runs FIRST, so
-		// they are listed inner-to-outer to get the call order: keyRequired
-		// (refuses keyless sessions), then the denylist, then the Sybil gate,
-		// then the dispatcher.
-		wish.WithMiddleware(
-			s.terminalMiddleware(),
-			s.ratelimitMiddleware(),
-			s.denylistMiddleware(),
-			s.keyRequiredMiddleware(),
-			s.commandLogMiddleware(),
-			// Counts every admitted session, including ones the gates refuse.
-			s.metricsMiddleware(),
-			// Outermost: shutdown fences new handlers and waits for every active one.
+		},
+		Handler: chain(s.handleSession,
+			// Outermost first from here: shutdown fences new handlers and waits
+			// for every active one; metrics count every admitted session,
+			// refused ones included; then the command log; keyRequired refuses
+			// keyless sessions; then the denylist, the Sybil gate and the
+			// dispatcher.
 			s.sessionLifecycleMiddleware(),
+			s.metricsMiddleware(),
+			s.commandLogMiddleware(),
+			s.keyRequiredMiddleware(),
+			s.denylistMiddleware(),
+			s.ratelimitMiddleware(),
 		),
+	}
+	for _, option := range []gossh.Option{
+		withHostSigner(signer),
 		withConnectionBounds(s.IdleTimeout, s.MaxSession),
 		// Refuse port-forwarding, agent-forwarding, X11 and subsystem
 		// (sftp/scp) channels: sessions are single-command exchanges that need
 		// none of them. Rationale in hardening.go.
 		withHardening(),
-	)
-	if err != nil {
-		return fmt.Errorf("ssh wish server: %w", err)
+	} {
+		if err := srv.SetOption(option); err != nil {
+			return fmt.Errorf("ssh server: %w", err)
+		}
 	}
 	ln, err := net.Listen("tcp", s.Addr)
 	if err != nil {
@@ -230,6 +231,17 @@ func (s *Server) ListenAndServe() error {
 		return nil
 	}
 	return err
+}
+
+// middleware wraps a session handler.
+type middleware func(next gossh.Handler) gossh.Handler
+
+// chain wraps last in each middleware, the first listed running first.
+func chain(last gossh.Handler, outer ...middleware) gossh.Handler {
+	for _, m := range slices.Backward(outer) {
+		last = m(last)
+	}
+	return last
 }
 
 // withConnectionBounds sets the idle and total-lifetime limits of every

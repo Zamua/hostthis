@@ -113,13 +113,13 @@ A hostthis session is a single short verb exchange: client connects,
 runs one command, server replies, connection closes. None of the other
 SSH protocol surfaces are needed, and every one we leave open is a
 potential pivot if an identity is ever compromised. The server refuses
-them all at the wish/charmbracelet layer, as defense in depth on top
+them all at the SSH library layer, as defense in depth on top
 of the per-identity quota and the Sybil per-subnet gate.
 
 Disabled:
 
 - **Local port forwarding** (`ssh -L`, the `direct-tcpip` channel).
-  `LocalPortForwardingCallback` returns false. The default wish channel
+  `LocalPortForwardingCallback` returns false. The library's default channel
   handler map doesn't register `direct-tcpip` either, so the channel-
   open is refused before the callback is even consulted. Belt and
   suspenders.
@@ -154,6 +154,5 @@ Kept enabled:
   both.
 
 The mechanism lives in `internal/ssh/hardening.go` (the `withHardening`
-ssh.Option) and is wired into `wish.NewServer` alongside the other
-With* options. Refusal behavior is pinned by
+ssh.Option) and is set on the server with the other options. Refusal behavior is pinned by
 `internal/ssh/hardening_test.go`.

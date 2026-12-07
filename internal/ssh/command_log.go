@@ -8,7 +8,6 @@ import (
 
 	"github.com/Zamua/hostthis/internal/domain"
 	gossh "github.com/charmbracelet/ssh"
-	"github.com/charmbracelet/wish"
 )
 
 // commandLogMiddleware logs one line per session: verb, slug, outcome and
@@ -17,7 +16,7 @@ import (
 // and the client's address and subnet, so a question about a key's use can be
 // answered from the log. The verb comes from the registry and the slug must
 // parse as one; names, labels and payloads are never logged.
-func (s *Server) commandLogMiddleware() wish.Middleware {
+func (s *Server) commandLogMiddleware() middleware {
 	return func(next gossh.Handler) gossh.Handler {
 		return func(sess gossh.Session) {
 			start := time.Now()
