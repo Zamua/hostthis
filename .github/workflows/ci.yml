@@ -8,6 +8,12 @@ on:
 permissions:
   contents: read
 
+# A newer push to a pull request cancels its running CI. Each push to main has
+# a group of its own, so every commit keeps a run for the image build to check.
+concurrency:
+  group: ci-${{ github.event.pull_request.number || github.sha }}
+  cancel-in-progress: true
+
 jobs:
   go:
     runs-on: ubuntu-latest
