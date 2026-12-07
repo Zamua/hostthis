@@ -839,9 +839,9 @@ and a flat root descriptor (kind, size). A row without a manifest, or whose
 manifest fails to decode, keeps its metadata but has no content to serve (see
 "Blob storage backends → Entries without an object key").
 
-The paste row names the version it serves beside a copy of that version's
-manifest. A read uses the row's copy when it has one, and otherwise the manifest
-stored under the named version.
+The paste row names the version it serves and holds no manifest; a read loads
+the one stored under that version. A row written with its own copy is read from
+it until a version change rewrites the row.
 
 Every version is written with a manifest, including a single document, whose
 manifest is of length one at `/`. That is what lets a reader stop asking which
