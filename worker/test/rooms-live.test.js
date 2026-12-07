@@ -3,47 +3,19 @@
 // worker/localrt` has installed the runtime; `make test` installs it.
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { createRequire } from "node:module";
 import { after, before, test } from "node:test";
-import { fileURLToPath } from "node:url";
 
 import { bytesBase64, roomWireValue } from "../src/rooms/wire.js";
+import { runtime, skip } from "./live.js";
 
-const workerDir = fileURLToPath(new URL("..", import.meta.url));
 const APEX = "example.test";
 const APP = "abcdefgh";
 const TOKEN = "live-token";
 const STALE_MS = 1500;
 
-let Miniflare = null;
-try {
-  ({ Miniflare } = createRequire(`${workerDir}localrt/package.json`)("miniflare"));
-} catch {
-  // not installed
-}
-const skip = Miniflare ? false : "worker/localrt is not installed";
-
 let mf;
 // The same bundle with no apex: off mode, where hostthisd's proxy fronts the room.
 let mfOff;
-
-function runtime(bindings) {
-  const config = JSON.parse(readFileSync(`${workerDir}wrangler.jsonc`, "utf8")
-    .split("\n").filter((line) => !line.trim().startsWith("//")).join("\n"));
-  return new Miniflare({
-    modules: true,
-    scriptPath: `${workerDir}dist/index.js`,
-    modulesRoot: workerDir,
-    modulesRules: [{ type: "ESModule", include: ["**/*.js"] }, { type: "CompiledWasm", include: ["**/*.wasm"] }],
-    compatibilityDate: config.compatibility_date,
-    cf: false,
-    bindings,
-    r2Buckets: Object.fromEntries(config.r2_buckets.map((b) => [b.binding, b.bucket_name])),
-    durableObjectsPersist: false,
-    durableObjects: Object.fromEntries(config.durable_objects.bindings
-      .map((b) => [b.name, { className: b.class_name, useSQLite: true }])),
-  });
-}
 
 before(async () => {
   if (skip) return;

@@ -2,11 +2,12 @@
 // binds by name (wrangler.jsonc durable_objects).
 import { abuseRoute } from "./abuse-routes.js";
 import { countingPageReads } from "./activity.js";
-import { credentialScope, scopePermits, watcherBearer } from "./auth.js";
+import { credentialScope, operatorBearer, scopePermits, watcherBearer } from "./auth.js";
 import { BLOB_PATH, handleBlob } from "./blobs.js";
 import { migrateRoute } from "./cells/migrate-route.js";
 import { DENYLIST_CELL, denylistPoll } from "./cells/denylist.js";
 import { purgeRoute } from "./cells/purge.js";
+import { operatorRoute } from "./operator/routes.js";
 import { TURN_CELL } from "./cells/turn.js";
 import { apexAliasOf, FORWARDED_HOST, internalHosts, isHostname, normalizeHost, publicHost, slugHostSuffix } from "./public/host.js";
 import { CONTENT_CACHE_CONTROL } from "./public/reads.js";
@@ -55,6 +56,10 @@ const internalRouter = {
         return UNAUTHORIZED();
       }
       return abuseRoute(request, env, ctx, url, "watcher");
+    }
+    // Only the operator's token opens these, the full one included.
+    if (url.pathname.startsWith("/operator/")) {
+      return (await operatorBearer(request, env)) ? operatorRoute(request, env, url) : UNAUTHORIZED();
     }
     // One answer for a missing token, a wrong one, the full token from an
     // address off its list, and a narrower token outside its operations.

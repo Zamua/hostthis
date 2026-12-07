@@ -1,6 +1,7 @@
 // Who may call the internal routes (docs/SPEC.md "Internal credentials"): the
-// full token, which reaches everything and may be bound to a list of client
-// addresses, and two narrower tokens for operator tools.
+// full token, which reaches everything but /operator/ and may be bound to a
+// list of client addresses, two narrower tokens for operator tools, and a
+// token each for the watcher and operator routes.
 import { clientAddress, isIPv4Mapped, parseIP } from "./rooms/policy.js";
 
 const BEARER = /^bearer +/i;
@@ -105,6 +106,15 @@ function fullTokenAllowedHere(request, env) {
   }
   const groups = parseIP(clientAddress(request.headers, env.HOSTTHIS_CLIENT_IP_SOURCE, false) ?? "");
   return groups !== null && networks.some((network) => inNetwork(groups, network));
+}
+
+// Whether the request carries the operator routes' token, or the one replacing
+// it. Unset, those routes are closed.
+export async function operatorBearer(request, env) {
+  const [current, next] = await Promise.all([
+    bearerIs(request, env.HOSTTHIS_OPERATOR_TOKEN), bearerIs(request, env.HOSTTHIS_OPERATOR_TOKEN_NEXT),
+  ]);
+  return current || next;
 }
 
 // Whether the request carries the watcher's token, or the one replacing it.
