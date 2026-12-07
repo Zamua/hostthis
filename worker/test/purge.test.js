@@ -4,7 +4,7 @@ import { test } from "node:test";
 import {
   CALL_GAP_MS, FAILURE_WAIT_MS, PURGE_HOSTS_MAX, Purge, QUEUE_MAX, SECOND_PURGE_MS, SECOND_SLACK_MS,
   STATUS_MAX_AGE_MS, enqueuePurge, purgeConfig, purgeStatus, purgeRoute,
-}  from "../src/cells/purge.js";
+} from "../src/cells/purge.js";
 import { FakeStorage, denylistEnv, state } from "./harness.js";
 
 const MINUTE = 60_000;
