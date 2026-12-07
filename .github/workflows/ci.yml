@@ -117,6 +117,7 @@ jobs:
 
   # The Worker suites run in the go job against the Worker under Miniflare, and
   # again here against a real celld node backed by MinIO, the self-hosted shape.
+  # A conformance check, not a supported deploy target (docs/CELLD.md).
   # A separate operator gate qualifies object-store restore behavior.
   celld:
     runs-on: ubuntu-latest
@@ -132,9 +133,11 @@ jobs:
         with:
           node-version-file: .nvmrc
 
-      # celld deploys the bundle wrangler.jsonc names as main.
-      - name: build the Worker bundle
-        run: make bundle
+      # celld runs its own project: the bundle and worker/celld's config.
+      - name: build the Worker bundle and the celld project
+        run: |
+          make bundle
+          node worker/celld/project.mjs "$RUNNER_TEMP/celld-project"
 
       - name: install pinned celld
         env:
@@ -166,7 +169,7 @@ jobs:
             'mc alias set local http://127.0.0.1:9000 admin supersecret >/dev/null && mc mb local/ci-fleet'
 
           export AWS_ACCESS_KEY_ID=admin AWS_SECRET_ACCESS_KEY=supersecret
-          celld deploy ./worker --bucket s3://ci-fleet --endpoint http://127.0.0.1:9000
+          celld deploy "$RUNNER_TEMP/celld-project" --bucket s3://ci-fleet --endpoint http://127.0.0.1:9000
           celld --bucket s3://ci-fleet --endpoint http://127.0.0.1:9000 \
             --listen 127.0.0.1:8087 >"$RUNNER_TEMP/celld-node.log" 2>&1 &
           celld_pid=$!

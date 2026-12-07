@@ -3221,8 +3221,8 @@ cap is at the limit, not over it. A cap of zero or less means no limit.
 ### Atomicity
 
 The per-identity quota check, Paste transitions, and Sybil admission are
-serialized inside their owning aggregate. celld v0.4 may serve several events
-concurrently, so every check-and-mutate route in Identity, Paste, Room, and
+serialized inside their owning aggregate. A runtime may serve several events of
+one cell concurrently, so every check-and-mutate route in Identity, Paste, Room, and
 Subnet runs under `blockConcurrencyWhile`. Local multi-key transitions use one
 storage transaction or batch. Room's cross-cell byte invariant additionally
 uses the versioned escrow protocol above.
@@ -3444,10 +3444,10 @@ the service treats as ambiguous.
 A process killed mid-upload leaks its prefix. That rare leak is accepted: there
 is no sweep.
 
-### The celld payload store
+### The Worker payload store
 
-Each object is stored at `r2/payloads/<key>` in the celld fleet bucket,
-through the Worker's `PAYLOADS` R2 binding (`bucket_name` `payloads`).
+Each object is stored at `<key>` in the bucket the Worker's `PAYLOADS` R2
+binding names.
 `hostthisd` reaches it at `HOSTTHIS_WORKER_ENDPOINT` and needs no object-store
 credential of its own. The Worker exposes three stateless, cluster-internal
 routes, served outside any cell:
@@ -3467,14 +3467,10 @@ end on a segment boundary, so no route can empty the binding. The Worker
 stores opaque bytes: compression stays in `hostthisd`, and no route reads a
 whole body into memory.
 
-The celld fleet bucket must never carry a storage quota. Payloads share it with
-celld's own state and lease writes, so a full quota would refuse those too and
-stop the fleet, not just new uploads.
-
 ### Worker upload admission: a byte-weighted queue
 
-The celld runtime holds an upload's bytes in memory while it forwards them to
-the bucket, so the bytes in flight across concurrent writes set its memory
+A runtime may hold an upload's bytes in memory while it forwards them to the
+bucket, so the bytes in flight across concurrent writes set its memory
 peak. Every `hostthisd` process therefore admits its Worker writes through a
 byte-weighted queue, which gives that peak a fixed ceiling however many
 uploads arrive at once:
@@ -3521,7 +3517,7 @@ a positive duration stops the process.
 Every in-flight upload holds a compressor (its history window and tables) plus
 transport, decompression and archive buffers for as long as it streams. The
 process's working memory therefore grows with the number of uploads running at
-once, not with the request rate, so it is bounded by count. The celld queue
+once, not with the request rate, so it is bounded by count. The Worker queue
 above bounds only the encoded bytes on their way to the store; it cannot bound
 the encoders that produce them.
 
@@ -3786,7 +3782,7 @@ app revokes hostthis at once; versions stored there then fail to read.
 ## Metadata storage backends
 
 The domain lives once, in the Worker (`worker/src`): Identity, Paste,
-Room, and Subnet cells own durable metadata over a celld fleet's object store,
+Room, and Subnet cells own durable metadata,
 and the `internal/worker` adapters implement the application's metadata ports
 over HTTP. There is no second implementation of the domain in Go.
 
@@ -3794,15 +3790,15 @@ over HTTP. There is no second implementation of the domain in Go.
 HOSTTHIS_WORKER_ENDPOINT=http://worker:8787         # required
 ```
 
-The same Worker runs everywhere: on celld, on Cloudflare Workers, and, for
-development, the Go tests and the browser suite, on this machine under
-Miniflare (workerd) from `worker/localrt`, with cells in memory or a local
-persist directory and payloads in a local R2 store. On Cloudflare the
-`PAYLOADS` binding names an R2 bucket; on celld it lives inside the fleet
-bucket.
+The Worker is deployed to Cloudflare Workers, where the `PAYLOADS` binding
+names an R2 bucket. For development, the Go tests and the browser suite it runs
+on this machine under Miniflare (workerd) from `worker/localrt`, with cells in
+memory or a local persist directory and payloads in a local R2 store. A second
+runtime, celld, is a conformance check and not a supported deploy target
+([CELLD.md](CELLD.md)).
 
 Its source is split into modules under `worker/src`, entry `worker/src/index.js`.
-celld loads a single module, so every runtime runs one bundled ES module,
+Every runtime runs one bundled ES module,
 `worker/dist/index.js`, built by `make bundle` (esbuild, pinned in
 `worker/package.json`; unminified, names kept). `dist/` is a build output and is
 not committed; `worker/wrangler.jsonc` points `main` at it with `no_bundle`, so a
@@ -3816,14 +3812,13 @@ conformance suite pins their behavior against the Worker.
 
 The Worker serializes mutating events per cell and commits local
 multi-key transitions with one storage transaction or batch. Cross-cell invariants use the
-durable protocols specified in the celld section below; they are not one global
+durable protocols specified in the Worker section below; they are not one global
 transaction.
 
 ### Blob and operator boundary
 
 Metadata and payload storage are independent ports, both served by the Worker:
-payloads live in the fleet bucket under `r2/payloads/`, beside celld's own state
-and outside every cell.
+payloads live behind the `PAYLOADS` binding, outside every cell.
 
 ### The storage contract and its conformance suite
 
@@ -3980,7 +3975,7 @@ one slug names one paste aggregate and its version history. The site
 conformance suite covers manifest round-trip, version charging, quota
 interaction, ownership privacy, and slug reservation.
 
-### Artifact accounting on celld
+### Artifact accounting
 
 The Paste cell owns authoritative versions, the served projection, a monotonic
 `accountingVersion`, and any pending cross-cell operation. The Identity cell owns
@@ -4279,8 +4274,8 @@ and same-version/different-target coordinator calls.
 ## Worker-backed metadata storage (production)
 
 The production metadata adapter is a Worker reached over cluster-internal
-HTTP. Each named cell owns a private SQLite database, and celld fences ownership
-and durability through the fleet's object store. The public Go service remains
+HTTP. Each named cell owns a private SQLite database, and the runtime fences its
+ownership and durability. The public Go service remains
 the translation layer: it owns SSH/HTTP policy and calls service ports whose
 Worker adapters translate to Worker requests.
 
@@ -4310,17 +4305,16 @@ identity:
   "TURN relay credentials").
 
 The deprecated `IntentLog` class remains only so the original migration stays
-resolvable. No request routes to it, but it keeps a binding (`INTENT_LOGS`):
-celld registers only classes that have one, and a cell left over from the
-original migration must still be able to activate.
+resolvable. No request routes to it, but it keeps a binding (`INTENT_LOGS`), so
+that a cell left over from the original migration can still activate.
 
 Paste artifact state and app-room accounting are distinct logical aggregates
 co-located in one physical cell because both are addressed by the app slug. This
 reuses the existing permanent class and avoids a second app-slug coordinator;
 room methods do not depend on a paste row.
 
-An operator tool reaches a Paste cell by id over celld's internal `/do/<cell>`
-route. That route takes no path after the cell, so the op is named in an `op`
+An operator tool may reach a Paste cell by id over a runtime's `/do/<cell>`
+route. Such a route takes no path after the cell, so the op is named in an `op`
 query instead (`/do/Paste:<id>?op=get`, `?op=versions`); a path that names an
 op wins over the query.
 
@@ -4567,7 +4561,7 @@ bindings into different semantics:
 - Queues and Workflows are asynchronous and cannot decide a synchronous room or
   upload admission response.
 - R2 does not replace the provider-neutral BlobStore contract. It backs one
-  adapter of that contract (the celld blob backend), and compression, keys,
+  adapter of that contract (the Worker blob backend), and compression, keys,
   and lifecycle stay in `hostthisd`.
 - Service bindings do not remove hostthis's app/room protocol or public policy
   boundary.
@@ -4577,18 +4571,14 @@ hostthis adapter or domain rule.
 
 ### Blob and operational boundaries
 
-Paste and site payloads live in the fleet bucket under `r2/payloads/`, reached
-through the Worker's stateless `/blob` routes and its `PAYLOADS` R2 binding
+Paste and site payloads live in the `PAYLOADS` bucket, reached
+through the Worker's stateless `/blob` routes
 (see "Blob storage backends"). No cell reads or writes them: `hostthisd` writes
 and deletes payload bytes around its metadata calls, and the byte routes run in
 the Worker outside any cell. Room values are small mutable metadata and remain
 in Room cells.
 
-The fleet bucket must never carry a storage quota. Payload growth shares it
-with celld's state and lease writes, and a quota that fills would refuse those
-as well.
-
-One fleet bucket serves one Worker application. The Worker's public surface
+The Worker's public surface
 serves all public content (see "Public and internal hosts"); `hostthisd`
 serves only the apex landing page beside it. The Worker's internal routes accept an optional shared token: when the Worker
 has `HOSTTHIS_WORKER_TOKEN` set, every route except `/healthz` (the cell
@@ -4826,7 +4816,7 @@ Also:
 
 **Caches.** Both are decorators around the read path, wired at the entrypoint,
 off unless configured, and used only where the runtime has a Cache API
-(celld's always misses, so a celld deployment leaves them off):
+(see [CELLD.md](CELLD.md) for one that always misses):
 
 - `HOSTTHIS_EDGE_CACHE_TTL_S` (default `0`, off) caches whole read responses
   in the data center's cache. An entry's key is on the public host, so a
@@ -5690,8 +5680,8 @@ The HTTP listener serves two process-health endpoints ahead of Host-based routin
   `X-Backend-Color` when the replica is color-labeled. Kubernetes uses it for
   startup, readiness, and liveness.
 - **`/readyz`** is a compatibility endpoint returning `{"ready":true}`. The
-  metadata adapter has no application-side activation phase: celld activates
-  cells on demand.
+  metadata adapter has no application-side activation phase: the runtime
+  activates cells on demand.
 
 Both answer on any Host without authentication. They expose no metadata, storage
 counters, or operator controls. The Worker's public router answers both on every
@@ -5847,8 +5837,7 @@ HOSTTHIS_PURGE_BUDGET          purge calls: "<per min>/<burst>,<per min>/<burst>
 ```
 
 See "Public and internal hosts". A deployment runs the bundled Worker,
-`worker/dist/index.js`: run `make bundle` before `celld deploy` or
-`wrangler deploy`.
+`worker/dist/index.js`: run `make bundle` before `wrangler deploy`.
 
 ### Process shutdown
 
