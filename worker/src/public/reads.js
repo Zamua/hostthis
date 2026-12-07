@@ -16,6 +16,15 @@ export const CONTENT_CACHE_CONTROL = "public, no-cache";
 // A file under a prefix its owner declared immutable (SPEC "Immutable paths").
 export const IMMUTABLE_CACHE_CONTROL = "public, max-age=31536000, immutable";
 
+// The responses that answer a missing path of a slug that exists, which the
+// edge may keep briefly. An unknown slug's 404 is never one.
+const misses = new WeakSet();
+const miss = (res) => {
+  misses.add(res);
+  return res;
+};
+export const isMissingPath = (res) => misses.has(res);
+
 // A shell, and everything else hostthis writes itself, never captures.
 const PERMISSIONS_POLICY = "camera=(), microphone=(), geolocation=(), usb=(), payment=()";
 // Stored bytes may capture on their own origin, for WebRTC (SPEC "WebRTC").
@@ -231,7 +240,7 @@ export function readPath(openBlob) {
         headers["Content-Length"] = String(size);
       }
       if (method === "HEAD") {
-        return new Response(null, { status: 404, headers });
+        return miss(new Response(null, { status: 404, headers }));
       }
       let body;
       try {
@@ -244,7 +253,7 @@ export function readPath(openBlob) {
         body = exactLength(body, size);
       }
       const reported = reportingErrors(body, (error) => warn(target, `404 page blob read: ${error.message}`));
-      return new Response(reported, { status: 404, headers });
+      return miss(new Response(reported, { status: 404, headers }));
     };
 
     const shellPage = async (shellKind, title) => {
@@ -264,7 +273,7 @@ export function readPath(openBlob) {
 
     switch (answer.action) {
       case "notfound":
-        return notFound();
+        return miss(notFound());
       case "notfoundpage":
         return notFoundPage();
       case "html":

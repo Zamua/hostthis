@@ -986,9 +986,9 @@ The 404 page is the site's stored HTML, so it carries the same sandbox
 headers and policy as any stored file, with `Content-Type: text/html;
 charset=utf-8` whatever its entry says. It carries **no validators**
 (no `ETag`, no `Last-Modified`), ignores `Range` and the conditionals,
-and is `Cache-Control: no-store`, so neither the edge cache nor a browser
-ever keeps it as the missing path's answer, and no `304` or `206` ever
-stands for a miss.
+and is `Cache-Control: no-store`, so no browser keeps it as the missing
+path's answer (the edge cache does, briefly: see "Caches"), and no `304` or
+`206` ever stands for a miss.
 
 Content-type is derived purely from the path's extension (an I/O-free
 domain decision). An unknown extension is served as
@@ -4846,7 +4846,14 @@ off unless configured, and used only where the runtime has a Cache API
   immutable keeps its own, see "Immutable paths"); a 304, or the
   answer to a HEAD, carries no body. A conditional request, a range request
   or a HEAD that misses goes to the read path and fills nothing. Only a `200` with the
-  content posture is stored: never a 5xx, a 404, or a pending or failed page.
+  content posture is stored, and the 404 for a missing path of a slug that
+  exists (bare, or the site's `404.html`): never a 5xx, the 404 of an unknown,
+  deleted or quarantined slug, or a pending or failed page. A missing path's
+  404 is stored for 60 s at most (less when the TTL is), reaches the client
+  with the headers a miss gets, and stays a 404 whatever conditional or range
+  the request carries. So repeated requests for a missing file make one cell
+  call a minute per data center, and a write that adds the file is served
+  within 60 s even if its purge is missed.
   A fill is capped by `HOSTTHIS_EDGE_CACHE_MAX_BYTES` (default 8 MiB): a
   response whose `Content-Length` (the entry's decoded size) is over it starts
   no fill, and one that states none (an entry without a decoded size) is
