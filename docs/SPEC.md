@@ -839,6 +839,10 @@ and a flat root descriptor (kind, size). A row without a manifest, or whose
 manifest fails to decode, keeps its metadata but has no content to serve (see
 "Blob storage backends → Entries without an object key").
 
+The paste row names the version it serves beside a copy of that version's
+manifest. A read uses the row's copy when it has one, and otherwise the manifest
+stored under the named version.
+
 Every version is written with a manifest, including a single document, whose
 manifest is of length one at `/`. That is what lets a reader stop asking which
 shape it holds.
@@ -3333,7 +3337,7 @@ client can skip sending it at all. There are no reference counts, sweepers, or
 background state: a delete still names exactly the bytes it frees, in its own
 commit.
 
-- **Digest.** Every site file entry records `Digest`, the hex SHA-256 of its
+- **Digest.** Every document and site file entry records `Digest`, the hex SHA-256 of its
   decoded bytes, computed as it streams in. Entries written before it have
   none and are never reused.
 - **Base.** A redeploy is computed against the slug's head: its latest live
@@ -3752,6 +3756,16 @@ at every pod that shares with hostthis, so this relies on each pod enforcing
 its DPoP binding, as Solid-OIDC requires: without our DPoP key a token taken
 from one pod cannot be used at another.
 
+**A pod's bytes are checked.** The owner can rewrite what their pod holds, so
+a read of a pod object hashes the decoded bytes and holds them to the entry's
+`Digest` (see "Redeploy reuse"), recorded for every document and site file. A
+mismatch is a damaged object: a file the decoder yields in one step (128 KiB
+at most) answers 500 with none of it sent, and a larger one is withheld from
+its last step on, so the body ends short of its `Content-Length` and no cache
+stores it. A range that stops short of the last byte cannot be checked.
+Entries written before a digest was recorded for them are not checked, and a
+runtime without `crypto.DigestStream` refuses a pod object that has one.
+
 **History may mix.** Versions written before a link, or after `pod unlink`,
 keep their bytes in the bucket; versions written while linked keep theirs in
 the pod. Reuse references an object wherever it lives, since it copies keys,
@@ -3955,21 +3969,21 @@ only the paste row, version descriptors, and manifest. A knowledge base is the
 same representation under version kind `knowledgebase`; storage treats the two
 directory kinds identically.
 
-`storage.Sites` translates the `service.SiteRepo` vocabulary onto the same
-`PasteRepo` used by documents. There is no second site key family, owner index,
-or quota sum:
+Directory deploys write through the same paste repository as documents. There
+is no second site type, key family, owner index, or quota sum:
 
 - A first deploy inserts one site-kind paste.
 - A redeploy appends a manifest version. Prior live versions remain available
   for pin, rollback, roll-forward, and per-version deletion.
 - Each version is charged by every manifest path's compressed size.
-- List and owner-byte accounting use the paste projection, where sites already
-  appear, so the site adapter returns no duplicate listing or sum.
+- A redeploy appends to the paste incarnation it read before streaming the
+  archive, so a slug deleted and minted again meanwhile is not found.
+- List and owner-byte accounting use the paste projection.
 - Files are staged under the deploy's upload prefix before a slug is chosen. A
   slug collision retries the metadata insert with the same staged files; an
   insert that fails or exhausts its retries deletes the prefix.
-- Reads reject a document-kind paste as not found rather than treating its
-  one-file manifest as a directory.
+- Directory verbs treat a document-kind paste as not found rather than reading
+  its one-file manifest as a directory.
 
 This representation makes paste/site slug collision impossible by construction:
 one slug names one paste aggregate and its version history. The site
@@ -5269,7 +5283,10 @@ The purge credential lives only in the Worker (`HOSTTHIS_CF_PURGE_TOKEN`,
 `HOSTTHIS_CF_ZONE_ID`); `hostthisd` holds none. It is narrowly scoped
 (zone-level cache purge only), so its leak costs at worst purges of our own
 cache. A deployment that names no credential queues nothing and answers an
-enqueue `{"configured": false}`.
+enqueue `{"configured": false}`. An urgent one (a takedown, a ban or a
+delete) then logs an error naming the slugs, which the edge keeps serving
+until its TTL; `/purge/status` answers `configured: false` for a monitor to
+alert on.
 
 ### Switching CDN providers
 
@@ -5393,6 +5410,10 @@ A paste's HTML can:
   microphone or screen once the visitor accepts the browser's prompt
 - Inline `<script>`, `<style>`, modules
 - Run user-supplied JS that does anything that JS can do
+
+A rendered markdown or diff page loads remote images too, so a linked image's
+host sees each viewer's IP address and user agent (not the paste's URL,
+under `Referrer-Policy: no-referrer`).
 
 A paste's HTML cannot:
 

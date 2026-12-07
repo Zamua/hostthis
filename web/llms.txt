@@ -11,7 +11,7 @@
 
 ## Description
 
-Renders HTML, Markdown, diffs, Mermaid, PDF, CSV, JSON, folded stacks (flame graph), NDJSON logs and plain text. Each upload answers with a `{{PASTE_URL}}` URL. Links are unlisted but public: anyone with the link can open it. Only the uploading SSH key can change what it uploaded. Everything persists until deleted.
+Renders HTML, Markdown, diffs, Mermaid, PDF, CSV, JSON, folded stacks (flame graph), NDJSON logs and plain text. Each upload answers with a `{{PASTE_URL}}` URL. Links are unlisted but public: anyone with the link can open it. Only the uploading SSH key can change what it uploaded. Everything persists until deleted. A page loads the remote images it links, so their host sees each viewer's IP address.
 
 ## Upload
 
@@ -51,7 +51,7 @@ Web push per room: `GET /api/push/key` for the VAPID key, then `/api/rooms/<id>/
 
 ## Self-hosting
 
-In a browser tab: https://unkernel.hostthis.dev runs a private hostthis in the tab, on the user's own Tailscale network. Traditional: run hostthisd and the Worker from https://github.com/Zamua/hostthis (`docker compose up --build` for local use; production needs a wildcard domain).
+In a browser tab: https://unkernel.hostthis.dev runs a private hostthis in the tab, on the user's own Tailscale network. Traditional: run hostthisd and the Worker from https://github.com/Zamua/hostthis (`make docker-up` for local use; production needs a wildcard domain).
 
 ## Limits
 

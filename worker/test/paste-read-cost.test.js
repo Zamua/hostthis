@@ -94,6 +94,16 @@ test("a row that differs in generation, upload, update time or pin is decoded af
   }
 });
 
+test("a row without a manifest reads the one stored under the version it serves", async () => {
+  const manifest = { Files: { "a.txt": file("blobs/two") } };
+  const storage = new FakeStorage(new Map([["row", { ...SITE, servedVer: 2 }], ["manifest:2", manifest]]));
+  const cell = new Paste(state(storage), {});
+  assert.equal(await resolveKey(cell, "/a.txt"), "blobs/two");
+  const answer = async (op) => (await cell.fetch(new Request(`https://cell/paste/${op}?slug=abc12345`))).json();
+  assert.deepEqual((await answer("get")).manifest, manifest);
+  assert.deepEqual((await answer("operatorrow")).row.manifest, manifest);
+});
+
 test("a quarantined paste answers not found even with its manifest decoded and kept", async () => {
   const storage = new FakeStorage(new Map([["row", { ...SITE, manifest: { Files: { "a.txt": file("blobs/one") } } }]]));
   const cell = new Paste(state(storage), {});

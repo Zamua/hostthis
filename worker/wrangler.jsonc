@@ -5,7 +5,7 @@
   // One module: `make bundle` builds it from src/.
   "main": "dist/index.js",
   "no_bundle": true,
-  "compatibility_date": "2025-01-01",
+  "compatibility_date": "2026-07-30",
   // Paste and site payloads.
   "r2_buckets": [{ "binding": "PAYLOADS", "bucket_name": "payloads" }],
   "durable_objects": {

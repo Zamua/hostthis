@@ -3,7 +3,7 @@ import { test } from "node:test";
 
 import {
   CALL_GAP_MS, FAILURE_WAIT_MS, PURGE_HOSTS_MAX, Purge, QUEUE_MAX, SECOND_PURGE_MS, SECOND_SLACK_MS,
-  STATUS_MAX_AGE_MS, enqueuePurge, purgeConfig, purgeStatus,
+  STATUS_MAX_AGE_MS, enqueuePurge, purgeConfig, purgeStatus, purgeRoute,
 } from "../src/cells/purge.js";
 import { FakeStorage, denylistEnv, state } from "./harness.js";
 
@@ -244,4 +244,17 @@ test("the status names the longest wait and is read without the cell", async () 
   w.storage.alarm = null;
   assert.equal((await w.status()).oldestAt, queued);
   assert.equal(cellCalls, 2);
+});
+
+test("an urgent purge with no credential is logged, an ordinary one is not", async (t) => {
+  const logged = t.mock.method(console, "error", () => {});
+  await enqueuePurge({}, ["aaaa1111"]);
+  assert.equal(logged.mock.callCount(), 0);
+  await enqueuePurge({}, ["aaaa1111", "bbbb2222"], { urgent: true });
+  const body = JSON.stringify({ slugs: ["cccc3333"], urgent: true });
+  await purgeRoute(new Request("https://cell/purge/enqueue", { method: "POST", body }), {}, new URL("https://cell/purge/enqueue"));
+  assert.deepEqual(logged.mock.calls.map((c) => c.arguments[0]), [
+    "error: no purge credential: aaaa1111, bbbb2222 stay cached until the TTL",
+    "error: no purge credential: cccc3333 stay cached until the TTL",
+  ]);
 });

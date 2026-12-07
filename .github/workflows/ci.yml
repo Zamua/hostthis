@@ -75,6 +75,23 @@ jobs:
 
   # zd.wasm is committed; its pinned sources (zstd 1.5.7, zig 0.16 from a pinned
   # nixpkgs) must rebuild it byte for byte, or the module is not what it claims.
+  compose:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+
+      # The self-hosting path the docs name: bring it up and run every verb.
+      - name: start the compose stack
+        run: make docker-up
+
+      - name: smoke every ssh verb
+        run: make docker-smoke
+
+      - name: container logs
+        if: failure()
+        run: docker compose logs --no-color
+
   image-cross:
     runs-on: ubuntu-latest
     steps:
