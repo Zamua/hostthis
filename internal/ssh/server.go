@@ -56,7 +56,7 @@ type Server struct {
 	PodLinkURL func(id, secret string) string
 	Logger     *slog.Logger
 	// Abuse, when set, receives one line per refused session
-	// (docs/SPEC.md "Abuse log on hostthisd"). Nil disables.
+	// (docs/spec/operations.md "Abuse log on hostthisd"). Nil disables.
 	Abuse service.AbuseLog
 	// Metrics is optional; nil records nothing. Kept as a port so this package
 	// carries no Prometheus dependency and tests can assert on calls.

@@ -14,7 +14,7 @@ import (
 )
 
 // UploadAdmission bounds how many uploads one process runs at once, since each
-// holds an encoder and stream buffers (docs/SPEC.md "Upload admission").
+// holds an encoder and stream buffers (docs/spec/blobs.md "Upload admission").
 // Waiters are admitted FIFO. One owner may hold or wait for at most perOwner
 // of the slots, and one client network at most perNetwork, so neither a single
 // key nor many keys from one network can take them all.

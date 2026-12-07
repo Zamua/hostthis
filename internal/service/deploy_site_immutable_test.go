@@ -11,7 +11,7 @@ import (
 	"github.com/Zamua/hostthis/internal/domain"
 )
 
-// docs/SPEC.md "Immutable paths": the declaration marks this deploy's files,
+// docs/spec/sites.md "Immutable paths": the declaration marks this deploy's files,
 // carried ones included, and is never stored.
 func TestDeploySite_ImmutablePaths(t *testing.T) {
 	d, _, _ := reuseStack(t)

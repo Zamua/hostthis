@@ -4,7 +4,7 @@ import { cellRoute } from "./image.js";
 import { dispatch, mutation } from "./ops.js";
 
 // The PURGE cell: the one queue every edge-cache purge of a deployment goes
-// through (docs/SPEC.md "Purge queue"). The purge API admits a few calls a
+// through (docs/spec/reads.md "Purge queue"). The purge API admits a few calls a
 // minute for the whole account, so a purge is queued durably, sent in calls
 // of many hosts paced under a budget, and kept until a call carrying it
 // succeeds. A purge is never dropped.

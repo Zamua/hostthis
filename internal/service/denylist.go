@@ -20,7 +20,7 @@ type DenylistSource interface {
 // long a new ban takes to apply.
 const DefaultDenylistRefresh = 30 * time.Second
 
-// DenyGate checks sessions against the last list it loaded (docs/SPEC.md
+// DenyGate checks sessions against the last list it loaded (docs/spec/moderation.md
 // "Operator denylist"). Until a refresh succeeds the list is empty: it fails
 // open, so a Worker outage does not refuse every session on its own.
 type DenyGate struct {

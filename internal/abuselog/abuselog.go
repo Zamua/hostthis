@@ -1,5 +1,5 @@
 // Package abuselog logs one record per abuse event and nothing for normal
-// traffic (docs/SPEC.md "Abuse log on hostthisd").
+// traffic (docs/spec/operations.md "Abuse log on hostthisd").
 package abuselog
 
 import (

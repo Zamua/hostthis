@@ -9,7 +9,7 @@ import (
 )
 
 // DefaultCreateAdmissionWidth is the number of same-identity creates admitted
-// to the metadata commit concurrently (docs/SPEC.md "Same-identity create
+// to the metadata commit concurrently (docs/spec/limits.md "Same-identity create
 // admission: a width-2 gate"). Width 2 leaves a lone create plus one overlapping
 // follower fully concurrent. N same-owner commits contending at a CAS boundary
 // amplify each other's retries, so concurrency is bounded before the storage

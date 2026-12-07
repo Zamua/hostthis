@@ -3,7 +3,7 @@
 // (`legacy-kept:<key>`) rather than deleting it, and records what it created
 // in a marker (`legacy-migrated:<layout>`) so `restore` can put the cell back
 // exactly as it was. Both are idempotent and never create a cell: an empty
-// one is reported and left untouched. docs/SPEC.md "Layout migration".
+// one is reported and left untouched. docs/spec/metadata.md "Layout migration".
 import { LEGACY_ENTRIES, ENTRY_PREFIX } from "./owner-index.js";
 import { LEGACY_VERSIONS, deleteInBatches, loadVersions, manifestKey, putInBatches, versionKey } from "./records.js";
 

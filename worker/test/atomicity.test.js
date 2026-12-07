@@ -1784,7 +1784,7 @@ async function chargedSize(h) {
   return (await entryOf(h.identityStorage)).chargedSize;
 }
 
-// docs/SPEC.md "Redeploy reuse": an append against the head shares its
+// docs/spec/blobs.md "Redeploy reuse": an append against the head shares its
 // standalone objects and charges only what it adds; a version delete frees
 // exactly what neither live neighbour holds, whole prefixes where it can.
 test("Paste redeploy reuse shares standalone objects and frees from neighbours", async () => {

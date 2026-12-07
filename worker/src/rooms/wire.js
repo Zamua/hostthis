@@ -1,5 +1,5 @@
 // Room values and JSON bodies as Go reads them: domain.RoomWireValue,
-// domain.RoomValueIsJSON and encoding/json's decoder (docs/SPEC.md "The HTTP
+// domain.RoomValueIsJSON and encoding/json's decoder (docs/spec/rooms.md "The HTTP
 // API"). Pure functions over bytes, no I/O.
 
 // encoding/json's limit, inclusive.

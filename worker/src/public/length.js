@@ -1,4 +1,4 @@
-// Bodies held to the length their response states (docs/SPEC.md "The public
+// Bodies held to the length their response states (docs/spec/metadata.md "The public
 // surface"), so bytes that end early never pass for a whole body.
 
 export class LengthError extends Error {}

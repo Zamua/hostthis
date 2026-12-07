@@ -95,7 +95,7 @@ func (s *Server) verbGet(sess gossh.Session, owner domain.Owner, argv []string) 
 		return
 	}
 	defer rc.Close() //nolint:errcheck
-	// Copied, never buffered: the paste is served decompressed (docs/SPEC.md
+	// Copied, never buffered: the paste is served decompressed (docs/spec/limits.md
 	// "Reads are constant-memory too").
 	_, _ = io.Copy(sess, rc)
 	_ = sess.Exit(ExitOK)
@@ -242,7 +242,7 @@ func (s *Server) verbDelete(sess gossh.Session, owner domain.Owner, argv []strin
 	}
 }
 
-// verbHave prints a site's head as a keep list (docs/SPEC.md "Redeploy reuse").
+// verbHave prints a site's head as a keep list (docs/spec/blobs.md "Redeploy reuse").
 func (s *Server) verbHave(sess gossh.Session, owner domain.Owner, argv []string) {
 	format, rest, err := parseOutputFormat(argv)
 	if err != nil {

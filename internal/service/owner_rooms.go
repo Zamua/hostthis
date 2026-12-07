@@ -19,7 +19,7 @@ type SlugReader interface {
 	Get(slug domain.Slug) (domain.Paste, error)
 }
 
-// OwnerRooms lets the owner of an app see and delete its rooms (docs/SPEC.md
+// OwnerRooms lets the owner of an app see and delete its rooms (docs/spec/moderation.md
 // "Owner room deletion"). Anyone can create rooms in an app, so the owner is
 // the one who can clear them.
 type OwnerRooms struct {

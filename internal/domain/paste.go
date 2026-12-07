@@ -7,7 +7,7 @@ import (
 )
 
 // PasteStatus is a paste row's lifecycle state. A new paste is ready: its bytes
-// are stored before its row (docs/SPEC.md "Paste creation and status"). The
+// are stored before its row (docs/spec/ssh.md "Paste creation and status"). The
 // other states are on rows written by earlier releases.
 type PasteStatus string
 
@@ -50,7 +50,7 @@ type Paste struct {
 
 	// Manifest is the SERVED version's content in full. A document is one
 	// entry at Root, a directory is N, so one lookup resolves a request path
-	// for either (docs/SPEC.md "Serving a directory"). Empty when the stored
+	// for either (docs/spec/sites.md "Serving a directory"). Empty when the stored
 	// row carries no manifest, which leaves nothing to read.
 	Manifest Manifest
 }
@@ -59,7 +59,7 @@ type Paste struct {
 // initial upload; each `update` or redeploy writes a new row with ver_num+1.
 // The manifest is what makes ONE paste type enough for both a document (one
 // entry at Root) and a directory (N entries); nothing downstream distinguishes
-// them (docs/SPEC.md "One artifact, not two aggregates"). Kind/Size describe the
+// them (docs/spec/sites.md "One artifact, not two aggregates"). Kind/Size describe the
 // ROOT entry.
 //
 // Deleted=true is a tombstone: the row stays so version numbers are never

@@ -1,4 +1,4 @@
-// The /operator/ paths (docs/SPEC.md "Operator routes"): what an operator's
+// The /operator/ paths (docs/spec/moderation.md "Operator routes"): what an operator's
 // tools need from cells they can only name by object id, or from their stored
 // form. Only the operator token reaches them (index.js).
 import { logSubnet } from "../abuse-log.js";

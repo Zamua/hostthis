@@ -1,7 +1,7 @@
 import type { Browser, BrowserContext, Page } from '@playwright/test';
 import { test, expect, type Server } from '../fixtures';
 
-// docs/SPEC.md "WebRTC (peer-to-peer data, audio and video)": an uploaded app
+// docs/spec/rooms.md "WebRTC (peer-to-peer data, audio and video)": an uploaded app
 // signals over its room's WebSocket relay and captures on its own origin. Two
 // tabs of one app connect to each other the way two visitors would.
 

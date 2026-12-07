@@ -51,7 +51,7 @@ export const PASTE_OPS = {
 };
 
 // Every room of the app: roomIndex:<room UUID> -> { createdAt, touchedAt }
-// (docs/SPEC.md "Change feed and room index").
+// (docs/spec/metadata.md "Change feed and room index").
 const ROOM_INDEX = "roomIndex:";
 const ROOM_INDEX_PAGE = 1000;
 // The feed hears of an app's room activity at most this often.
@@ -366,7 +366,7 @@ export class Paste {
   // 16-hex owner hashes. An app with no live row is not protected.
   async roomPolicy() {
     const row = await this.state.storage.get("row");
-    // A quarantined app's rooms are hidden with it (docs/SPEC.md "Quarantine").
+    // A quarantined app's rooms are hidden with it (docs/spec/moderation.md "Quarantine").
     const quarantined = (await this.state.storage.get("quarantine")) !== undefined;
     const items = String(this.env?.HOSTTHIS_PROTECTED_OWNERS ?? "").split(",").map((s) => s.trim()).filter(Boolean);
     if (!row?.identity || items.length === 0) {
@@ -494,7 +494,7 @@ export class Paste {
   }
 
   // A room's byte decision against the app's ceiling and, when it raises the
-  // app's total, its owner's quota (docs/SPEC.md "Room storage"). One decision
+  // app's total, its owner's quota (docs/spec/metadata.md "Room storage"). One decision
   // at a time: the owner charge is a round trip that must not interleave.
   async roomDecide(body) {
     if (!requireShape(body, { version: "posint", targetBytes: "uint" })) {
@@ -1190,7 +1190,7 @@ export class Paste {
   }
 
   // An append computed against base may point at base's standalone objects
-  // and charges only the objects base does not hold (docs/SPEC.md "Redeploy
+  // and charges only the objects base does not hold (docs/spec/blobs.md "Redeploy
   // reuse"). The pending operation this append writes blocks every other
   // mutation until it settles, so base is still the head when it publishes.
   async reuseCharge(versions, body) {
@@ -1316,7 +1316,7 @@ export class Paste {
   }
 
   // What deleting version frees, from its live neighbours alone: the live
-  // versions sharing an object are one unbroken run (docs/SPEC.md "Redeploy
+  // versions sharing an object are one unbroken run (docs/spec/blobs.md "Redeploy
   // reuse"). The next live version's charge is recomputed against its new
   // predecessor, in versions, and returned to be stored.
   async freedBy(versions, version) {

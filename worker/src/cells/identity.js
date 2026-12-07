@@ -5,7 +5,7 @@ import { dumpIdentity, migrateIdentity, restoreIdentity } from "./legacy.js";
 import { OwnerIndex } from "./owner-index.js";
 import { CREATE_INTENT_GRACE_MS, INTENT_PREFIX, ROOM_CHARGE_PREFIX, artifactAccountKey, chargedSize, fence, intentKey, retryDelay, roomChargeKey, toRow } from "./records.js";
 
-// How long the identity-side subnet index keeps an entry (docs/SPEC.md "Sybil
+// How long the identity-side subnet index keeps an entry (docs/spec/limits.md "Sybil
 // rate limit"): longer than the gate's window so an owner ban can name them.
 export const SUBNET_RETENTION_MS = 30 * 86_400_000;
 // Consecutive alarm passes that left an intent to retry.
@@ -14,7 +14,7 @@ const RETRY_ATTEMPTS = "intent-retry-attempts";
 const ADDRS_MAX = 100;
 const ADDR_MAX = 64;
 
-// Sign-in attempts one pending pod link keeps (docs/SPEC.md "Pod storage").
+// Sign-in attempts one pending pod link keeps (docs/spec/blobs.md "Pod storage").
 const LINK_LOGIN_ATTEMPTS = 8;
 
 export const IDENTITY_OPS = {
@@ -32,7 +32,7 @@ export const IDENTITY_OPS = {
   notesubnet: mutation((self, body) => self.noteSubnet(body)),
   subnetlist: read((self, _body, url) => self.subnetList(url)),
   // The owner's pod link, and the link cells (`podlink:<id>`) that record each
-  // link (docs/SPEC.md "Pod storage").
+  // link (docs/spec/blobs.md "Pod storage").
   podget: read((self) => self.podGet()),
   podset: mutation((self, body) => self.podSet(body)),
   podclear: mutation((self) => self.podClear()),
@@ -67,7 +67,7 @@ async function discharge(tx, intentId) {
   }
 }
 
-// Bytes every app this owner owns holds in rooms (docs/SPEC.md "Room storage").
+// Bytes every app this owner owns holds in rooms (docs/spec/metadata.md "Room storage").
 async function roomBytes(storage) {
   let total = 0;
   for (const record of (await storage.list({ prefix: ROOM_CHARGE_PREFIX })).values()) {
@@ -295,7 +295,7 @@ export class Identity {
   }
 
   // Recovery calls the Paste cell with this cell open: holding it would make
-  // each cell wait on the other (docs/SPEC.md "Artifact accounting").
+  // each cell wait on the other (docs/spec/metadata.md "Artifact accounting").
   async alarm() {
     const now = Date.now();
     const intents = await this.state.storage.list({ prefix: INTENT_PREFIX });

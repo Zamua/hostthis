@@ -13,7 +13,7 @@ import (
 
 // Server bundles the dependencies.
 type Server struct {
-	// Solid answers the apex /_solid/ paths (docs/SPEC.md "Pod storage");
+	// Solid answers the apex /_solid/ paths (docs/spec/blobs.md "Pod storage");
 	// nil leaves them 404.
 	Solid       http.Handler
 	LandingHTML []byte // optional; apex landing page bytes

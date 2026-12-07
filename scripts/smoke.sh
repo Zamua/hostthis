@@ -43,9 +43,9 @@ SSH_PORT="${HOSTTHIS_SSH_PORT:-22}"
 SSH="ssh -p $SSH_PORT -i $KEY -o StrictHostKeyChecking=no -o IdentitiesOnly=yes"
 
 # Every read here is a check, not a visit: the first header keeps it out of
-# the instance's activity events (docs/SPEC.md "Activity events"). The second
+# the instance's activity events (docs/spec/operations.md "Activity events"). The second
 # makes it conditional on a validator nothing has, so it is answered in full
-# and never stored at the edge (docs/SPEC.md "Caches"): the suite's writes
+# and never stored at the edge (docs/spec/metadata.md "Caches"): the suite's writes
 # then need no purge, and an instance can exempt the smoke key from purging
 # (HOSTTHIS_CACHE_SKIP_OWNERS) so a run spends none of the purge budget.
 curl() { command curl -H 'X-Activity-Skip: 1' -H 'If-None-Match: "smoke-no-fill"' "$@"; }

@@ -8,7 +8,7 @@ import (
 )
 
 // NewSolidProxy forwards apex /_solid/ requests to the Worker's public router
-// as forwarded requests (docs/SPEC.md "Pod storage"), over rt, which carries
+// as forwarded requests (docs/spec/blobs.md "Pod storage"), over rt, which carries
 // the Worker token. apex is the public host the Worker serves them as.
 func NewSolidProxy(base, apex string, rt http.RoundTripper) (http.Handler, error) {
 	target, err := url.Parse(base)

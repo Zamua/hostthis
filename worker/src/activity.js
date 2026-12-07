@@ -1,4 +1,4 @@
-// Activity events (docs/SPEC.md "Activity events"): one Analytics Engine data
+// Activity events (docs/spec/operations.md "Activity events"): one Analytics Engine data
 // point per publish and per page read, for counting active publishing keys
 // and usage. An actor is written only as a keyed hash; a page read has none.
 // Nothing here may fail or delay the request it describes: a write is not

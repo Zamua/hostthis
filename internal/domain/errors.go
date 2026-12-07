@@ -3,7 +3,7 @@ package domain
 import "errors"
 
 // The persistence-outcome sentinel vocabulary every storage backend returns
-// and every caller matches with errors.Is (docs/SPEC.md "The storage contract
+// and every caller matches with errors.Is (docs/spec/metadata.md "The storage contract
 // and its conformance suite"). The storage package re-exports each under a
 // storage.Err... alias of the SAME value, so errors.Is holds under either name.
 //
@@ -58,10 +58,10 @@ var (
 )
 
 // ErrRoomValueNotText is a room value the default room rules refuse: binary,
-// too large, or carrying a long base64 run (docs/SPEC.md "Default room rules").
+// too large, or carrying a long base64 run (docs/spec/rooms.md "Default room rules").
 var ErrRoomValueNotText = errors.New("room values must be small text/JSON; host files as a site (tar czf - dir | ssh hostthis.dev)")
 
-// ErrQuarantined is a slug the operator has quarantined (docs/SPEC.md
+// ErrQuarantined is a slug the operator has quarantined (docs/spec/moderation.md
 // "Quarantine"). Its QuarantinedError also matches ErrNotFound, so every
 // reader serves a quarantined slug as absent unless it asks otherwise.
 var ErrQuarantined = errors.New("storage: quarantined by the operator")

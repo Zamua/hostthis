@@ -1,4 +1,4 @@
-// The router for public hostnames (docs/SPEC.md "Public and internal hosts",
+// The router for public hostnames (docs/spec/metadata.md "Public and internal hosts",
 // "The public surface"). It never passes a client request to a cell or the
 // payload bucket: any call it makes is built from values it parsed.
 

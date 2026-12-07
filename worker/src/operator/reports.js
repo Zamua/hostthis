@@ -1,4 +1,4 @@
-// What an operator's tools read out of one cell at a time (docs/SPEC.md
+// What an operator's tools read out of one cell at a time (docs/spec/moderation.md
 // "Operator routes"): metadata, sizes and counts. Owner keys and room ids are
 // shortened to hashes wherever a report is meant to be kept; room values leave
 // only through roomSample, and push endpoints and their keys never do.

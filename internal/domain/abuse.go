@@ -3,7 +3,7 @@ package domain
 import "net/netip"
 
 // AbuseEvent names what an abuse log line reports. The names are shared with
-// the Worker's line (docs/SPEC.md "Abuse log on hostthisd").
+// the Worker's line (docs/spec/operations.md "Abuse log on hostthisd").
 type AbuseEvent string
 
 const (

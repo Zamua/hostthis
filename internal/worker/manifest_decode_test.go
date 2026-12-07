@@ -1,7 +1,7 @@
 package worker
 
 // A stored manifest of the wrong shape reads as no manifest and never fails its
-// record (docs/SPEC.md "Entries without an object key").
+// record (docs/spec/blobs.md "Entries without an object key").
 
 import (
 	"bytes"

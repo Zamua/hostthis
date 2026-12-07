@@ -84,7 +84,7 @@ type Manage struct {
 	KeyGate *KeyGate    // optional; populates WhoamiInfo.Session when set
 	Screen  *ScreenGate // optional; screens each update before it is committed
 	// UploadIDs mints each upload's id, which decides where its bytes are
-	// stored (docs/SPEC.md "Pod storage"). nil stores them in the bucket.
+	// stored (docs/spec/blobs.md "Pod storage"). nil stores them in the bucket.
 	UploadIDs UploadIDSource
 	// StagingDir holds upload spill files; "" is the OS temp dir.
 	StagingDir string
@@ -124,7 +124,7 @@ func (m *Manage) List(owner domain.Owner) ([]domain.Paste, error) {
 // caller MUST Close the reader.
 //
 // Streamed: the DECOMPRESSED document can be an order of magnitude larger than
-// the compressed per-paste cap that bounds everything else (docs/SPEC.md
+// the compressed per-paste cap that bounds everything else (docs/spec/limits.md
 // "Reads are constant-memory too").
 func (m *Manage) Show(slug domain.Slug, owner domain.Owner) (domain.Paste, io.ReadCloser, error) {
 	p, err := m.requireOwner(slug, owner)
@@ -239,7 +239,7 @@ func (m *Manage) Rename(slug domain.Slug, owner domain.Owner, name string) error
 
 // Delete removes a paste and its versions, then deletes every removed version's
 // bytes. A delete whose paste row is already gone but whose slug lingers in the
-// caller's own index heals that residue and succeeds (docs/SPEC.md "Delete
+// caller's own index heals that residue and succeeds (docs/spec/ssh.md "Delete
 // heals its own lost tail").
 func (m *Manage) Delete(slug domain.Slug, owner domain.Owner) error {
 	p, err := m.requireOwner(slug, owner)
@@ -326,7 +326,7 @@ func (m *Manage) DeleteVersion(slug domain.Slug, owner domain.Owner, verNum int)
 	}
 
 	// The served-version guard decides from the authoritative head + rows, not
-	// from any read cache (docs/SPEC.md "The version index cache"): a stale
+	// from any read cache: a stale
 	// cache must never let this free the served version's blob.
 	served, err := m.Repo.IsVersionServed(slug, verNum)
 	if err != nil {

@@ -21,7 +21,7 @@ import (
 
 const siteIndex = "<!doctype html><h1>home</h1>"
 
-// docs/SPEC.md "Immutable paths", from the upload to the header the Worker
+// docs/spec/sites.md "Immutable paths", from the upload to the header the Worker
 // serves.
 func TestSite_ImmutablePaths(t *testing.T) {
 	s := startStack(t, withSites())

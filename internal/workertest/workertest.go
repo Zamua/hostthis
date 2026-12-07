@@ -211,7 +211,7 @@ func Target(t testing.TB) string {
 }
 
 // Public configures StartPublic's runtime: each field sets the Worker
-// variable named beside it (docs/SPEC.md "Public and internal hosts").
+// variable named beside it (docs/spec/metadata.md "Public and internal hosts").
 type Public struct {
 	Apex           string // HOSTTHIS_APEX_DOMAIN, required
 	URLMode        string // HOSTTHIS_URL_MODE

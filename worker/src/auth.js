@@ -1,4 +1,4 @@
-// Who may call the internal routes (docs/SPEC.md "Internal credentials"): the
+// Who may call the internal routes (docs/spec/moderation.md "Internal credentials"): the
 // full token, which reaches everything but /operator/ and may be bound to a
 // list of client addresses, two narrower tokens for operator tools, and a
 // token each for the watcher and operator routes.

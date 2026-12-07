@@ -1,5 +1,5 @@
 // The publish route: a new paste's whole synchronous commit in one internal
-// request (docs/SPEC.md "Create"). It runs the same three
+// request (docs/spec/ssh.md "Create"). It runs the same three
 // cell ops a caller could send one at a time, reserve on the Identity cell, put
 // on the Paste cell, confirm on the Identity cell, so every guarantee those ops
 // make holds unchanged; only the round trips from the caller collapse into one.

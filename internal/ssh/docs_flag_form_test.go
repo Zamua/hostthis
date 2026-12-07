@@ -16,6 +16,7 @@ package ssh_test
 
 import (
 	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 )
@@ -85,7 +86,11 @@ func sshInvocations(line string) []string {
 
 func TestDocumentedSSHInvocationsAreRunnable(t *testing.T) {
 	// help.go carries helpTextTemplate, the surface that was wrong.
-	for _, path := range []string{"../../README.md", "../../docs/SPEC.md", "help.go"} {
+	spec, err := filepath.Glob("../../docs/spec/*.md")
+	if err != nil || len(spec) == 0 {
+		t.Fatalf("no spec files: %v", err)
+	}
+	for _, path := range append(spec, "../../README.md", "../../docs/SPEC.md", "help.go") {
 		body, err := os.ReadFile(path)
 		if err != nil {
 			t.Fatalf("read %s: %v", path, err)

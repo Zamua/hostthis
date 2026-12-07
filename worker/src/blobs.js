@@ -63,7 +63,7 @@ function blobRange(header) {
   return { offset, length: end - offset + 1 };
 }
 
-// A pod's refusal is a 502 naming its answer (docs/SPEC.md "Pod storage").
+// A pod's refusal is a 502 naming its answer (docs/spec/blobs.md "Pod storage").
 export async function handleBlob(request, env, url) {
   try {
     return await handleBlobRoute(request, env, url);

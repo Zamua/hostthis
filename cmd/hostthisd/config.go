@@ -144,7 +144,7 @@ func (c *config) validate() error {
 	if c.createAdmissionWidth < 1 {
 		return fmt.Errorf("HOSTTHIS_CREATE_ADMISSION_WIDTH must be >= 1, got %d", c.createAdmissionWidth)
 	}
-	// docs/SPEC.md "Connection limits". A queued upload is silent while it
+	// docs/spec/urls-identity.md "Connection limits". A queued upload is silent while it
 	// waits for its slot.
 	if c.sshIdleTimeout <= 0 || c.sshMaxSession <= 0 {
 		return fmt.Errorf("HOSTTHIS_SSH_IDLE_TIMEOUT / HOSTTHIS_SSH_MAX_SESSION: must be positive, got %s and %s", c.sshIdleTimeout, c.sshMaxSession)

@@ -68,7 +68,7 @@ func TestUploadAndServe(t *testing.T) {
 		t.Fatalf("Referrer-Policy: got %q, want no-referrer", rp)
 	}
 	// Stored HTML may capture on its own origin, for WebRTC, and nothing else
-	// that needs a grant (docs/SPEC.md "WebRTC").
+	// that needs a grant (docs/spec/rooms.md "WebRTC").
 	const wantPP = "camera=(self), microphone=(self), display-capture=(self), geolocation=(), usb=(), payment=()"
 	if pp := resp.Header.Get("Permissions-Policy"); pp != wantPP {
 		t.Fatalf("Permissions-Policy: got %q, want %q", pp, wantPP)

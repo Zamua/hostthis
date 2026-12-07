@@ -369,7 +369,7 @@ export class Room {
     return this.putBudgeted(doc, body, checked.next);
   }
 
-  // Whether the app's owner is protected (docs/SPEC.md "Default room rules"),
+  // Whether the app's owner is protected (docs/spec/rooms.md "Default room rules"),
   // asked of the app cell and kept for a while in the room's own document.
   async appPolicy(doc) {
     const now = Date.now();
@@ -473,7 +473,7 @@ export class Room {
     return Response.json({ seq: doc.seq, bytes: doc.bytes });
   }
 
-  // An operator removal (docs/SPEC.md "Room removal"): release the room's
+  // An operator removal (docs/spec/moderation.md "Room removal"): release the room's
   // bytes through the ordinary shrink, tell the app cell the room is gone,
   // then drop every key. Each step can be retried, so a removal interrupted
   // anywhere completes on the next call.
@@ -540,7 +540,7 @@ export class Room {
   }
 
   // The room's budget operation, as one of: none, a growth holding the
-  // mutation it waits to apply, or a release already applied (docs/SPEC.md
+  // mutation it waits to apply, or a release already applied (docs/spec/metadata.md
   // "Room storage"). Every change of it persists with the alarm it implies.
   async persistPending(doc, retryAt = Date.now()) {
     doc.pending.retryAt = retryAt;

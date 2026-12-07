@@ -46,7 +46,7 @@ screens that disagree. So the same word has to survive all of:
 - `help` output and per-verb help
 - error strings, including sentinel text
 - log lines an operator will grep
-- `docs/SPEC.md`, `README.md` and this file
+- `docs/SPEC.md`, `docs/spec/`, `README.md` and this file
 
 ## Applying it
 

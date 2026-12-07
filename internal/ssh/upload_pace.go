@@ -7,7 +7,7 @@ import (
 )
 
 // SlowUploadError fails an admitted upload whose client sent fewer than Min
-// bytes over Per of the server waiting on it (docs/SPEC.md "Upload
+// bytes over Per of the server waiting on it (docs/spec/blobs.md "Upload
 // admission").
 type SlowUploadError struct {
 	Min int64

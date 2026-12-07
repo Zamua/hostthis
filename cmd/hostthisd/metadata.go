@@ -1,5 +1,5 @@
 // The metadata plane: the worker adapters at HOSTTHIS_WORKER_ENDPOINT, for
-// example http://worker:8787 (docs/SPEC.md "Metadata storage backends").
+// example http://worker:8787 (docs/spec/metadata.md "Metadata storage backends").
 
 package main
 

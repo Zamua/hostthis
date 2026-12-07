@@ -49,7 +49,7 @@ type DeploySite struct {
 	// domain.MaxSiteArchiveBytes.
 	MaxArchiveBytes int64
 	// UploadIDs mints each upload's id, which decides where its bytes are
-	// stored (docs/SPEC.md "Pod storage"). nil stores them in the bucket.
+	// stored (docs/spec/blobs.md "Pod storage"). nil stores them in the bucket.
 	UploadIDs UploadIDSource
 	// StagingDir holds file spill files; "" is the OS temp dir.
 	StagingDir string
@@ -81,7 +81,7 @@ type HeldFile struct {
 	Digest string `json:"digest"`
 }
 
-// Have reads an owned site's head as a keep list (docs/SPEC.md "Redeploy
+// Have reads an owned site's head as a keep list (docs/spec/blobs.md "Redeploy
 // reuse"), sorted by path. A foreign or non-site slug is ErrNotFound.
 func (d *DeploySite) Have(slug domain.Slug, owner domain.Owner) (Held, error) {
 	_, ver, man, err := d.head(slug, owner)
@@ -533,7 +533,7 @@ func (b *siteBase) standalone() map[string]domain.ManifestEntry {
 
 // applyKeepList carries each listed base file into man: a standalone file by
 // reference, a packed one copied into this deploy's pack. Any mismatch
-// refuses the whole deploy (docs/SPEC.md "Redeploy reuse").
+// refuses the whole deploy (docs/spec/blobs.md "Redeploy reuse").
 func (d *DeploySite) applyKeepList(man domain.Manifest, keep domain.KeepList, base *siteBase, sink *blobSink) error {
 	if base == nil {
 		return fmt.Errorf("%w: a new site has no base to keep from", domain.ErrBadKeepList)

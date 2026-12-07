@@ -51,7 +51,7 @@ func servesBytes(t *testing.T, blobs *storage.CompressedBlobStore, man domain.Ma
 	}
 }
 
-// docs/SPEC.md "Redeploy reuse": an unchanged standalone file points at the
+// docs/spec/blobs.md "Redeploy reuse": an unchanged standalone file points at the
 // base's object and is not charged again; a changed or packed one is stored.
 func TestDeployToSlug_ReusesUnchangedStandaloneFiles(t *testing.T) {
 	d, _, blobs := reuseStack(t)

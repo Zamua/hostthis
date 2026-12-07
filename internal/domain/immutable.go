@@ -10,7 +10,7 @@ import (
 )
 
 // ImmutableListName is the archive file naming the path prefixes whose files
-// browsers may keep for good (docs/SPEC.md "Immutable paths"). It is never
+// browsers may keep for good (docs/spec/sites.md "Immutable paths"). It is never
 // stored or served.
 const ImmutableListName = ".hostthis-immutable"
 

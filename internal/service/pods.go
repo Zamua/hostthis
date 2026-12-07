@@ -6,7 +6,7 @@ import (
 	"github.com/Zamua/hostthis/internal/domain"
 )
 
-// PodLinkRepo stores owners' pod links (docs/SPEC.md "Pod storage").
+// PodLinkRepo stores owners' pod links (docs/spec/blobs.md "Pod storage").
 type PodLinkRepo interface {
 	ActivePodLink(owner string) (*domain.PodLink, error)
 	StartPodLink(owner, webid, linkID, secretHash string, expires time.Time) error

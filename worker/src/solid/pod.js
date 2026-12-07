@@ -1,5 +1,5 @@
 // The payload store: the PAYLOADS bucket, or the owner's pod when an object's
-// upload id names a pod link (docs/SPEC.md "Pod storage").
+// upload id names a pod link (docs/spec/blobs.md "Pod storage").
 import { bucketGet } from "../bucket.js";
 import { agentHeaders, solidEnabled } from "./identity.js";
 import { podNetFetch, readJsonCapped } from "./net.js";

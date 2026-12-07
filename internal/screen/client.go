@@ -1,5 +1,5 @@
 // Package screen is the HTTP adapter for the pre-publish screening service
-// (docs/SPEC.md "Pre-publish screening"). What the service checks lives with
+// (docs/spec/moderation.md "Pre-publish screening"). What the service checks lives with
 // the deployment, not here.
 package screen
 

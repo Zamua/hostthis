@@ -1,4 +1,4 @@
-// Single byte ranges on stored bodies (docs/SPEC.md "Byte ranges"), the
+// Single byte ranges on stored bodies (docs/spec/metadata.md "Byte ranges"), the
 // rules hostthisd's domain.ParseRange applies.
 import { LengthError } from "./length.js";
 

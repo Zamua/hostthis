@@ -2,7 +2,7 @@ package domain
 
 import "io"
 
-// ScreenShape names what a screening request carries (docs/SPEC.md
+// ScreenShape names what a screening request carries (docs/spec/moderation.md
 // "Pre-publish screening").
 type ScreenShape string
 
