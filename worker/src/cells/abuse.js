@@ -9,11 +9,13 @@ import { dispatch, mutation, read } from "./ops.js";
 // applies the watcher's guards. The router decides the actor from the
 // credential and stamps `now`; neither comes from the caller.
 
-// Bans only: a quarantine is reversible, so the watcher's are not capped.
 const WATCHER_BANS_PER_HOUR = 5;
+// Higher than the ban cap, because a quarantine is reversible.
+const WATCHER_QUARANTINES_PER_HOUR = 20;
 const HOUR_MS = 3_600_000;
 const AUDIT_MAX = 1000;
 const WATCHER_BAN_TIMES = "watcher-ban-times";
+const WATCHER_QUARANTINE_TIMES = "watcher-quarantine-times";
 // Longest address text a record keeps (an IPv6 address is at most 45 characters).
 const ADDR_MAX = 64;
 const FRESH_MAX = 2000;
@@ -115,6 +117,13 @@ export class Abuse {
     return (await this.watcherBanTimes(now)).length;
   }
 
+  // When the watcher's quarantines landed in the hour before now, kept apart
+  // from the audit log for the same reason as the ban times.
+  async watcherQuarantineTimes(now) {
+    const times = (await this.state.storage.get(WATCHER_QUARANTINE_TIMES)) ?? [];
+    return times.filter((at) => now - at < HOUR_MS);
+  }
+
   validReason(reason) {
     return typeof reason === "string" && new TextEncoder().encode(reason).length <= REASON_MAX;
   }
@@ -137,7 +146,13 @@ export class Abuse {
     if (!current.ok) {
       throw new Error(`operatorrow answered ${current.status}`);
     }
-    const { row } = await current.json();
+    const { row, quarantine } = await current.json();
+    // A slug already down takes nothing more down, so it passes the cap.
+    const times = body.actor === "watcher" && !quarantine ? await this.watcherQuarantineTimes(body.now) : null;
+    if (times && times.length >= WATCHER_QUARANTINES_PER_HOUR) {
+      await this.record(body, body.slug, "rate-capped");
+      return fail(429, "rate-capped");
+    }
     if (body.actor === "watcher" && await this.isProtected(row.identity)) {
       await this.record(body, body.slug, "protected-owner");
       return fail(403, "protected-owner");
@@ -150,6 +165,9 @@ export class Abuse {
     }
     const { already } = await res.json();
     if (!already) {
+      if (times) {
+        await this.state.storage.put(WATCHER_QUARANTINE_TIMES, [...times, body.now]);
+      }
       await this.state.storage.put(INDEX + body.slug, {
         owner: row.identity, reason: body.reason, actor: body.actor, at: body.now,
       });
@@ -480,7 +498,7 @@ export class Abuse {
     const entries = [];
     for (let i = log.length - 1; i >= 0 && entries.length < limit; i--) {
       const e = log[i];
-      if (e.outcome !== "rate-capped" || e.at < since) {
+      if (e.outcome !== "rate-capped" || !WATCHER_BAN_ACTIONS.has(e.action) || e.at < since) {
         continue;
       }
       const owner = e.action === ACTIONS.bankey ? await ownerHash(`key:${e.target}`) : e.target;
