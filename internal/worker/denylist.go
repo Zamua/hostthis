@@ -8,7 +8,7 @@ import (
 	"github.com/Zamua/hostthis/internal/domain"
 )
 
-// DenylistRepo reads the operator denylist from its one cell (docs/SPEC.md
+// DenylistRepo reads the operator denylist from its one cell (docs/spec/moderation.md
 // "Operator denylist"). Entries are written by the operator through the
 // Worker's internal API, never by hostthisd.
 type DenylistRepo struct {

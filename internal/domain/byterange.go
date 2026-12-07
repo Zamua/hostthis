@@ -25,7 +25,7 @@ const (
 )
 
 // ParseRange reads a Range header against a body of size bytes (size > 0),
-// per docs/SPEC.md "Byte ranges". A number too large to parse counts as past
+// per docs/spec/metadata.md "Byte ranges". A number too large to parse counts as past
 // any end, so it answers the same as any other number beyond size.
 func ParseRange(header string, size int64) (ByteRange, RangeVerdict) {
 	unit, spec, found := strings.Cut(header, "=")

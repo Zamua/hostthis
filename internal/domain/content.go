@@ -130,7 +130,7 @@ func textHintKind(hint string) (ContentKind, bool) {
 // MaxPasteBytes is the per-paste size cap in COMPRESSED bytes (post-zstd, as
 // written to the blob store). It bounds what one request can commit to
 // storage; it is NOT a memory guard, because no path holds a payload whole
-// (docs/SPEC.md "Writes are constant-memory"). Typical HTML/Markdown
+// (docs/spec/limits.md "Writes are constant-memory"). Typical HTML/Markdown
 // compresses 5-10x.
 const MaxPasteBytes = 10 << 20 // 10 MiB
 

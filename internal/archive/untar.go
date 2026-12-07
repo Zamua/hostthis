@@ -16,7 +16,7 @@ import (
 
 // Untar streams a gzip-tar archive from src, applying the domain's guards to
 // every entry, and returns its manifest and its keep list, when it has one at
-// the site root (docs/SPEC.md "Redeploy reuse"). quotaBudget is the identity's
+// the site root (docs/spec/blobs.md "Redeploy reuse"). quotaBudget is the identity's
 // remaining quota in bytes.
 //
 // No durable I/O of its own: on error the caller persists nothing and deletes

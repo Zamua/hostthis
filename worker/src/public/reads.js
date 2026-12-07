@@ -1,5 +1,5 @@
 // The read path: one slug's answer from its Paste cell, mapped to the response
-// hostthisd gives for the same case (docs/SPEC.md "The public surface").
+// hostthisd gives for the same case (docs/spec/metadata.md "The public surface").
 import { StorageOfflineError, reportingErrors } from "./blobs.js";
 import { entryValidator } from "../read.js";
 import { notModified } from "./conditional.js";
@@ -89,7 +89,7 @@ function failure(message = "internal error") {
   return goError(500, message, { "Cache-Control": "no-store" });
 }
 
-// The owner's pod holds the bytes and is not answering (docs/SPEC.md "Pod storage").
+// The owner's pod holds the bytes and is not answering (docs/spec/blobs.md "Pod storage").
 function storageOffline() {
   return goError(503, "this paste's storage is offline right now", { "Cache-Control": "no-store", "Retry-After": "300" });
 }

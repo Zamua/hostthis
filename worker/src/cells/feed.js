@@ -3,7 +3,7 @@ import { dispatch, mutation, read, requireShape } from "./ops.js";
 
 // The FEED cell: one cell, named FEED_CELL, listing which apps changed and
 // when, for an operator's scan to read what moved since its last run instead
-// of every cell (docs/SPEC.md "Change feed and room index"). Best-effort by
+// of every cell (docs/spec/metadata.md "Change feed and room index"). Best-effort by
 // design: a writer never fails because an append did.
 export const FEED_CELL = "changes";
 export const FEED_RETENTION_MS = 8 * 24 * 3600 * 1000;

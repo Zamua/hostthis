@@ -7,7 +7,7 @@ import (
 )
 
 // DenyEntry is one operator denylist entry as stored: a key fingerprint or a
-// CIDR prefix (docs/SPEC.md "Operator denylist").
+// CIDR prefix (docs/spec/moderation.md "Operator denylist").
 type DenyEntry struct {
 	Entry     string
 	Reason    string

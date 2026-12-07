@@ -3,7 +3,7 @@ import { cellRoute } from "./image.js";
 import { dispatch, mutation, read } from "./ops.js";
 
 // The DENYLIST cell: the operator's banned keys and networks
-// (docs/SPEC.md "Operator denylist"). One cell holds the whole list; hostthisd
+// (docs/spec/moderation.md "Operator denylist"). One cell holds the whole list; hostthisd
 // replicas poll `list` and check SSH sessions against their copy.
 //
 // The poll is answered from a snapshot of the list in the payload bucket,

@@ -1,4 +1,4 @@
-// The quarantine and watcher routes (docs/SPEC.md "Quarantine"). The actor
+// The quarantine and watcher routes (docs/spec/moderation.md "Quarantine"). The actor
 // comes from the credential and the time from this clock; the body supplies
 // only the target and reason.
 import { enqueuePurge } from "./cells/purge.js";

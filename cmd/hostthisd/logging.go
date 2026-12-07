@@ -7,7 +7,7 @@ import (
 	"os"
 )
 
-// newLogger builds the process logger for HOSTTHIS_LOG_FORMAT (docs/SPEC.md
+// newLogger builds the process logger for HOSTTHIS_LOG_FORMAT (docs/spec/operations.md
 // "Log format on hostthisd").
 func newLogger(w io.Writer, format string) (*slog.Logger, error) {
 	opts := &slog.HandlerOptions{ReplaceAttr: func(groups []string, a slog.Attr) slog.Attr {

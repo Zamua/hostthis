@@ -5,7 +5,7 @@ package service
 // The property is not "Show returns bytes" but "Show never materialises the
 // whole document": it would otherwise drain the DECOMPRESSED stream, which can
 // be an order of magnitude larger than the compressed cap, making this the
-// largest allocation the service can be asked for (docs/SPEC.md "Reads are
+// largest allocation the service can be asked for (docs/spec/limits.md "Reads are
 // constant-memory too").
 //
 // The double FAILS ReadAll rather than counting allocations: a memory

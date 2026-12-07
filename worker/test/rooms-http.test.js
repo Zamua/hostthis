@@ -876,7 +876,7 @@ test("a created room logs one line, and ordinary traffic logs none", async () =>
   assert.deepEqual(traffic.lines, []);
 });
 
-// docs/SPEC.md "TURN relay credentials".
+// docs/spec/rooms.md "TURN relay credentials".
 const STUN_ONLY = "{\"iceServers\":[{\"urls\":[\"stun:stun.cloudflare.com:3478\"]}]}\n";
 const TURN_SETTINGS = {
   HOSTTHIS_TURN_KEY_ID: "key1",
@@ -953,7 +953,7 @@ test("ice is not a value key, but ice/x and ice:x are", async () => {
   assert.deepEqual(Object.keys(scan).sort(), ["ice/x", "ice:x"]);
 });
 
-// docs/SPEC.md "Private rooms".
+// docs/spec/rooms.md "Private rooms".
 test("a private instance serves the rooms API only to a listed address or the token, and the push key to anyone", async () => {
   const vars = { HOSTTHIS_CLIENT_IP_SOURCE: "cf-connecting-ip", HOSTTHIS_ROOMS_ALLOW: "203.0.113.0/24, 2001:db8::/32", HOSTTHIS_ROOMS_TOKEN: "rooms-secret" };
   const w = world(vars);

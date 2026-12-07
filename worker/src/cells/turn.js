@@ -3,7 +3,7 @@ import { dispatch, read, requireShape } from "./ops.js";
 
 // The TURN cell: one cell, named TURN_CELL, that issues Cloudflare Realtime
 // TURN credentials to room participants under a monthly egress budget
-// (docs/SPEC.md "TURN relay credentials"). Every way TURN is unavailable
+// (docs/spec/rooms.md "TURN relay credentials"). Every way TURN is unavailable
 // answers STUN only, so issuing never fails a request.
 
 export const TURN_CELL = "turn";

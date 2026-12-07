@@ -23,7 +23,7 @@ type PasteRepo interface {
 	// written in one step, answering the owner's charged total after it.
 	// podLink is the owner's pod link id ("" for none) p's upload id was minted
 	// for; when the owner's link is another, nothing is written and the error
-	// is a *domain.PodMovedError naming it (docs/SPEC.md "Create").
+	// is a *domain.PodMovedError naming it (docs/spec/ssh.md "Create").
 	Publish(ctx context.Context, p domain.Paste, userCap int64, now time.Time, podLink string) (int64, error)
 	Get(domain.Slug) (domain.Paste, error)
 }
@@ -98,7 +98,7 @@ var errStaging = errors.New("staging")
 // domain.ErrUnsupportedKind for the caller to surface verbatim.
 //
 // The bytes are written before the row, so a paste exists only with its bytes
-// (docs/SPEC.md "Create"). ctx ends the write early (a client that left); the
+// (docs/spec/ssh.md "Create"). ctx ends the write early (a client that left); the
 // metadata commit runs to its end regardless, so its outcome is never left
 // unknown.
 func (u *Upload) Create(ctx context.Context, body io.Reader, owner domain.Owner, name string, typeHint string) (Result, error) {
@@ -132,7 +132,7 @@ func (u *Upload) Create(ctx context.Context, body io.Reader, owner domain.Owner,
 		return Result{}, err
 	}
 	now := u.Now().UTC()
-	// The upload id decides where the bytes are stored (docs/SPEC.md "Pod
+	// The upload id decides where the bytes are stored (docs/spec/blobs.md "Pod
 	// storage"). It is minted for no pod link; the commit checks that against
 	// the owner's link and names the right one when it differs.
 	podLink := ""

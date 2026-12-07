@@ -1,7 +1,7 @@
 import { PURGE_HOSTS_MAX, enqueuePurge } from "./purge.js";
 import { deleteUploadPrefix } from "../blobs.js";
 
-// Owner bans (docs/SPEC.md "Owner ban"): the Abuse cell's records and the
+// Owner bans (docs/spec/moderation.md "Owner ban"): the Abuse cell's records and the
 // alarm work that quarantines, sweeps, deletes or releases an owner's slugs.
 // Work is done in small batches per alarm run so no invocation fans out past
 // the platform's subrequest limits, however many slugs an owner has.

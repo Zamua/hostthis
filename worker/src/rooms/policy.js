@@ -1,6 +1,6 @@
 // The rooms, push and WebSocket rules, shared with internal/service and
 // internal/domain where they apply on the SSH side, for the Worker's public router
-// (docs/SPEC.md "Rooms (app persistence)", "Real-time room relay", "Room
+// (docs/spec/rooms.md "Rooms (app persistence)", "Real-time room relay", "Room
 // push"). Pure functions, no I/O. Paths and keys are byte strings: one char
 // per byte of the percent-decoded path, as a Go string holds them.
 
@@ -754,7 +754,7 @@ export function byteStringText(bytes) {
   return goText(byteStringBytes(bytes));
 }
 
-// HOSTTHIS_ROOM_DENY, the deployment's room value rules (docs/SPEC.md "Room
+// HOSTTHIS_ROOM_DENY, the deployment's room value rules (docs/spec/rooms.md "Room
 // value rules"), parsed once per distinct value. Same semantics as
 // domain.ParseRoomDenyList: a pattern over the value read as UTF-8, or a byte
 // prefix. A list that does not parse refuses nothing and is logged, since a

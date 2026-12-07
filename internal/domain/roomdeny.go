@@ -7,7 +7,7 @@ import (
 	"regexp"
 )
 
-// RoomDenyRule refuses a room value that matches it (docs/SPEC.md "Room value
+// RoomDenyRule refuses a room value that matches it (docs/spec/rooms.md "Room value
 // rules"). The rules are deployment configuration, not code: a pattern over
 // the value read as UTF-8, or a byte prefix.
 type RoomDenyRule struct {

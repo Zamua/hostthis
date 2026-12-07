@@ -26,7 +26,7 @@ const (
 // ErrClosed is returned by a purge after Shutdown.
 var ErrClosed = errors.New("purge queue: shut down")
 
-// Queue hands purges to the Worker's purge queue (docs/SPEC.md "Purge
+// Queue hands purges to the Worker's purge queue (docs/spec/reads.md "Purge
 // queue"), which owns the CDN credential, the pacing under the API's rate
 // limit and the second purge that covers a read racing the first.
 //

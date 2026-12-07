@@ -112,4 +112,4 @@ routes as above whatever the Host. `HOSTTHIS_EDGE_CACHE_TTL_S` and
 Cache API.
 `HOSTTHIS_EDGE_CACHE_MAX_BYTES` (default 8 MiB) caps what the edge cache
 stores. See
-`docs/SPEC.md`, "Public and internal hosts" and "The public surface".
+`docs/spec/metadata.md`, "Public and internal hosts" and "The public surface".

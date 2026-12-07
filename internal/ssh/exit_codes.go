@@ -2,7 +2,7 @@ package ssh
 
 // Exit codes for SSH sessions. Scripts branch on them, so the mapping is
 // frozen: a value's meaning never changes, and a new meaning takes the next
-// free slot. docs/SPEC.md "Exit codes" mirrors this.
+// free slot. docs/spec/ssh.md "Exit codes" mirrors this.
 //
 // 5 is reserved and dead: service.requireOwner collapses non-owner reads to
 // ErrNotFound so existence cannot leak across identities.

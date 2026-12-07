@@ -1,6 +1,6 @@
 package service
 
-// Delete's heal decision (docs/SPEC.md "Delete heals its own lost tail"). The
+// Delete's heal decision (docs/spec/ssh.md "Delete heals its own lost tail"). The
 // end-to-end version against the real repo lives with the storage tests,
 // which own the raw seams that plant the damage.
 

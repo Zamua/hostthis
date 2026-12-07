@@ -16,7 +16,7 @@ type podView struct {
 	Linked string `json:"linked"`
 }
 
-// verbPod links, shows and unlinks the owner's Solid pod (docs/SPEC.md "Pod").
+// verbPod links, shows and unlinks the owner's Solid pod (docs/spec/ssh.md "Pod").
 func (s *Server) verbPod(sess gossh.Session, owner domain.Owner, argv []string) {
 	if s.Pods == nil || s.PodLinkURL == nil {
 		s.emitServiceErr(sess, domain.ErrPodsUnavailable)

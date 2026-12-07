@@ -1,4 +1,4 @@
-// Request paths as hostthisd's Go server sees them (docs/SPEC.md "Public and
+// Request paths as hostthisd's Go server sees them (docs/spec/metadata.md "Public and
 // internal hosts"). Pure functions, no I/O.
 
 // path.Clean.

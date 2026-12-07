@@ -15,7 +15,7 @@ import (
 	"github.com/klauspost/compress/zstd"
 )
 
-// Screener asks whether an upload may be hosted (docs/SPEC.md "Pre-publish
+// Screener asks whether an upload may be hosted (docs/spec/moderation.md "Pre-publish
 // screening"). internal/screen satisfies it.
 type Screener interface {
 	Screen(ctx context.Context, req domain.ScreenRequest) (domain.ScreenVerdict, error)

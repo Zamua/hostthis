@@ -1,4 +1,4 @@
-// hostthis as its own Solid agent (docs/SPEC.md "Pod storage"): its WebID,
+// hostthis as its own Solid agent (docs/spec/blobs.md "Pod storage"): its WebID,
 // its issuer documents, and the access tokens it signs for itself.
 import { dpopProof, generateKey, importSigningKey, nowSeconds, publicJwk, randomToken, signJwt, thumbprint } from "./jose.js";
 

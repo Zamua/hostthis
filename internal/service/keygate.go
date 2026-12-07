@@ -40,7 +40,7 @@ type KeyGateRepo interface {
 //
 // There is no background prune: rows leave when a read that already walks them
 // finds them out of window, so the family is bounded by the subnets still
-// connecting (docs/SPEC.md "Sybil rate limit").
+// connecting (docs/spec/limits.md "Sybil rate limit").
 type KeyGate struct {
 	Repo                  KeyGateRepo
 	MaxFreshKeysPerSubnet int

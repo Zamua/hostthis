@@ -26,7 +26,7 @@ const benignHref = 'https://example.com/safe';
 const settleGraceMs = 750;
 
 // controlHTML carries the payload markup on an html paste, which hostthis
-// serves verbatim by design (docs/SPEC.md "HTML sandboxing"). It exists to
+// serves verbatim by design (docs/spec/reads.md "HTML sandboxing"). It exists to
 // prove the payloads, the browser, and the sentinel reads all work, so that
 // "the sentinel is unset" on the markdown pages is evidence rather than a
 // check that could never have fired.

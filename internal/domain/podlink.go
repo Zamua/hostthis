@@ -71,7 +71,7 @@ func ValidPodLinkID(id string) bool {
 }
 
 // NewPodUploadID is an upload id whose objects the Worker stores in the pod of
-// link (docs/SPEC.md "Pod storage").
+// link (docs/spec/blobs.md "Pod storage").
 func NewPodUploadID(link string) string {
 	return podUploadPrefix + link + "_" + NewUploadID()
 }

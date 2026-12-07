@@ -4,7 +4,7 @@ import {
 } from "./bans.js";
 import { dispatch, mutation, read } from "./ops.js";
 
-// The ABUSE cell (docs/SPEC.md "Quarantine"): serializes quarantine, release
+// The ABUSE cell (docs/spec/moderation.md "Quarantine"): serializes quarantine, release
 // and watcher key bans, keeps the quarantine index and the audit log, and
 // applies the watcher's guards. The router decides the actor from the
 // credential and stamps `now`; neither comes from the caller.

@@ -7,11 +7,11 @@ import (
 	"testing"
 )
 
-var updateSpecHelp = flag.Bool("update-spec-help", false, "rewrite the help banner in docs/SPEC.md from helpText")
+var updateSpecHelp = flag.Bool("update-spec-help", false, "rewrite the help banner in docs/spec/ssh.md from helpText")
 
-const specPath = "../../docs/SPEC.md"
+const specPath = "../../docs/spec/ssh.md"
 
-// The help banner quoted in docs/SPEC.md under "### Help" is the banner the
+// The help banner quoted in docs/spec/ssh.md under "### Help" is the banner the
 // server prints, so the spec cannot drift from it. After changing the banner:
 //
 //	go test ./internal/ssh -run TestSpecQuotesTheHelpBanner -update-spec-help
@@ -24,7 +24,7 @@ func TestSpecQuotesTheHelpBanner(t *testing.T) {
 	const open, fence = "### Help\n", "\n```\n"
 	section := strings.Index(spec, open)
 	if section < 0 {
-		t.Fatal(`docs/SPEC.md has no "### Help" section`)
+		t.Fatal(`docs/spec/ssh.md has no "### Help" section`)
 	}
 	start := strings.Index(spec[section:], fence)
 	if start < 0 {
@@ -44,6 +44,6 @@ func TestSpecQuotesTheHelpBanner(t *testing.T) {
 			}
 			return
 		}
-		t.Fatalf("the help banner in docs/SPEC.md is not the one the server prints; run with -update-spec-help")
+		t.Fatalf("the help banner in docs/spec/ssh.md is not the one the server prints; run with -update-spec-help")
 	}
 }

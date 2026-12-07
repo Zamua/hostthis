@@ -96,7 +96,7 @@ func main() {
 		fatal(logger, "blob store", "err", err)
 	}
 
-	// Per-identity create admission (docs/SPEC.md "Same-identity create
+	// Per-identity create admission (docs/spec/limits.md "Same-identity create
 	// admission"): same-identity creates beyond the width queue BEFORE the
 	// metadata commit, so a one-owner storm cannot amplify in the storage
 	// tier's CAS layer. A repo decorator, so the upload service stays unaware.
@@ -113,7 +113,7 @@ func main() {
 	deploySvc := service.NewDeploySite(pasteRepo, blobUnit)
 	deploySvc.Logger = logger
 
-	// Linked owners' uploads store their bytes in their pod (docs/SPEC.md "Pod
+	// Linked owners' uploads store their bytes in their pod (docs/spec/blobs.md "Pod
 	// storage").
 	pods := service.NewPods(pasteRepo)
 	// A create mints its own and has the commit check the owner's link.
@@ -308,7 +308,7 @@ func main() {
 }
 
 // buildUploadAdmission bounds concurrent uploads per process, since each holds
-// an encoder and stream buffers (docs/SPEC.md "Upload admission").
+// an encoder and stream buffers (docs/spec/blobs.md "Upload admission").
 func buildUploadAdmission(limits uploadLimits, logger *slog.Logger) (*hostssh.UploadAdmission, error) {
 	gate, err := hostssh.NewUploadAdmission(limits.concurrency, limits.perKey, limits.wait)
 	if err != nil {
@@ -327,7 +327,7 @@ func buildUploadAdmission(limits uploadLimits, logger *slog.Logger) (*hostssh.Up
 
 // buildBlobStore returns the Worker payload store under the compression layer.
 // The Worker holds in-flight upload bytes in memory, so its writes queue by weight
-// (docs/SPEC.md "Worker upload admission").
+// (docs/spec/blobs.md "Worker upload admission").
 func buildBlobStore(cfg config, logger *slog.Logger) (*storage.CompressedBlobStore, error) {
 	base := cfg.workerEndpoint
 	rt, err := workerTransport(cfg, storage.WorkerBlobTransport())
@@ -351,7 +351,7 @@ func buildBlobStore(cfg config, logger *slog.Logger) (*storage.CompressedBlobSto
 
 // buildCachePurger returns the configured CachePurger and the shutdown that
 // sends what it still holds. The worker backend hands every purge to the
-// Worker's purge queue (docs/SPEC.md "Purge queue").
+// Worker's purge queue (docs/spec/reads.md "Purge queue").
 func buildCachePurger(cfg config, logger *slog.Logger) (service.CachePurger, func(context.Context) error, error) {
 	if cfg.cacheBackend != "worker" {
 		return cache.Noop{}, func(context.Context) error { return nil }, nil
@@ -409,7 +409,7 @@ func pasteURL(scheme, suffix, apex, mode, slug string) (string, error) {
 }
 
 // buildScreenGate wires pre-publish screening when HOSTTHIS_SCREEN_URL names
-// a service (docs/SPEC.md "Pre-publish screening"); nil screens nothing.
+// a service (docs/spec/moderation.md "Pre-publish screening"); nil screens nothing.
 func buildScreenGate(cfg config, logger *slog.Logger) *service.ScreenGate {
 	if cfg.screenURL == "" {
 		return nil

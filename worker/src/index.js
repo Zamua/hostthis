@@ -135,7 +135,7 @@ function forwardPermitted(scope, method) {
   return scope === "full" || ((scope === "admin" || scope === "read") && (method === "GET" || method === "HEAD"));
 }
 
-// The host picks the router before any path is read (docs/SPEC.md "Public and
+// The host picks the router before any path is read (docs/spec/metadata.md "Public and
 // internal hosts"). Without an apex the internal router answers everything.
 export default {
   async fetch(request, env, ctx) {

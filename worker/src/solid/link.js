@@ -1,5 +1,5 @@
 // The apex /_solid/ surface: hostthis's identity documents and the pod link
-// flow (docs/SPEC.md "Pod storage").
+// flow (docs/spec/blobs.md "Pod storage").
 import {
   clientDocument, issuerConfiguration, jwks, solidEnabled, solidOrigin, solidUrls, webidProfile,
 } from "./identity.js";

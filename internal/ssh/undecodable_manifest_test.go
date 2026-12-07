@@ -1,7 +1,7 @@
 package ssh_test
 
 // A paste whose stored manifests fail to decode is not found to `get`, while
-// its owner can still list its versions and delete it (docs/SPEC.md "Entries
+// its owner can still list its versions and delete it (docs/spec/blobs.md "Entries
 // without an object key").
 
 import (

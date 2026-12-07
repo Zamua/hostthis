@@ -11,7 +11,7 @@ import (
 
 // Pod links live on the owner's identity cell (the active link) and on one
 // cell per link, `podlink:<id>`, which the Worker's payload store and link
-// flow read (docs/SPEC.md "Pod storage").
+// flow read (docs/spec/blobs.md "Pod storage").
 
 type podLinkRow struct {
 	ID      string `json:"id"`

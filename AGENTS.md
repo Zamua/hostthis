@@ -2,7 +2,7 @@
 
 Read this before doing substantive work on the project. It captures the
 conventions we've agreed on and the workflow that keeps the repo coherent
-over time. Read [`docs/SPEC.md`](docs/SPEC.md) next for what hostthis
+over time. Read [`docs/SPEC.md`](docs/SPEC.md), the spec's index, next for what hostthis
 actually does.
 
 This project is public (open source). Don't put environment-specific notes, personal
@@ -15,7 +15,8 @@ the tree - keep those in your local untracked config.
 
 Before any code change that adds or alters product behavior:
 
-1. Open [`docs/SPEC.md`](docs/SPEC.md).
+1. Open [`docs/SPEC.md`](docs/SPEC.md) and the file under `docs/spec/` that
+   covers the area.
 2. Confirm the spec already describes what you're about to build. If not,
    edit the spec first, re-read it, confirm it still hangs together as a
    whole.
@@ -23,7 +24,7 @@ Before any code change that adds or alters product behavior:
 
 In a single commit, the spec should reflect the behavior the code in that
 commit implements - not what existed before, not what we plan next. This
-means SPEC.md is never stale relative to code, by construction. The spec
+means the spec is never stale relative to code, by construction. The spec
 is the source of truth for what the project does. The code is the
 implementation.
 
@@ -162,7 +163,8 @@ web/vendored.json    each third-party file shipped: version, source, sha256 and
                      licence text (web/licenses); update it with the library
 scripts/             smoke.sh (verb surface against a live host), repo checks
 testdata/            vectors shared by the Go and Worker tests
-docs/SPEC.md         product spec; source of truth for behavior
+docs/SPEC.md         spec index; with docs/spec/, the source of truth for behavior
+docs/spec/           the spec, one file per area
 docs/CELLD.md        the second runtime, a conformance check
 docs/LANGUAGE.md     the nouns the product uses, and the ones it avoids
 Dockerfile           multi-stage build; distroless static image
@@ -213,7 +215,7 @@ make docker-down   # tear down
 
 The domain lives once, in the Worker (`worker/src`): metadata in its
 cells, payloads in its R2 binding, both reached at `HOSTTHIS_WORKER_ENDPOINT`
-(see `docs/SPEC.md` "Metadata storage backends"). There is no Go copy of it to
+(see `docs/spec/metadata.md` "Metadata storage backends"). There is no Go copy of it to
 keep in step. Production runs the Worker on Cloudflare; `make run`, the Go tests and
 the browser suite run the same code under Miniflare.
 
@@ -229,7 +231,7 @@ apex landing page, `/apps`, `/llms.txt` and `/AGENTS.md` beside it, and `/health
 `/readyz`, and forwards the apex `/_solid/` paths to the Worker (the apex is
 not behind the edge, so no Worker route reaches them); everything else is a
 404. Every public read and the rooms API are
-the Worker's, chosen by Host (`docs/SPEC.md` "The public surface"), and the
+the Worker's, chosen by Host (`docs/spec/metadata.md` "The public surface"), and the
 URLs hostthisd prints name the Worker's host.
 
 The read surface is tested where it lives: `worker/test` (`npm --prefix worker
@@ -295,7 +297,7 @@ redeployed in place, deleted when the PR closes) and comments the link. Traces
 are kept for failures only, which keeps each report small.
 
 A test adds no product behavior, so the spec-first rule has nothing to bite on
-here: extending this suite does not edit `docs/SPEC.md`.
+here: extending this suite does not edit the spec.
 
 ## Deploy
 

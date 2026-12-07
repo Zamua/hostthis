@@ -133,7 +133,7 @@ func (c *CompressedBlobStore) StageEncoding(ctx context.Context, key string, r i
 // slice. The caller MUST Close
 // it: Close releases both the zstd decoder and the inner reader. The int64 is
 // the inner COMPRESSED length, so it must not be used as a Content-Length. An
-// entry without a key never reaches the store (docs/SPEC.md "Entries without
+// entry without a key never reaches the store (docs/spec/blobs.md "Entries without
 // an object key").
 func (c *CompressedBlobStore) Read(_ context.Context, entry domain.ManifestEntry) (io.ReadCloser, int64, error) {
 	if entry.Key == "" {

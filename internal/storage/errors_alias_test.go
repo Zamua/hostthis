@@ -8,7 +8,7 @@ import (
 	"github.com/Zamua/hostthis/internal/storage"
 )
 
-// TestSentinelAliases pins the domain-owned error vocabulary (docs/SPEC.md
+// TestSentinelAliases pins the domain-owned error vocabulary (docs/spec/metadata.md
 // "The storage contract"): every storage.Err... sentinel matches its domain
 // twin under errors.Is in both directions.
 func TestSentinelAliases(t *testing.T) {

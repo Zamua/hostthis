@@ -1,5 +1,5 @@
 // The rooms API, room push and the room WebSocket on an app's public origin
-// (docs/SPEC.md "Rooms (app persistence)", "Real-time room relay", "Room
+// (docs/spec/rooms.md "Rooms (app persistence)", "Real-time room relay", "Room
 // push"). Every cell request is
 // built here from parsed values: nothing from the client's URL, query,
 // headers or body is passed on as it came.
@@ -42,7 +42,7 @@ import {
 const NO_STORE = { "Cache-Control": "no-store" };
 const ROOM_CREATE_TRIES = 5;
 
-// Every error of the rooms surface: {"error": message} (docs/SPEC.md "Rooms
+// Every error of the rooms surface: {"error": message} (docs/spec/rooms.md "Rooms
 // (app persistence)").
 function failure(status, message, headers = {}) {
   return goJSON(status, JSON.stringify({ error: message }), { "X-Content-Type-Options": "nosniff", ...headers });
@@ -163,7 +163,7 @@ export async function serveRooms(request, env, slug, path, client) {
 // The header that carries a private instance's rooms token.
 const ROOMS_TOKEN_HEADER = "X-Hostthis-Rooms-Token";
 
-// A private instance's refusal (docs/SPEC.md "Private rooms"): with
+// A private instance's refusal (docs/spec/rooms.md "Private rooms"): with
 // HOSTTHIS_ROOMS_ALLOW or HOSTTHIS_ROOMS_TOKEN set, a rooms request is served
 // only from a listed client address or with the token. Null when it is served.
 async function privateRefusal(request, env, client) {
@@ -210,7 +210,7 @@ async function serveRoute(request, env, app, route, client) {
 }
 
 // GET /api/rooms/<uuid>/ice: the TURN cell's iceServers for one participant
-// (docs/SPEC.md "TURN relay credentials"), its JSON passed on as it came.
+// (docs/spec/rooms.md "TURN relay credentials"), its JSON passed on as it came.
 async function roomICE(request, env, app, id, client) {
   const { method } = request;
   if (!(await app.exists())) {

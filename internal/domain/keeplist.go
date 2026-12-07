@@ -10,7 +10,7 @@ import (
 )
 
 // KeepListName is the archive file naming base files a redeploy carries
-// unchanged (docs/SPEC.md "Redeploy reuse"). It is never stored or served.
+// unchanged (docs/spec/blobs.md "Redeploy reuse"). It is never stored or served.
 const KeepListName = ".hostthis-keep"
 
 // MaxKeepListBytes bounds the keep list read: a line per file, each path

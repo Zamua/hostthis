@@ -2,7 +2,7 @@
 // (`entry:<slug>`), so a write costs one entry, not the whole index. Cells
 // written before this kept every entry in one value, `entries`; reads take
 // both, a keyed entry winning, and a write moves its entry out of that value.
-// docs/SPEC.md "Cell taxonomy".
+// docs/spec/metadata.md "Cell taxonomy".
 export const ENTRY_PREFIX = "entry:";
 export const LEGACY_ENTRIES = "entries";
 

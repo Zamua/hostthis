@@ -10,7 +10,7 @@
 // cells live in memory and payloads in a temp dir removed on exit.
 //
 // HOSTTHIS_LOCALRT_<NAME> sets the Worker variable HOSTTHIS_<NAME> for the
-// public surface (docs/SPEC.md "Public and internal hosts"). The prefix keeps
+// public surface (docs/spec/metadata.md "Public and internal hosts"). The prefix keeps
 // a runtime started beside hostthisd from taking hostthisd's own
 // HOSTTHIS_APEX_DOMAIN. HOSTTHIS_LOCALRT_APEX_DOMAIN turns the surface on; it
 // needs the token, and brings what a Cloudflare deploy serves beside the

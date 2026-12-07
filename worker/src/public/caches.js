@@ -1,4 +1,4 @@
-// The read path's caches, as decorators around it (docs/SPEC.md "The public
+// The read path's caches, as decorators around it (docs/spec/metadata.md "The public
 // surface"): whole responses keyed by what the read path answers from, and
 // decoded payloads keyed by object key. Each takes the runtime's Cache API as
 // a port.

@@ -6,7 +6,7 @@ import {
 } from "../src/cells/turn.js";
 import { FakeStorage, state } from "./harness.js";
 
-// docs/SPEC.md "TURN relay credentials".
+// docs/spec/rooms.md "TURN relay credentials".
 
 const NOW = Date.parse("2026-11-05T12:00:00Z");
 const CONFIG = {

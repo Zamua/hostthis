@@ -274,7 +274,7 @@ export function entryValidator(entry) {
 }
 
 // Each object a stored manifest references, with its stored size and whether
-// it is a pack (docs/SPEC.md "Redeploy reuse"). A pack's size is the sum of its
+// it is a pack (docs/spec/blobs.md "Redeploy reuse"). A pack's size is the sum of its
 // members the manifest names, counted once per offset.
 export function manifestObjects(value) {
   const spans = new Map();
