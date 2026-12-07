@@ -771,8 +771,9 @@ extractor enforces three guards while it STREAMS the archive (never
   FIFOs, and every other type are rejected outright (no following a
   symlink out of the site root, no hardlink games). Each entry's path
   is cleaned and rejected if it is absolute, contains a `..` segment,
-  or otherwise escapes the site root. The manifest only ever holds
-  safe, site-root-relative paths.
+  or otherwise escapes the site root, or is not valid UTF-8 (the
+  manifest could not record the name as sent). The manifest only ever
+  holds safe, site-root-relative paths.
 - **Decompression-bomb guard.** Total UNCOMPRESSED bytes are tracked as
   the tar is streamed, and extraction ABORTS the instant the running
   total would exceed the identity's available quota (and a max-site-size
@@ -989,9 +990,9 @@ The 404 page is the site's stored HTML, so it carries the same sandbox
 headers and policy as any stored file, with `Content-Type: text/html;
 charset=utf-8` whatever its entry says. It carries **no validators**
 (no `ETag`, no `Last-Modified`), ignores `Range` and the conditionals,
-and is `Cache-Control: no-store`, so neither the edge cache nor a browser
-ever keeps it as the missing path's answer, and no `304` or `206` ever
-stands for a miss.
+and is `Cache-Control: no-store`, so no browser keeps it as the missing
+path's answer (the edge cache does, briefly: see "Caches"), and no `304` or
+`206` ever stands for a miss.
 
 Content-type is derived purely from the path's extension (an I/O-free
 domain decision). An unknown extension is served as
@@ -4849,7 +4850,14 @@ off unless configured, and used only where the runtime has a Cache API
   immutable keeps its own, see "Immutable paths"); a 304, or the
   answer to a HEAD, carries no body. A conditional request, a range request
   or a HEAD that misses goes to the read path and fills nothing. Only a `200` with the
-  content posture is stored: never a 5xx, a 404, or a pending or failed page.
+  content posture is stored, and the 404 for a missing path of a slug that
+  exists (bare, or the site's `404.html`): never a 5xx, the 404 of an unknown,
+  deleted or quarantined slug, or a pending or failed page. A missing path's
+  404 is stored for 60 s at most (less when the TTL is), reaches the client
+  with the headers a miss gets, and stays a 404 whatever conditional or range
+  the request carries. So repeated requests for a missing file make one cell
+  call a minute per data center, and a write that adds the file is served
+  within 60 s even if its purge is missed.
   A fill is capped by `HOSTTHIS_EDGE_CACHE_MAX_BYTES` (default 8 MiB): a
   response whose `Content-Length` (the entry's decoded size) is over it starts
   no fill, and one that states none (an entry without a decoded size) is
@@ -5053,6 +5061,10 @@ and any other value but `text` or unset refuses to start. `WARN` is a degraded
 or failed step the process carries on from, a refusal while the screening
 service is unavailable included. `ERROR` is an SSH session that failed on an
 internal error, a server or shutdown failure, or a refusal to start.
+
+Boot logs `hostthisd starting` with a `version` field: the release tag the
+image was built from, `dev` for any other build. The image is built only from
+a tag whose commit is on `main` and passed CI there.
 
 ### Command log on the SSH surface
 
