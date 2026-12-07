@@ -11,6 +11,7 @@ import (
 	"testing/iotest"
 
 	"github.com/Zamua/hostthis/internal/domain"
+	"github.com/Zamua/hostthis/internal/zstdenc"
 )
 
 func assertNoStagingFiles(t *testing.T, dir string) {
@@ -29,6 +30,18 @@ func assertNoStagingFiles(t *testing.T, dir string) {
 func TestStreamUpload_CapCrossedByTheLastBlockIsRefused(t *testing.T) {
 	body := make([]byte, domain.MaxPasteBytes-4)
 	_, _ = rand.Read(body)
+	// Pin where it trips: streamUpload returns the same error from either place.
+	zw, err := zstdenc.NewWriter(&cappedWriter{inner: io.Discard, limit: domain.MaxPasteBytes + len(zstdenc.Magic)})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := zw.Write(body); err != nil {
+		t.Fatalf("Write = %v, want the cap to hold until Close", err)
+	}
+	if err := zw.Close(); !errors.Is(err, errCompressedCapExceeded) {
+		t.Fatalf("Close = %v, want the compressed cap", err)
+	}
+
 	dir := t.TempDir()
 	if _, err := streamUpload(bytes.NewReader(body), dir); !errors.Is(err, errCompressedCapExceeded) {
 		t.Fatalf("streamUpload = %v, want the compressed cap", err)
