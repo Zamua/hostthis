@@ -15,8 +15,8 @@ import (
 )
 
 // hostSigner loads, or on first run creates, the PKCS8-PEM host key signer. A
-// nil signer (empty HostKeyPath) makes wish.NewServer auto-generate an
-// in-memory ed25519 key, which the test fixtures rely on.
+// nil signer (empty HostKeyPath) makes the SSH library generate an in-memory
+// key when it starts serving, which the test fixtures rely on.
 func (s *Server) hostSigner() (xssh.Signer, error) {
 	if s.HostKeyPath == "" {
 		return nil, nil
@@ -29,7 +29,7 @@ func (s *Server) hostSigner() (xssh.Signer, error) {
 }
 
 // withHostSigner registers a pre-loaded signer as a host key. A nil signer is
-// skipped so wish's auto-generate path stays available.
+// skipped so the library generates its own.
 func withHostSigner(signer xssh.Signer) gossh.Option {
 	return func(srv *gossh.Server) error {
 		if signer == nil {

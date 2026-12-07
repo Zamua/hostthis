@@ -138,7 +138,7 @@ cmd/hostthisd/       single binary entry point
 internal/
   domain/            pure types + invariants (no I/O)
   service/           use cases (upload, manage, deploy, owner rooms, admission)
-  ssh/               SSH server (charmbracelet/ssh + wish) + verb dispatch
+  ssh/               SSH server (charmbracelet/ssh) + verb dispatch
   http/              apex landing page, agent notes, health endpoints
   worker/            metadata adapters over the Worker
   workertest/        runs the Worker locally for tests

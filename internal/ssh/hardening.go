@@ -15,8 +15,7 @@ import (
 // PTY allocation stays ENABLED: a PTY is line discipline, not a tunnel, and the
 // help formatter needs it to pick CRLF.
 
-// withHardening returns the ssh.Option passed to wish.NewServer alongside the
-// other With* options.
+// withHardening returns the ssh.Option that sets the refusals above.
 func withHardening() gossh.Option {
 	return func(srv *gossh.Server) error {
 		srv.LocalPortForwardingCallback = func(_ gossh.Context, _ string, _ uint32) bool {

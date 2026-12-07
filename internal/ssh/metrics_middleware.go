@@ -5,7 +5,6 @@ import (
 	"time"
 
 	gossh "github.com/charmbracelet/ssh"
-	"github.com/charmbracelet/wish"
 )
 
 // CommandRecorder is the port the SSH server uses to report command outcomes.
@@ -35,7 +34,7 @@ func (e *exitRecorder) Exit(code int) error {
 // Placed OUTERMOST in the chain so it also sees sessions the gate rejects.
 // Those never reach the dispatcher, and a rise in refusals is exactly the kind
 // of thing worth seeing on a graph.
-func (s *Server) metricsMiddleware() wish.Middleware {
+func (s *Server) metricsMiddleware() middleware {
 	return func(next gossh.Handler) gossh.Handler {
 		return func(sess gossh.Session) {
 			start := time.Now()

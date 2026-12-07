@@ -9,13 +9,12 @@ import (
 	"net/netip"
 
 	gossh "github.com/charmbracelet/ssh"
-	"github.com/charmbracelet/wish"
 
 	"github.com/Zamua/hostthis/internal/domain"
 	"github.com/Zamua/hostthis/internal/service"
 )
 
-func (s *Server) sessionLifecycleMiddleware() wish.Middleware {
+func (s *Server) sessionLifecycleMiddleware() middleware {
 	return func(next gossh.Handler) gossh.Handler {
 		return func(sess gossh.Session) {
 			if !s.sessions.Admit() {
@@ -32,7 +31,7 @@ func (s *Server) sessionLifecycleMiddleware() wish.Middleware {
 // keyRequiredMiddleware refuses sessions that did not authenticate with a
 // public key. Every session needs a key to attribute content to an identity
 // and enforce the per-identity quota; keyless sessions exit ExitAuth.
-func (s *Server) keyRequiredMiddleware() wish.Middleware {
+func (s *Server) keyRequiredMiddleware() middleware {
 	return func(next gossh.Handler) gossh.Handler {
 		return func(sess gossh.Session) {
 			if sessionKeyFingerprint(sess) == "" {
@@ -73,7 +72,7 @@ func sessionOwner(sess gossh.Session) (domain.Owner, bool) {
 // denylistMiddleware refuses a session off the allow-list, when there is one,
 // or a banned key or network, ahead of the Sybil gate, so a refused session
 // records nothing there.
-func (s *Server) denylistMiddleware() wish.Middleware {
+func (s *Server) denylistMiddleware() middleware {
 	return func(next gossh.Handler) gossh.Handler {
 		return func(sess gossh.Session) {
 			if s.Denylist == nil && s.Allow == nil {
@@ -106,7 +105,7 @@ func (s *Server) denylistMiddleware() wish.Middleware {
 // ratelimitMiddleware enforces the Sybil cap on how many distinct fresh
 // fingerprints one IP subnet may introduce per window. Any (key, subnet) pair
 // already seen passes with no accounting. A nil KeyGate makes this a no-op.
-func (s *Server) ratelimitMiddleware() wish.Middleware {
+func (s *Server) ratelimitMiddleware() middleware {
 	return func(next gossh.Handler) gossh.Handler {
 		return func(sess gossh.Session) {
 			if s.KeyGate == nil {
@@ -150,14 +149,6 @@ func (s *Server) ratelimitMiddleware() wish.Middleware {
 			}
 			next(sess)
 		}
-	}
-}
-
-// terminalMiddleware is the innermost middleware: the verb dispatcher. It
-// ignores next (wish's noop stub) because nothing follows it in the chain.
-func (s *Server) terminalMiddleware() wish.Middleware {
-	return func(_ gossh.Handler) gossh.Handler {
-		return s.handleSession
 	}
 }
 
