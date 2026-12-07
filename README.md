@@ -141,6 +141,47 @@ Key-value rooms at `https://<slug>.hostthis.dev/api/`, under your page's own
 URL. No auth: a room id, issued by POST, is the only key. Rooms belong to
 the paste or site whose URL they hang off and are deleted with it.
 
+Who can read and write what:
+
+- Anyone with a room's id can read, overwrite and delete everything in it.
+- The page's owner can list its room ids (`ssh hostthis.dev rooms <slug>`), so
+  can read and change every room, and can delete rooms.
+- Anyone who can reach the page can create rooms and fill them up to the limits
+  below.
+- Nothing is encrypted from whoever runs the server. Keep secrets out of rooms.
+
+A shared counter. Save it as `counter.html`, run
+`cat counter.html | ssh -T hostthis.dev`, and open the link on two devices (the
+second with the `#...` the first one added):
+
+```html
+<!doctype html>
+<meta name="viewport" content="width=device-width">
+<button id="count">connecting</button>
+<script>
+(async () => {
+  // The room id rides in the fragment, so sharing the link shares the room.
+  let id = location.hash.slice(1);
+  if (!id) {
+    const res = await fetch("/api/rooms", { method: "POST" });
+    id = (await res.json()).id;
+    location.hash = id;
+  }
+  const room = "/api/rooms/" + id;
+  let n = 0;
+  const show = (value) => { n = value || 0; count.textContent = "clicks: " + n; };
+  const ws = new WebSocket(location.origin.replace("http", "ws") + room + "/ws");
+  ws.onmessage = (event) => {
+    const msg = JSON.parse(event.data);
+    if (msg.type === "snapshot") show(msg.state.n);
+    if (msg.type === "put" && msg.key === "n") show(msg.value);
+  };
+  setInterval(() => ws.send('{"type":"ping"}'), 20000);
+  count.onclick = () => fetch(room + "/n", { method: "PUT", body: String(n + 1) });
+})();
+</script>
+```
+
 ```
 POST   /api/rooms             new room: {"id": "<uuid>"}
 GET    /api/rooms/<id>        all keys as one JSON object

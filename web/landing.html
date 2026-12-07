@@ -203,8 +203,47 @@ after the slug.</p>
 <h2>Persistence</h2>
 <div class="indent">
 <p>Key-value rooms at {{PASTE_URL}}/api/, under your page's own
-URL. No auth: a room id, issued by POST, is the only key.
-Rooms are deleted with their site.</p>
+URL. No auth: a room id, issued by POST, is the only key. Rooms belong to
+the paste or site whose URL they hang off and are deleted with it.</p>
+<p>Who can read and write what:</p>
+<ul>
+  <li>Anyone with a room's id can read, overwrite and delete everything in it.</li>
+  <li>The page's owner can list its room ids (ssh {{APEX}} rooms <em>slug</em>),
+  so can read and change every room, and can delete rooms.</li>
+  <li>Anyone who can reach the page can create rooms and fill them up to the
+  limits below.</li>
+  <li>Nothing is encrypted from whoever runs the server. Keep secrets out of
+  rooms.</li>
+</ul>
+<p>A shared counter. Save it as counter.html, run
+<code>cat counter.html | ssh -T {{APEX}}</code>, and open the link on two devices
+(the second with the #... the first one added):</p>
+<pre>&lt;!doctype html&gt;
+&lt;meta name="viewport" content="width=device-width"&gt;
+&lt;button id="count"&gt;connecting&lt;/button&gt;
+&lt;script&gt;
+(async () =&gt; {
+  // The room id rides in the fragment, so sharing the link shares the room.
+  let id = location.hash.slice(1);
+  if (!id) {
+    const res = await fetch("/api/rooms", { method: "POST" });
+    id = (await res.json()).id;
+    location.hash = id;
+  }
+  const room = "/api/rooms/" + id;
+  let n = 0;
+  const show = (value) =&gt; { n = value || 0; count.textContent = "clicks: " + n; };
+  const ws = new WebSocket(location.origin.replace("http", "ws") + room + "/ws");
+  ws.onmessage = (event) =&gt; {
+    const msg = JSON.parse(event.data);
+    if (msg.type === "snapshot") show(msg.state.n);
+    if (msg.type === "put" &amp;&amp; msg.key === "n") show(msg.value);
+  };
+  setInterval(() =&gt; ws.send('{"type":"ping"}'), 20000);
+  count.onclick = () =&gt; fetch(room + "/n", { method: "PUT", body: String(n + 1) });
+})();
+&lt;/script&gt;
+</pre>
 <dl>
   <dt>POST /api/rooms</dt><dd>new room: {"id": "&lt;uuid&gt;"}</dd>
   <dt>GET /api/rooms/&lt;id&gt;</dt><dd>all keys as one JSON object</dd>
