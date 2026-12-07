@@ -3332,7 +3332,7 @@ client can skip sending it at all. There are no reference counts, sweepers, or
 background state: a delete still names exactly the bytes it frees, in its own
 commit.
 
-- **Digest.** Every site file entry records `Digest`, the hex SHA-256 of its
+- **Digest.** Every document and site file entry records `Digest`, the hex SHA-256 of its
   decoded bytes, computed as it streams in. Entries written before it have
   none and are never reused.
 - **Base.** A redeploy is computed against the slug's head: its latest live
@@ -3754,6 +3754,16 @@ Worker reuses for up to two minutes, one per pod origin. The token is valid
 at every pod that shares with hostthis, so this relies on each pod enforcing
 its DPoP binding, as Solid-OIDC requires: without our DPoP key a token taken
 from one pod cannot be used at another.
+
+**A pod's bytes are checked.** The owner can rewrite what their pod holds, so
+a read of a pod object hashes the decoded bytes and holds them to the entry's
+`Digest` (see "Redeploy reuse"), recorded for every document and site file. A
+mismatch is a damaged object: a file the decoder yields in one step (128 KiB
+at most) answers 500 with none of it sent, and a larger one is withheld from
+its last step on, so the body ends short of its `Content-Length` and no cache
+stores it. A range that stops short of the last byte cannot be checked.
+Entries written before a digest was recorded for them are not checked, and a
+runtime without `crypto.DigestStream` refuses a pod object that has one.
 
 **History may mix.** Versions written before a link, or after `pod unlink`,
 keep their bytes in the bucket; versions written while linked keep theirs in
