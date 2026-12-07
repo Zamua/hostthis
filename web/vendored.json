@@ -1,0 +1,209 @@
+{
+  "libraries": [
+    {
+      "name": "marked",
+      "version": "12.0.2",
+      "license": "MIT",
+      "source": "npm marked, marked.min.js",
+      "licenseFiles": [
+        "web/licenses/marked.txt"
+      ],
+      "files": {
+        "web/shells/mdshell/marked.min.js": "15fabce5b65898b32b03f5ed25e9f891a729ad4c0d6d877110a7744aa847a894"
+      }
+    },
+    {
+      "name": "dompurify",
+      "version": "3.4.17",
+      "license": "(MPL-2.0 OR Apache-2.0)",
+      "source": "npm dompurify, dist/purify.min.js",
+      "licenseFiles": [
+        "web/licenses/dompurify.txt"
+      ],
+      "files": {
+        "web/shells/mdshell/purify.min.js": "cd37898f9782adf54820c413191b5691803f0f137c799d6edcfd38523b4c2c31"
+      }
+    },
+    {
+      "name": "pdfjs-dist",
+      "version": "4.10.38",
+      "license": "Apache-2.0",
+      "source": "npm pdfjs-dist, build/",
+      "licenseFiles": [
+        "web/licenses/pdfjs-dist.txt"
+      ],
+      "files": {
+        "web/shells/pdfshell/pdf.min.mjs": "27fc2a057a00f92a4334ad06e17dbd7259912954e9fb7f76400bcca5fd190a9c",
+        "web/shells/pdfshell/pdf.worker.min.mjs": "1baa1844c89c80a5b2797c916e75ab29254be46d8e9cb53cb6364d7aad84be36"
+      }
+    },
+    {
+      "name": "apache-arrow",
+      "version": "17.0.0",
+      "license": "Apache-2.0",
+      "source": "jsDelivr +esm, imports rewritten to /_hostthis/",
+      "licenseFiles": [
+        "web/licenses/apache-arrow.txt"
+      ],
+      "files": {
+        "web/shells/datashell/apache-arrow.js": "a8df996b23647cd0dc777d91676bf1f0e988092bb8c6e1e416fb20622458bdcd"
+      }
+    },
+    {
+      "name": "flatbuffers",
+      "version": "24.3.25",
+      "license": "Apache-2.0",
+      "source": "jsDelivr +esm",
+      "licenseFiles": [
+        "web/licenses/flatbuffers.txt"
+      ],
+      "files": {
+        "web/shells/datashell/flatbuffers.js": "e2e255fa750cc1ba9c2dbae40290cc8cb00a39546c926f86a49164ad1dea308f"
+      }
+    },
+    {
+      "name": "tslib",
+      "version": "2.6.3",
+      "license": "0BSD",
+      "source": "jsDelivr +esm",
+      "licenseFiles": [
+        "web/licenses/tslib.txt"
+      ],
+      "files": {
+        "web/shells/datashell/tslib.js": "4f4982b6423bc56309d1d97cc76b26a4dc0e36c6cec7fee540a2ff8e0f408115"
+      }
+    },
+    {
+      "name": "@duckdb/duckdb-wasm",
+      "version": "1.29.0",
+      "license": "MIT",
+      "source": "npm @duckdb/duckdb-wasm, dist/; imports in duckdb-browser.mjs rewritten to /_hostthis/",
+      "licenseFiles": [
+        "web/licenses/duckdb-duckdb-wasm.txt"
+      ],
+      "files": {
+        "web/shells/datashell/duckdb-browser.mjs": "218cf26366433cf0a5ccaeb427611013a36171edb6a76d4bcaac0356d5819906",
+        "web/shells/datashell/duckdb-browser-eh.worker.js": "260b4773d2d78e5ab1106bc163ffd5b0b6eaeddedacf23190e9cafc9cc010d3d",
+        "web/shells/datashell/duckdb-eh.wasm": "00d45e5e074b7f7e17e45daabacb0fb67248eac8bd638a72cd1b42dad23788e4"
+      }
+    },
+    {
+      "name": "diff2html",
+      "version": "3.4.50",
+      "license": "Apache-2.0 AND BSD-3-Clause AND MIT",
+      "source": "npm diff2html, bundles/; the JS bundles its dependencies",
+      "licenseFiles": [
+        "web/licenses/diff2html.txt",
+        "web/licenses/diff.txt",
+        "web/licenses/hogan.js.txt"
+      ],
+      "files": {
+        "web/shells/diffshell/diff2html-ui-base.min.js": "b3eb7b900da13cd3c35caf39b75b8eb2217c10d60e2699e193ce64a94e34cd20",
+        "web/shells/diffshell/diff2html.min.css": "20c04ae15359a748afc1e7d29f9d5bb3076cae19341e83132dcd86a851c50578"
+      }
+    },
+    {
+      "name": "highlight.js",
+      "version": "11.10.0",
+      "license": "BSD-3-Clause",
+      "source": "npm @highlightjs/cdn-assets",
+      "licenseFiles": [
+        "web/licenses/highlightjs-cdn-assets.txt"
+      ],
+      "files": {
+        "web/shells/diffshell/highlight.min.js": "471ef9ae90c407af440fcdc48edfeeb562106b3267bd12d99071c162fb52ed32",
+        "web/shells/diffshell/hljs-light.css": "3a9a5def8b9c311e5ae43abde85c63133185eed4f0d9f67fea4b00a8308cf066",
+        "web/shells/diffshell/hljs-dark.css": "9f208d022102b1d0c7aebfecd8e42ca7997d5de636649d2b31ea63093d809019"
+      }
+    },
+    {
+      "name": "pele",
+      "version": "1.6.0",
+      "license": "MIT",
+      "source": "built from npm pele with the esbuild command in the file's header",
+      "licenseFiles": [
+        "web/licenses/pele.txt"
+      ],
+      "files": {
+        "web/shells/mermaidshell/pele.min.js": "c028a0077dcd32074cbb84c675f846b09d8c1b15ae022bb823818d4caf9d5ded"
+      }
+    },
+    {
+      "name": "codemirror",
+      "version": "unrecorded",
+      "license": "MIT",
+      "source": "bundled locally from these npm packages: codemirror, @codemirror/state, @codemirror/view, @codemirror/commands, @codemirror/language, @codemirror/autocomplete, @codemirror/search, @codemirror/lint, @codemirror/lang-sql, @codemirror/theme-one-dark, @replit/codemirror-vim, @lezer/common, @lezer/highlight, @lezer/lr, style-mod, w3c-keyname, crelt, @marijn/find-cluster-break",
+      "licenseFiles": [
+        "web/licenses/codemirror.txt",
+        "web/licenses/codemirror-state.txt",
+        "web/licenses/codemirror-view.txt",
+        "web/licenses/codemirror-commands.txt",
+        "web/licenses/codemirror-language.txt",
+        "web/licenses/codemirror-autocomplete.txt",
+        "web/licenses/codemirror-search.txt",
+        "web/licenses/codemirror-lint.txt",
+        "web/licenses/codemirror-lang-sql.txt",
+        "web/licenses/codemirror-theme-one-dark.txt",
+        "web/licenses/replit-codemirror-vim.txt",
+        "web/licenses/lezer-common.txt",
+        "web/licenses/lezer-highlight.txt",
+        "web/licenses/lezer-lr.txt",
+        "web/licenses/style-mod.txt",
+        "web/licenses/w3c-keyname.txt",
+        "web/licenses/crelt.txt",
+        "web/licenses/marijn-find-cluster-break.txt"
+      ],
+      "files": {
+        "web/shells/datashell/codemirror.min.js": "858ed7f56499bead23029038325e8fb223bf7318d166bd04ce41075748605ac3"
+      }
+    },
+    {
+      "name": "zstd",
+      "version": "1.5.7",
+      "license": "BSD-3-Clause",
+      "source": "built by worker/vendor/zstd/build.sh",
+      "licenseFiles": [
+        "worker/vendor/zstd/LICENSE"
+      ],
+      "files": {
+        "worker/vendor/zstd/zd.wasm": "4edd09e1c3919ac9619077a24fb8ec406d4d4b3c2d3cafd2d1e4b47ced0e713d"
+      }
+    }
+  ],
+  "own": [
+    "web/shells/common/deeplink.js",
+    "web/shells/common/linegutter.css",
+    "web/shells/common/linegutter.js",
+    "web/shells/datashell/data.css",
+    "web/shells/datashell/data.js",
+    "web/shells/datashell/shell.html",
+    "web/shells/diffshell/diff.css",
+    "web/shells/diffshell/diff.js",
+    "web/shells/diffshell/shell.html",
+    "web/shells/flameshell/flame.css",
+    "web/shells/flameshell/flame.js",
+    "web/shells/flameshell/shell.html",
+    "web/shells/kbshell/kb-search.js",
+    "web/shells/kbshell/kb-tree.js",
+    "web/shells/kbshell/kb.css",
+    "web/shells/kbshell/kb.js",
+    "web/shells/kbshell/shell.html",
+    "web/shells/logshell/log.css",
+    "web/shells/logshell/log.js",
+    "web/shells/logshell/query.js",
+    "web/shells/logshell/shell.html",
+    "web/shells/mdshell/md.css",
+    "web/shells/mdshell/md.js",
+    "web/shells/mdshell/shell.html",
+    "web/shells/mermaidshell/mermaid.css",
+    "web/shells/mermaidshell/mermaid.js",
+    "web/shells/mermaidshell/shell.html",
+    "web/shells/pdfshell/pdf.css",
+    "web/shells/pdfshell/pdf.js",
+    "web/shells/pdfshell/shell.html",
+    "web/shells/shells.json",
+    "web/shells/textshell/shell.html",
+    "web/shells/textshell/text.css",
+    "web/shells/textshell/text.js"
+  ]
+}

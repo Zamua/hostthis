@@ -154,6 +154,8 @@ e2e/                 Playwright browser suite (Chromium + WebKit)
 web/landing.html     embedded apex landing page
 web/shells/          render shells, their assets and shells.json; read by the
                      Worker build
+web/vendored.json    each third-party file shipped: version, source, sha256 and
+                     licence text (web/licenses); update it with the library
 scripts/             smoke.sh (verb surface against a live host), repo checks
 testdata/            vectors shared by the Go and Worker tests
 docs/SPEC.md         product spec; source of truth for behavior
