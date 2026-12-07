@@ -86,3 +86,20 @@ func TestDetectKind_RejectsNonTextUnderATextHint(t *testing.T) {
 		})
 	}
 }
+
+// Every name the refusal lists must be one `--type` takes.
+func TestTypeNamesAreValidHints(t *testing.T) {
+	for _, name := range TypeNames() {
+		if !ValidTypeHint(name) {
+			t.Errorf("%q is listed but not accepted", name)
+		}
+	}
+	for _, hint := range []string{"", " HTML ", "text/html; charset=utf-8", "tgz", "application/gzip", "application/pdf"} {
+		if !ValidTypeHint(hint) {
+			t.Errorf("%q should be accepted", hint)
+		}
+	}
+	if ValidTypeHint("docx") {
+		t.Error("docx should be refused")
+	}
+}

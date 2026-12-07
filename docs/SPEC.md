@@ -247,14 +247,17 @@ in the fragment, so a filtered, time-boxed view is a link. A paste
 service has no place to save a search, and it does not need one: the link
 carries the data and the view together.
 
-Uploads of unsupported types are **rejected** with a clear error pointing
-at what we accept:
+Uploads of unsupported types are **rejected** with one line (wrapped here)
+that names the cause and what we accept, exit 1:
 
 ```
 $ cat photo.jpg | ssh hostthis.dev
-error: hostthis only accepts content it can render
-       (html, markdown, diff, mermaid, pdf, csv, json, flamegraph, log, text)
+hostthis: unsupported content: the input is binary (accepted: html, markdown,
+  diff, mermaid, csv, json, flamegraph, log, text, pdf, or a .tar.gz site)
 ```
+
+A `--type` value the service does not know is a different mistake: a usage
+error (exit 2) that lists the values, reported before any input is read.
 
 This is deliberate scope. The inclusion test is not "can we store it" -
 storage is format-blind and always has been - but:
@@ -5646,7 +5649,7 @@ and nowhere else, for an automated abuse watcher:
 | `GET /watcher/refused-bans?since=<ISO>&limit=<n>` | read-only; `since` defaults to 24 hours ago, `limit` to 50 (1 to 200); 400 `invalid-request` otherwise. 200 `{now, entries: [{at, action, target, reason, already_banned}]}`, newest first: the key and owner bans the rate cap refused. `target` is the first 10 hex digits of a key's fingerprint or the 16-hex owner hash, never a full key; `already_banned` is true once a later accepted ban covers the key or its owner, or the key is on the live denylist whoever added it. It changes no storage and does not touch the cap |
 | `GET /watcher/key-subnets?window_min=<n>&min_keys=<n>&limit=<n>` | read-only; `window_min` defaults to 60 (1 to 1440), `min_keys` to 3, `limit` to 50 (1 to 200); 400 `invalid-request` otherwise. 200 `{now, groups: [{subnet, first, last, keys: [{key, owner, at, addr, banned}]}]}`: the subnets (`/24`, `/48`) where at least `min_keys` distinct keys were first seen within the last `window_min` minutes, largest group first. `key` is the first 10 hex digits of the fingerprint, `owner` the first 8 of the owner hash, `addr` the address the key came from (null when it was not recorded), `banned` whether the key is on the denylist now. The data is a ring the Subnet cell feeds when it admits a fresh key: the last 24 hours and at most 2000 events, so it never grows with history; a failed feed costs the ring an event and never the admission |
 
-It cannot release, delete directly, lift a ban, or ban a network. Its actions pass two guards the
+It cannot release, delete directly, lift a ban, or ban a network. Its actions pass three guards the
 operator routes skip:
 
 - **Protected owners.** `HOSTTHIS_PROTECTED_OWNERS` lists owners the watcher
@@ -5655,10 +5658,17 @@ operator routes skip:
   403 `protected-owner`.
 - **Rate cap on bans.** At most 5 watcher bans (key and owner bans together) in any rolling hour. Past the
   cap the route answers 429 `rate-capped` and does nothing, so the watcher
-  escalates to a person instead. Quarantines are not capped: they are
-  reversible and keep everything. The cap counts from its own list of
+  escalates to a person instead. The cap counts from its own list of
   accepted ban times, not from the audit log, so refused calls or a large
   cascade filling the log cannot reset it.
+- **Rate cap on quarantines.** At most 20 watcher quarantines in any rolling
+  hour, counted apart from the bans; higher than the ban cap because a
+  quarantine is reversible and keeps everything. Past the cap the route answers
+  429 `rate-capped`, leaves the slug serving and records the refusal in the
+  audit log. Naming a slug already quarantined takes nothing down, so it
+  neither counts nor is refused. The slugs a ban takes down do not count. The
+  cap has its own list of accepted times, as the ban cap does.
+  `refused-bans` lists refused bans only.
 
 Every action, accepted or refused, is appended to the audit log. A
 quarantine or release answers with two purge fields. `purgeQueued` is true

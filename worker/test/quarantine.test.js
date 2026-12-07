@@ -111,13 +111,56 @@ test("the watcher cannot touch a protected owner, by fingerprint or by hash", as
   assert.deepEqual(outcomes, ["protected-owner", "protected-owner", "protected-owner"]);
 });
 
-test("watcher quarantines are not rate-capped", async () => {
-  const w = abuseWorld();
-  for (let i = 0; i < 8; i++) {
-    const slug = `slug${i}abc`;
-    w.pastes.set(slug, await pasteWithRow(OWNER, slug));
-    assert.equal((await call(w.abuse, "quarantine", { slug, reason: "x", actor: "watcher", now: NOW + i })).status, 200);
+const slugAt = (i) => `slug${i}abc`;
+
+async function quarantineMany(w, count, actor = "watcher") {
+  for (let i = 0; i < count; i++) {
+    w.pastes.set(slugAt(i), await pasteWithRow(OWNER, slugAt(i)));
+    assert.equal((await call(w.abuse, "quarantine", { slug: slugAt(i), reason: "x", actor, now: NOW + i })).status, 200);
   }
+}
+
+const quarantineAs = (w, actor, slug, now) => call(w.abuse, "quarantine", { slug, reason: "x", actor, now });
+
+test("the watcher's quarantines are capped at 20 in a rolling hour, and the refusal is audited", async () => {
+  const w = abuseWorld();
+  await quarantineMany(w, 20);
+  w.pastes.set("late2345", await pasteWithRow(OWNER, "late2345"));
+  const capped = await quarantineAs(w, "watcher", "late2345", NOW + 100);
+  assert.deepEqual([capped.status, capped.body.error], [429, "rate-capped"]);
+  assert.equal((await call(w.pastes.get("late2345"), "get")).status, 200);
+  assert.equal((await call(w.abuse, "list")).body.quarantined.length, 20);
+  const entry = (await call(w.abuse, "audit")).body.entries.at(-1);
+  assert.deepEqual([entry.action, entry.target, entry.outcome], ["quarantine", "late2345", "rate-capped"]);
+  // A slug already down still answers, and the operator is not capped.
+  assert.equal((await quarantineAs(w, "watcher", slugAt(0), NOW + 101)).body.already, true);
+  assert.equal((await quarantineAs(w, "operator", "late2345", NOW + 102)).status, 200);
+  // The first of the twenty leaves the window an hour after it landed.
+  w.pastes.set("next2345", await pasteWithRow(OWNER, "next2345"));
+  assert.equal((await quarantineAs(w, "watcher", "next2345", NOW + 3_600_000 - 1)).status, 429);
+  assert.equal((await quarantineAs(w, "watcher", "next2345", NOW + 3_600_000)).status, 200);
+});
+
+test("operator quarantines and repeats do not spend the watcher's cap, and it is apart from the ban cap", async () => {
+  const w = abuseWorld();
+  await quarantineMany(w, 25, "operator");
+  for (let i = 0; i < 25; i++) {
+    assert.equal((await quarantineAs(w, "watcher", slugAt(i), NOW + 50)).body.already, true);
+  }
+  for (let i = 1; i <= 5; i++) {
+    const identity = "SHA256:" + String(i).repeat(64);
+    assert.equal((await call(w.abuse, "bankey", { identity, reason: "x", actor: "watcher", now: NOW + 60 })).status, 200);
+  }
+  w.pastes.set("late2345", await pasteWithRow(OWNER, "late2345"));
+  assert.equal((await quarantineAs(w, "watcher", "late2345", NOW + 70)).status, 200);
+});
+
+test("a refused quarantine is not listed among the refused bans", async () => {
+  const w = abuseWorld();
+  await quarantineMany(w, 20);
+  w.pastes.set("late2345", await pasteWithRow(OWNER, "late2345"));
+  assert.equal((await quarantineAs(w, "watcher", "late2345", NOW + 100)).status, 429);
+  assert.deepEqual((await call(w.abuse, "refused", undefined, "?since=0&limit=50")).body.entries, []);
 });
 
 test("a watcher ban adds the key to the denylist, capped separately", async () => {
