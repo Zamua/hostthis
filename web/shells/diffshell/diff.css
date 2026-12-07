@@ -52,6 +52,7 @@ body {
   font-weight: 600;
 }
 #diff { padding: 1rem; }
+.ht-footer { margin: 1rem 1rem 1.5rem; }
 #diff[aria-busy="true"]::after {
   content: "Loading diff…";
   color: var(--soft);

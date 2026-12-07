@@ -168,10 +168,24 @@
       "files": {
         "worker/vendor/zstd/zd.wasm": "4edd09e1c3919ac9619077a24fb8ec406d4d4b3c2d3cafd2d1e4b47ced0e713d"
       }
+    },
+    {
+      "name": "@phosphor-icons/core",
+      "version": "2.1.1",
+      "license": "MIT",
+      "source": "npm @phosphor-icons/core, path data from assets/light/{code,copy,check}-light.svg",
+      "licenseFiles": [
+        "web/licenses/phosphor-icons-core.txt"
+      ],
+      "files": {
+        "web/shells/common/icons.js": "d5ff7527fdea2ca4ca32613194f0326584c87c2ce9ac991e619d24950f9fefe2"
+      }
     }
   ],
   "own": [
     "web/shells/common/deeplink.js",
+    "web/shells/common/footer.css",
+    "web/shells/common/footer.js",
     "web/shells/common/linegutter.css",
     "web/shells/common/linegutter.js",
     "web/shells/datashell/data.css",

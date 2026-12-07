@@ -13,6 +13,7 @@ body {
 /* The diagram is an SVG of intrinsic size; letting it exceed the viewport is
    what makes a wide flowchart unreadable on a phone. */
 #content svg { max-width: 100%; height: auto; }
+.ht-footer { margin: 0 1rem 1.5rem; }
 .status { color: var(--soft); font-size: 0.95rem; }
 .err {
   color: var(--err); font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
