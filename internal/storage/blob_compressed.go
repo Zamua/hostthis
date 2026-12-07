@@ -194,22 +194,33 @@ type blobPack struct {
 	key   string
 	spill *os.File
 	n     int64
+	// broken is set by a failed append, which can leave part of a member in
+	// the spill, past the offsets counted so far.
+	broken error
+}
+
+func (p *blobPack) fail(err error) (int64, int64, error) {
+	p.broken = fmt.Errorf("pack unusable after a failed append: %w", err)
+	return 0, 0, err
 }
 
 // Append encodes r as the next member and returns its stored span.
 func (p *blobPack) Append(r io.Reader) (int64, int64, error) {
+	if p.broken != nil {
+		return 0, 0, p.broken
+	}
 	off := p.n
 	cw := &countingWriter{w: p.spill}
 	enc, err := zstdenc.NewWriter(cw)
 	if err != nil {
-		return 0, 0, fmt.Errorf("pack member write magic: %w", err)
+		return p.fail(fmt.Errorf("pack member write magic: %w", err))
 	}
 	if _, err := io.Copy(enc, r); err != nil {
 		_ = enc.Close()
-		return 0, 0, fmt.Errorf("pack member encode: %w", err)
+		return p.fail(fmt.Errorf("pack member encode: %w", err))
 	}
 	if err := enc.Close(); err != nil {
-		return 0, 0, fmt.Errorf("pack member close encoder: %w", err)
+		return p.fail(fmt.Errorf("pack member close encoder: %w", err))
 	}
 	p.n += cw.n
 	return off, cw.n, nil
@@ -217,11 +228,14 @@ func (p *blobPack) Append(r io.Reader) (int64, int64, error) {
 
 // AppendStored copies r, already one at-rest member, as the next member.
 func (p *blobPack) AppendStored(r io.Reader) (int64, int64, error) {
+	if p.broken != nil {
+		return 0, 0, p.broken
+	}
 	off := p.n
 	n, err := io.Copy(p.spill, r)
 	p.n += n
 	if err != nil {
-		return 0, 0, fmt.Errorf("pack member copy: %w", err)
+		return p.fail(fmt.Errorf("pack member copy: %w", err))
 	}
 	return off, n, nil
 }
@@ -231,6 +245,9 @@ func (p *blobPack) Len() int64 { return p.n }
 
 // Commit writes the pack as one object.
 func (p *blobPack) Commit(ctx context.Context) error {
+	if p.broken != nil {
+		return p.broken
+	}
 	if _, err := p.spill.Seek(0, io.SeekStart); err != nil {
 		return fmt.Errorf("rewind pack spill: %w", err)
 	}
