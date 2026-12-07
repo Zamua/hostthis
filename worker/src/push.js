@@ -11,6 +11,7 @@ const PUSH_MAX_BODY = 1024;
 export const PUSH_MAX_PAYLOAD = 2048;
 const PUSH_MAX_ROOM_KEY = 256;
 export const PUSH_DAILY_CAP = 8;
+export const PUSH_APP_DAILY_CAP = 1000;
 export const PUSH_STALE_MS = 15 * 60 * 1000;
 export const PUSH_TEST_INTERVAL_MS = 60 * 1000;
 export const PUSH_SEND_TIMEOUT_MS = 10 * 1000;

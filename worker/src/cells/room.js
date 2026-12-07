@@ -33,7 +33,7 @@ export const ROOM_OPS = {
   pushscheduleget: hidden(read((self) => self.pushScheduleGet(), { room: true })),
   pushsubput: hidden(mutation((self, body) => self.pushSubPut(body), { room: true })),
   pushsubdel: hidden(mutation((self, body) => self.pushSubDel(body), { room: true })),
-  pushscheduleput: hidden(mutation((self, body) => self.pushSchedulePut(body), { room: true })),
+  pushscheduleput: hidden(mutation((self, body, _url, doc) => self.pushSchedulePut(doc, body), { room: true })),
   pushtest: hidden(mutation((self, body, _url, doc) => self.pushTest(doc, body), { room: true })),
   remove: mutation((self, body) => self.removeBlocked(body)),
   legacy: read((self) => dumpRoom(self.state.storage).then((r) => Response.json(r))),
@@ -701,7 +701,7 @@ export class Room {
     });
   }
 
-  async pushSchedulePut(body) {
+  async pushSchedulePut(doc, body) {
     const now = body.now ?? Date.now();
     const checked = validateSchedule(body, now);
     if (checked.error) {
@@ -711,13 +711,30 @@ export class Room {
     for (const item of schedule.items) {
       item.due = nextDue(item, schedule.tz, now);
     }
+    // Marked before it is stored: an unmarked schedule is one the operator's
+    // review never reads.
+    if (schedule.items.length && !await this.markChanged(doc)) {
+      return Response.json({ error: "index-unavailable" }, { status: 502 });
+    }
     const push = await this.loadPush();
     push.schedule = schedule;
+    push.scheduledAt = now;
     if (typeof body.subject === "string") {
       push.subject = body.subject;
     }
     await this.savePush(push);
     return new Response(null, { status: 204 });
+  }
+
+  async markChanged(doc) {
+    try {
+      const res = await this.appCall(doc.meta.appSlug, "roomtouched", {
+        room: doc.meta.id, createdAt: doc.meta.createdAt,
+      });
+      return res.ok;
+    } catch {
+      return false;
+    }
   }
 
   async pushScheduleGet() {
@@ -744,7 +761,7 @@ export class Room {
       title: "Test notification", body: "Push notifications are working.", tag: "hostthis-test",
     }));
     const date = localDate(now, push.schedule?.tz ?? "UTC");
-    const outcome = await this.deliver(push, this.dispatch(push, doc, payload, date, new Map(), now));
+    const outcome = await this.deliver(push, await this.dispatch(push, doc, payload, date, new Map(), now));
     await this.savePush(push);
     return Response.json(outcome);
   }
@@ -795,7 +812,7 @@ export class Room {
     for (const { item, date } of fires) {
       const payload = this.resolvePayload(item, doc, date);
       if (payload) {
-        sends.push(...this.dispatch(push, doc, payload, date, signed, now));
+        sends.push(...await this.dispatch(push, doc, payload, date, signed, now));
       }
     }
     await this.deliver(push, sends);
@@ -820,20 +837,26 @@ export class Room {
     return payload.length > PUSH_MAX_PAYLOAD ? null : payload;
   }
 
-  // Charges the daily counter of every subscription under the cap and starts
-  // one send per charged subscription. The cap is decided here, before any
-  // send runs, so concurrent sends never race on it.
-  dispatch(push, doc, payload, date, signed, now) {
-    const sends = [];
-    for (const sub of push.subscriptions) {
-      const count = sub.sent?.[date] ?? 0;
-      if (count >= PUSH_DAILY_CAP) {
-        continue;
-      }
-      sub.sent = { [date]: count + 1 };
-      sends.push(this.sendPush(sub, payload, doc.meta.appSlug, push.subject, signed, now).then((result) => ({ sub, result })));
+  // Starts one send per subscription under its daily cap, as far as the app's
+  // allowance goes, and charges each one's counter. Both are decided before its
+  // send runs, so concurrent sends never race on them.
+  async dispatch(push, doc, payload, date, signed, now) {
+    const due = push.subscriptions.filter((sub) => (sub.sent?.[date] ?? 0) < PUSH_DAILY_CAP);
+    const granted = due.length ? await this.grantedSends(doc.meta.appSlug, due.length) : 0;
+    return due.slice(0, granted).map((sub) => {
+      sub.sent = { [date]: (sub.sent?.[date] ?? 0) + 1 };
+      return this.sendPush(sub, payload, doc.meta.appSlug, push.subject, signed, now).then((result) => ({ sub, result }));
+    });
+  }
+
+  // An app cell that cannot answer grants nothing.
+  async grantedSends(appSlug, n) {
+    try {
+      const res = await this.appCall(appSlug, "pushgrant", { n });
+      return res.ok ? (await res.json()).granted : 0;
+    } catch {
+      return 0;
     }
-    return sends;
   }
 
   // Awaits the sends of one fire together and prunes gone subscriptions.

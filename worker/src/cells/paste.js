@@ -1,6 +1,6 @@
 import { notePublish, noteRoomCreated } from "../activity.js";
 import { b64url } from "../solid/jose.js";
-import { ECDSA_P256, VAPID_KEY, VAPID_TTL_MS, httpsOrigin, rawPoint, signVapid } from "../push.js";
+import { ECDSA_P256, PUSH_APP_DAILY_CAP, VAPID_KEY, VAPID_TTL_MS, httpsOrigin, rawPoint, signVapid } from "../push.js";
 import { decodeServedManifest, manifestObjects, resolveRead } from "../read.js";
 import { noteChange } from "./feed.js";
 import { cellRoute } from "./image.js";
@@ -28,6 +28,7 @@ export const PASTE_OPS = {
   status: mutation((self, body) => self.setStatus(body)),
   rename: mutation((self, body) => self.rename(body)),
   roomcreated: mutation((self, body) => self.roomCreated(body)),
+  roomtouched: mutation((self, body) => self.roomTouched(body)),
   roomremoved: mutation((self, body) => self.roomRemoved(body)),
   roomindex: read((self, _body, url) => self.roomIndex(url)),
   roomindexadd: mutation((self, body) => self.roomIndexAdd(body)),
@@ -47,6 +48,7 @@ export const PASTE_OPS = {
   pin: mutation((self, body) => self.pin(body)),
   pushkey: mutation((self) => self.pushKey(), { body: false }),
   pushsign: mutation((self, body) => self.pushSign(body)),
+  pushgrant: mutation((self, body) => self.pushGrant(body)),
 };
 
 // Every room of the app: roomIndex:<room UUID> -> { createdAt, touchedAt }
@@ -213,6 +215,12 @@ export class Paste {
     if (tell) {
       this.tellFeed(this.slug, "rooms");
     }
+  }
+
+  // A change to a room that moves no bytes but must reach the operator's scan.
+  async roomTouched(body) {
+    await this.touchRoom(body.room, body.createdAt);
+    return Response.json({});
   }
 
   // The feed is one cell for the deployment, so no write waits on it: the
@@ -438,6 +446,21 @@ export class Paste {
 
   async pushKey() {
     return Response.json({ key: (await this.vapidKeys()).publicKey });
+  }
+
+  // Grants up to body.n sends of the app's allowance for this UTC day.
+  async pushGrant(body) {
+    const day = new Date(this.now()).toISOString().slice(0, 10);
+    const held = await this.state.storage.get("pushDay");
+    const record = held?.day === day ? held : { day, sent: 0, told: false };
+    const granted = Math.max(0, Math.min(body.n, PUSH_APP_DAILY_CAP - record.sent));
+    if (granted < body.n && !record.told) {
+      console.warn(`warn: push ceiling reached: ${this.slug}`);
+    }
+    await this.state.storage.put("pushDay", {
+      day, sent: record.sent + granted, told: record.told || granted < body.n,
+    });
+    return Response.json({ granted });
   }
 
   // Signs for one push-service origin; the private key never leaves the cell.
