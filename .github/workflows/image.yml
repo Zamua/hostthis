@@ -1,5 +1,6 @@
 # Builds the tagged production image on a native amd64 runner and pushes it to
-# GHCR. Trigger by hand only after the tag exists on main.
+# GHCR. Trigger by hand: it refuses a tag whose commit is not on main with a
+# passed CI run there.
 name: image
 on:
   workflow_dispatch:
@@ -11,6 +12,7 @@ on:
 permissions:
   contents: read
   packages: write
+  actions: read
 
 jobs:
   build-push:
@@ -19,7 +21,18 @@ jobs:
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
-          ref: ${{ inputs.tag }}
+          ref: refs/tags/${{ inputs.tag }}
+          fetch-depth: 0
+      - name: require a commit on main with green CI
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          sha=$(git rev-parse HEAD)
+          git merge-base --is-ancestor "$sha" origin/main ||
+            { echo "::error::$sha is not on main"; exit 1; }
+          passed=$(gh run list --workflow ci.yml --commit "$sha" --branch main --event push --status success --json databaseId --jq length)
+          [ "$passed" -gt 0 ] ||
+            { echo "::error::no passed CI run on main for $sha"; exit 1; }
       # GHCR_TOKEN, not GITHUB_TOKEN: the ghcr package predates this workflow
       # and is not linked to the repo, so the built-in token has no
       # write_package grant for it. GHCR_TOKEN is a PAT with write:packages.
@@ -33,5 +46,6 @@ jobs:
           context: .
           file: Dockerfile
           platforms: linux/amd64
+          build-args: VERSION=${{ inputs.tag }}
           push: true
           tags: ghcr.io/zamua/hostthis:${{ inputs.tag }}

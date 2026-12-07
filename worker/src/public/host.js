@@ -99,6 +99,12 @@ export function apexAliasOf(host, env) {
 }
 
 // A host the public router serves: the apex, a name under it, or an app's host.
+// The hosts HOSTTHIS_INTERNAL_HOSTS names, the only ones the internal router
+// answers on; empty when it answers on any host that is not public.
+export function internalHosts(env) {
+  return String(env.HOSTTHIS_INTERNAL_HOSTS ?? "").split(",").map((name) => normalizeHost(name)).filter(Boolean);
+}
+
 export function publicHost(host, apex, suffix, env) {
   return withinApex(host, apex) || appSlugOfHost(host, suffix, env) !== null;
 }
