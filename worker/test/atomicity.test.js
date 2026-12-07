@@ -639,9 +639,11 @@ test("Paste splits a legacy single-value history on its first version write", as
   });
   assert.deepStrictEqual(h.pasteStorage.data.get("manifest:1"), legacyManifest);
   assert.equal(h.pasteStorage.data.has("manifest:2"), false);
-  assert.equal(h.pasteStorage.data.get("row").manifest, null);
+  assert.equal("manifest" in h.pasteStorage.data.get("row"), false);
+  assert.equal(h.pasteStorage.data.get("row").servedVer, 2);
   assert.equal((await h.paste().pin({ opId: "pin-1", generation: "generation-1", ver: 1 })).status, 200);
-  assert.deepStrictEqual(h.pasteStorage.data.get("row").manifest, legacyManifest);
+  assert.equal("manifest" in h.pasteStorage.data.get("row"), false);
+  assert.deepStrictEqual((await rowOf(h.paste())).manifest, legacyManifest);
 });
 
 test("Paste alarm publishes an append granted before the storage limit refused it", async () => {

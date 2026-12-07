@@ -271,6 +271,8 @@ export class Paste {
       body.row.generation = body.generation;
       body.row.accountingVersion = 0;
       body.row.servedVer = 1;
+      // The manifest is stored under its version, not in the row.
+      const { manifest, ...row } = body.row;
       // v1 is SEEDED as a version rather than living only on the row, so no
       // reader special-cases it. An earlier incarnation's history is cleared.
       const stale = [LEGACY_VERSIONS];
@@ -280,7 +282,7 @@ export class Paste {
       }
       await deleteInBatches(tx, stale);
       const updates = new Map([
-        ["row", body.row],
+        ["row", row],
         ["createFingerprint", body.fingerprint],
         [versionKey(1), withUploadId({
           ver: 1, kind: body.row.kind, size: body.row.size,
@@ -288,8 +290,8 @@ export class Paste {
         }, body.row.uploadId)],
         ["maxVer", 1],
       ]);
-      if (body.row.manifest) {
-        updates.set(manifestKey(1), body.row.manifest);
+      if (manifest) {
+        updates.set(manifestKey(1), manifest);
       }
       await tx.put(Object.fromEntries(updates));
       if (body.row.status === "ready") {
@@ -970,7 +972,7 @@ export class Paste {
       versions.push(version);
       row.updatedAt = version.createdAt ?? row.updatedAt;
       row.accountingVersion = pending.version;
-      await this.rollServed(tx, row, versions, pending.mutation);
+      this.rollServed(row, versions);
       const receipt = {
         status: 200,
         body: {
@@ -1250,7 +1252,7 @@ export class Paste {
     if (row.pinnedVersion === body.ver) {
       row.pinnedVersion = 0;
     }
-    await this.rollServed(this.state.storage, row, versions);
+    this.rollServed(row, versions);
     const target = this.liveCharge(versions);
     const receipt = {
       status: 200,
@@ -1329,20 +1331,21 @@ export class Paste {
   }
 
   // Roll the row onto the version the public URL serves: the pin when set,
-  // otherwise the newest live one. The row's kind, upload id, manifest and size
-  // are a VIEW of that version, so every mutation that can change which version
+  // otherwise the newest live one. The row's kind, upload id, served version and
+  // size are a VIEW of that version, so every mutation that can change which version
   // is served has to pass through here or the view goes stale.
   //
   // row.size is the SERVED version's size, NOT the sum of live versions. The
   // quota total is a different number, kept in the identity cell, and conflating
   // them makes a multi-version paste report its whole history as its size.
-  async rollServed(storage, row, versions, fresh = null) {
+  rollServed(row, versions) {
     const live = versions.filter((v) => !v.deleted);
     // A stored contentSha would describe a version that may no longer be served.
     delete row.contentSha;
+    // A copy an older write left would describe another version.
+    delete row.manifest;
     if (!live.length) {
       row.uploadId = "";
-      row.manifest = null;
       row.servedVer = 0;
       row.size = 0;
       row.pinnedVersion = 0;
@@ -1355,9 +1358,6 @@ export class Paste {
     row.servedVer = v.ver;
     row.uploadId = v.uploadId ?? "";
     row.kind = v.kind;
-    row.manifest = v.ver === fresh?.ver
-      ? fresh.manifest ?? null
-      : await loadManifest(storage, v.ver);
     row.size = v.size;
   }
 
@@ -1381,7 +1381,7 @@ export class Paste {
       return Response.json({ pinned: false, reason: "absent" });
     }
     row.pinnedVersion = wanted;
-    await this.rollServed(this.state.storage, row, versions);
+    this.rollServed(row, versions);
     const target = this.liveCharge(versions);
     const receipt = { status: 200, body: { pinned: true, ver: wanted } };
     const pending = startPending("pin", {
