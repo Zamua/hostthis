@@ -4,7 +4,6 @@ import (
 	"bytes"
 	"net/http"
 	"regexp"
-	"slices"
 	"strings"
 	"sync"
 	"testing"
@@ -35,15 +34,10 @@ func (l *workerLog) take() []string {
 	return out
 }
 
-// The background finalize's requests: the bytes, then the status flip.
-func isFinalize(req string) bool {
-	return strings.HasPrefix(req, "PUT /blob/") || req == "POST /paste/status"
-}
-
-// A plain upload from a known key waits on two Worker requests: the Sybil
-// gate's admission and one publish. Pinned so a new round trip on the path a
-// client waits on cannot land unnoticed.
-func TestPlainUploadWaitsOnOnePublishRequest(t *testing.T) {
+// A plain upload from a known key makes three Worker requests: the Sybil
+// gate's admission, the blob write and one publish. Pinned so a new round trip
+// on the path a client waits on cannot land unnoticed.
+func TestPlainUploadMakesThreeWorkerRequests(t *testing.T) {
 	log := &workerLog{}
 	s := startStack(t, withKeyGate(20), withDenylist(), withPods(),
 		withTransport(func(rt http.RoundTripper) http.RoundTripper { log.next = rt; return log }))
@@ -65,23 +59,12 @@ func TestPlainUploadWaitsOnOnePublishRequest(t *testing.T) {
 	if err := sess.Run(""); err != nil {
 		t.Fatalf("upload: %v", err)
 	}
-	s.upload.WaitFinalize()
 	if extractSlug(stdout.String()) == "" {
 		t.Fatalf("no URL: %q", stdout.String())
 	}
 
-	var waited, finalize []string
-	for _, req := range log.take() {
-		if isFinalize(req) {
-			finalize = append(finalize, req)
-		} else {
-			waited = append(waited, req)
-		}
-	}
-	if want := []string{"POST /subnet/admit", "POST /publish/paste"}; !slices.Equal(waited, want) {
-		t.Fatalf("requests the client waited on = %q, want %q", waited, want)
-	}
-	if len(finalize) != 2 || !strings.HasPrefix(finalize[0], "PUT /blob/") || finalize[1] != "POST /paste/status" {
-		t.Fatalf("finalize requests = %q, want the blob write then the status flip", finalize)
+	got := log.take()
+	if len(got) != 3 || got[0] != "POST /subnet/admit" || !strings.HasPrefix(got[1], "PUT /blob/uploads/") || got[2] != "POST /publish/paste" {
+		t.Fatalf("requests = %q, want the admission, the blob write, then the publish", got)
 	}
 }

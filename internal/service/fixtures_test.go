@@ -66,7 +66,6 @@ func newStack(t *testing.T) (*Upload, *Manage, *worker.PasteRepo) {
 	blobs := realBlobs(t)
 	repo := newRepo(t)
 	upload := NewUpload(repo, blobs)
-	t.Cleanup(upload.WaitFinalize)
 	manage := NewManage(repo, blobs)
 	upload.Now = func() time.Time { return fixedNow }
 	manage.Now = func() time.Time { return fixedNow }

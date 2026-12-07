@@ -16,7 +16,6 @@ func TestRenderedPasteServesItsTitle(t *testing.T) {
 	}
 	url := strings.TrimSpace(stdout)
 	slug := extractSlug(stdout)
-	s.upload.WaitFinalize()
 
 	wantTitle := func(want string) {
 		t.Helper()

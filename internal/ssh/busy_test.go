@@ -2,6 +2,7 @@ package ssh_test
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"io"
 	"strings"
@@ -63,7 +64,6 @@ func TestUpload_StoreBusySaysTryAgain(t *testing.T) {
 	pasteOut, _, _ := s.run("", []byte("<!doctype html><p>v1</p>"))
 	arc := makeSiteArchive(t, map[string]string{"index.html": "<h1>v1</h1>"})
 	siteOut, _, _ := s.run("", arc)
-	s.upload.WaitFinalize()
 	busy.Store(true)
 
 	for _, tc := range []struct {
@@ -71,6 +71,7 @@ func TestUpload_StoreBusySaysTryAgain(t *testing.T) {
 		slug  string
 		stdin []byte
 	}{
+		{"new paste", "", []byte("<!doctype html><p>new</p>")},
 		{"paste update", extractSlug(pasteOut), []byte("<!doctype html><p>v2</p>")},
 		{"site deploy", "", arc},
 		{"site redeploy", extractSlug(siteOut), arc},
@@ -87,39 +88,35 @@ func TestUpload_StoreBusySaysTryAgain(t *testing.T) {
 	}
 }
 
-// A new paste that the blob store cannot admit is refused before any URL is
-// handed out, and a paste whose URL was handed out is written however busy the
-// store has become since.
-func TestUpload_NewPasteIsAdmittedBeforeItsURL(t *testing.T) {
-	blobs := newSlowBlobs()
+// A new paste whose bytes cannot be stored prints no URL, says nothing was
+// saved, exits nonzero and leaves no paste behind.
+func TestUpload_FailedWriteSavesNothing(t *testing.T) {
+	var fail atomic.Bool
 	s := startStack(t, withRawBlobs(func(raw storage.InnerBlobStore) storage.InnerBlobStore {
-		gate, err := storage.NewGatedBlobStore(blobs.wrap(raw), 64, 300*time.Millisecond)
-		if err != nil {
-			t.Fatal(err)
-		}
-		return gate
+		return failingBlobs{InnerBlobStore: raw, fail: &fail}
 	}))
-	t.Cleanup(blobs.release)
-	blobs.park.Store(true)
+	fail.Store(true)
 
-	// The first paste gets its URL; its write then holds the whole budget.
-	first := runOnce(s.keyed, "", strings.NewReader("<!doctype html><p>first</p>"))
-	if first.err != nil || first.exit != hostssh.ExitOK {
-		t.Fatalf("first paste: exit %d, %v (stderr %q)", first.exit, first.err, first.stderr)
+	stdout, stderr, exit := s.run("", []byte("<!doctype html><p>doomed</p>"))
+	if exit != hostssh.ExitErr || stdout != "" {
+		t.Fatalf("exit %d stdout %q, want %d and no URL", exit, stdout, hostssh.ExitErr)
 	}
-	waitFor(t, func() bool { return blobs.parked.Load() == 1 })
+	if want := "hostthis: could not store your upload, nothing was saved (ref "; !strings.HasPrefix(stderr, want) || strings.Contains(stderr, "bucket down") {
+		t.Fatalf("stderr = %q, want %q... without the internal error", stderr, want)
+	}
+	if list, _, _ := s.run("list", nil); strings.Contains(list, "http") {
+		t.Fatalf("list after the failed upload = %q, want no paste", list)
+	}
+}
 
-	second := runOnce(s.keyed, "", strings.NewReader("<!doctype html><p>second</p>"))
-	if second.exit != hostssh.ExitErr || second.stdout != "" {
-		t.Fatalf("second paste: exit %d stdout %q, want %d and no URL", second.exit, second.stdout, hostssh.ExitErr)
-	}
-	if want := "hostthis: busy storing other uploads; try again in a minute\n"; second.stderr != want {
-		t.Fatalf("stderr = %q, want %q", second.stderr, want)
-	}
+type failingBlobs struct {
+	storage.InnerBlobStore
+	fail *atomic.Bool
+}
 
-	blobs.release()
-	s.upload.WaitFinalize()
-	if code, body := getBody(t, strings.TrimSpace(first.stdout)); code != 200 || !strings.Contains(body, "first") {
-		t.Fatalf("first paste after the store freed: %d %q", code, body)
+func (b failingBlobs) Put(key string, r io.Reader, size int64) error {
+	if b.fail.Load() {
+		return errors.New("bucket down")
 	}
+	return b.InnerBlobStore.Put(key, r, size)
 }

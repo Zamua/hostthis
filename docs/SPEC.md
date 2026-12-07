@@ -592,106 +592,73 @@ With* options. Refusal behavior is pinned by
   storage backends → On-disk format" for the header and how a read treats
   an object without it.
 
-## Paste lifecycle status (async blob write)
+## Paste creation and status
 
-A paste has a **status**: `pending`, `ready`, or `failed`, and moves only from
-`pending` to one of the other two; a request for any other status is refused
-`invalid-status` (400) with the row unchanged. The status
-exists to hide the slow part of `Create` (the blob write to object
-storage, ~250 ms of a ~400 ms paste) behind a fast metadata-only
-acknowledgement, so the uploader gets a URL back as soon as the paste is
-durably reserved + named, not after the bytes finish landing in the
-object store.
+`Create` writes a paste's bytes to the object store first and commits its
+metadata second, so a paste exists only with its bytes: the uploader gets a URL
+only once both are durable, and a failure at either step reaches the uploader
+as an error with a nonzero exit.
 
-The bytes and the metadata are written in two steps, and the status models
-the window between them.
+A paste row carries a **status**. `Create` writes `ready`, and a row with no
+persisted status is read as `ready`. Rows written by earlier releases, which
+handed out the URL before the bytes landed, can also be:
 
-### The three states
+- **`pending`**: the bytes never arrived or the status was never flipped. A GET
+  serves a **loading page** that auto-refreshes. It counts against quota, and
+  nothing ages it out (see "Phantom entries are accepted, not repaired"): it
+  stays until its owner deletes it, which also deletes whatever part of its
+  prefix landed.
+- **`failed`**: the write failed. A GET serves a small **error page**, and the
+  paste charges no quota.
 
-- **`pending`**: the metadata is committed (slug claimed, quota checked,
-  paste row written) but the content has not finished landing in the
-  object store. A GET on a pending paste serves a lightweight
-  **loading page** that auto-refreshes (a `<meta http-equiv="refresh">`
-  ~1 s poll) until the paste resolves. A pending paste counts against
-  quota exactly like a ready one.
-- **`ready`**: the blob write succeeded and the background finalizer
-  flipped the paste `pending -> ready`. A GET serves the content. This is
-  the terminal success state.
-- **`failed`**: the background blob write failed. A GET serves a small
-  **error page**. The transition releases the paste's quota charge.
+A status moves only from `pending` to `ready` or `failed`; a request for any
+other status is refused `invalid-status` (400) with the row unchanged.
 
-A row with no persisted status is read as **`ready`**.
+### Create
 
-### Create: the synchronous half
+Before returning the URL, `Create`:
 
-`Create` does, synchronously, before returning the URL:
+1. streams and compresses the body into a spill file on local disk,
+2. detects the content kind,
+3. mints the upload id and writes the spill file to `uploads/<upload-id>/0`,
+   through the store's admission queue and its resends (see "Worker upload
+   admission"),
+4. **checks quota and writes the authoritative paste row with
+   `status=ready`**, whose manifest names that object.
 
-1. stream + compress into a spill file on local disk,
-2. detect the content kind,
-3. wait for the object store to admit the write (see "Worker upload
-   admission"); a store too busy to take it refuses the upload here,
-4. mint the upload id, then **check quota + write the authoritative paste
-   row with `status=pending`**, whose manifest already names the object key
-   `uploads/<upload-id>/0`,
-5. return the URL.
+A failed write (a new paste's or an update's) publishes nothing and charges nothing: what it staged is
+deleted, and the uploader sees `could not store your upload, nothing was saved
+(ref <id>); try again shortly`, or the busy or pod message when that is the
+cause (exit 1). Quota is enforced inside the serialized metadata commit, so an
+over-quota upload is refused there and its object deleted. A commit whose
+outcome is unknown (a lost answer) keeps the object, since the create may still
+complete.
 
-Quota is enforced here, inside the serialized metadata commit, so an
-over-quota upload is rejected before any URL is handed out.
-
-Step 4 is ONE request from `hostthisd` to the Worker, its publish route (see
+Step 4 is one request from `hostthisd` to the Worker, its publish route (see
 "The publish route"), which runs the reservation, the row write and the
-confirmation against the cells itself. Apart from the Sybil gate's admission
-of the session (see "Sybil rate limit"), it is the only Worker request a
-plain upload waits on. The upload id is minted for no pod link, and the
-commit checks that against the owner's link: when the owner has linked a pod
-(see "Pod storage") the commit refuses, writing nothing and naming the link,
-and the create mints the id for that link and sends the publish again. A
-collision on the random slug is likewise answered by the commit and retried
-under a fresh slug. The answer carries the owner's charged total after the
-create, which is what the quota warning (see "Per-identity quota") reads, so a
-create that leaves the quota below the warning line makes no further request.
+confirmation against the cells itself. With the Sybil gate's admission of the
+session (see "Sybil rate limit") and the write in step 3, a plain upload makes
+three Worker requests. The upload id is minted for no pod link, and the commit
+checks that against the owner's link: when the owner has linked a pod (see
+"Pod storage") the commit refuses, writing nothing and naming the link, and the
+create deletes the first object, writes the bytes again under an id for that
+link and sends the publish again. A collision on the random slug is likewise
+answered by the commit and retried under a fresh slug, over the same object.
+The answer carries the owner's charged total after the create, which is what
+the quota warning (see "Per-identity quota") reads, so a create that leaves the
+quota below the warning line makes no further request.
+
+**Longest wait.** The client waits for the write: at most the admission wait
+(30 s) plus the write's deadline (a minute plus its size at 256 KiB/s, so 100 s
+at the 10 MiB cap), the resends and their pauses included. A pod owner's create
+writes twice. Both stay under the 5 minute SSH idle timeout (see "Connection
+limits").
 
 Over SSH, the end of the body is confirmed before step 2: a channel reads as
 ended both when the client closes its input and when the whole connection
 drops, so at that point the server asks the client for one round trip. A
 client that closed its input is still connected and answers; a dropped
 connection fails the upload, and nothing it sent is saved.
-
-### Finalize: the asynchronous half
-
-After `Create` returns the URL, a background goroutine (owned by the
-upload service) runs the finalizer:
-
-1. stream the spill file to `uploads/<upload-id>/0`, resending a transient
-   refusal (see "Worker upload admission"),
-2. on success: flip the paste `pending -> ready`; when the paste is gone
-   (deleted meanwhile, or its slug re-minted under another generation), delete
-   `uploads/<upload-id>/` instead,
-3. on failure: flip the paste `pending -> failed`, then delete
-   `uploads/<upload-id>/`.
-
-The transitions are guarded: the finalizer only advances a paste that is
-still `pending`, so a late finalize against a row already moved off
-`pending` is a no-op rather than a resurrection. Graceful shutdown waits
-for in-flight finalizers.
-
-### Durability trade (read this)
-
-Between the metadata commit and the blob write, the compressed bytes exist
-only in the handling pod's spill file. **If the process dies in that
-window, those bytes are lost**: the metadata says `pending` and no bytes
-will arrive.
-
-- The window is the blob-write latency, not the whole request.
-- A paste stuck `pending` STAYS pending: nothing ages it out (see
-  "Phantom entries are accepted, not repaired"). It keeps its charged
-  bytes and shows a loading screen until its owner deletes it, which also
-  deletes whatever part of its prefix landed.
-- Once the bytes are written, a failed flip to `ready` is retried three
-  times over about 20 seconds before it is logged and left `pending`.
-- A `ready` paste is fully durable: bytes in the object store, metadata
-  committed. Only bytes the uploader has not yet been told are permanent
-  are at risk.
 
 ## Static site archives
 
@@ -3524,10 +3491,7 @@ uploads arrive at once:
 - **Bounded wait.** A write still waiting after the wait limit (default 30s,
   `HOSTTHIS_WORKER_PUT_WAIT`) fails with the busy error and writes nothing. The
   SSH user sees `hostthis: busy storing other uploads; try again in a minute`
-  (exit 1). A new paste asks for its write's admission before its row is
-  committed and keeps it until the background write ends (see "Paste lifecycle
-  status"), so it gets the same busy error, with no URL handed out, and a
-  paste that did get its URL never waits in this queue.
+  (exit 1).
 - **A stalled write gives its budget back.** A write whose body the store
   stops reading for a minute ends with an error, like any failed write, so a
   stuck store cannot hold budget forever; once the whole body is sent, the
@@ -3535,10 +3499,9 @@ uploads arrive at once:
   deadline for the whole exchange: a minute plus its size at 256 KiB/s, so a
   store that reads a trickle at a time or never finishes its answer ends too.
   A failed write releases its admission and deletes what its upload staged.
-- **A client that leaves cancels its synchronous writes.** A paste update or
-  a site deploy writes on the SSH session's context, so a disconnect ends the
-  write in flight. A new paste's write runs after its URL is handed out and
-  is not tied to the session.
+- **A client that leaves cancels its writes.** A new paste, a paste update and
+  a site deploy write on the SSH session's context, so a disconnect ends the
+  write in flight.
 - **A transient refusal is resent.** A write the Worker answers 500, 503 or
   504 is sent again from its spill file after 1 s, then after 4 s, inside the
   same admission and deadline; each resend is logged (`blob worker: put
@@ -3603,11 +3566,8 @@ the encoders that produce them.
   Nothing is read or saved. A client that disconnects while waiting leaves the
   queue.
 - **Held for the whole upload.** An admitted upload keeps its slot until the
-  command finishes, including the synchronous blob writes of an update or site
-  deploy, and releases it on every exit: success, error, or client
-  disconnect. A new single-file paste keeps it while its body is read and
-  encoded; the background write that follows (see "Paste lifecycle status")
-  runs outside the slot.
+  command finishes, its blob writes included, and releases it on every exit:
+  success, error, or client disconnect.
 
 The settings are validated at startup: a limit below 1, a per-key limit
 outside 1 to the limit, a wait that is not a positive duration, or an
@@ -3770,7 +3730,7 @@ already used, or whose secret is wrong fails without contacting the pod.
 
 **Where an object goes.** An upload made while its key has a link mints an
 upload id of the form `pod_<link-id>_<random>` (a new paste confirms the link
-inside its own commit, see "Create: the synchronous half"), so its keys stay
+inside its own commit, see "Create"), so its keys stay
 `uploads/<upload-id>/<n>` (see "Object keys") and every prefix, receipt and
 reuse rule is unchanged. The Worker's payload store sends a key whose upload
 id names a link to `<storage>hostthis/uploads/<upload-id>/<n>` in that link's
@@ -3807,12 +3767,11 @@ not bytes.
 
 **Failure.** A pod that refuses a request (401, 403), is unreachable, or
 answers 5xx makes the Worker answer 502 with a body naming the pod's
-answer. On a site deploy or a paste update that is a definitive failure:
-nothing is published, the upload's prefix is deleted as for any refused
-upload, and `hostthisd` prints `your pod refused the write (<status>); check
-that its hostthis/ folder is still shared with hostthis, or run pod link again`
-and exits 1. A new paste's bytes are written after its URL is printed (see
-"Paste lifecycle status"), so there it marks the paste failed. On a read it
+answer. On a new paste, a site deploy or a paste update that is a definitive
+failure: nothing is published, the upload's prefix is deleted as for any
+refused upload, and `hostthisd` prints `your pod refused the write (<status>);
+check that its hostthis/ folder is still shared with hostthis, or run pod link
+again` and exits 1. On a read it
 is a 503 with the body `this paste's storage is offline right now`,
 `Cache-Control: no-store` and `Retry-After: 300`, from both read servers: the
 bytes are the owner's and come back with their pod, so a reader is told to
@@ -5974,11 +5933,10 @@ connection. Session drain covers command handlers, not just sockets: a handler
 whose connection was force-closed or lost may still be inside metadata work, so
 both graceful shutdown and force close return only after every admitted handler
 has finished. A handshake accepted before shutdown that completes afterward is
-refused before its command dispatches. Upload finalizers are waited only after
-SSH can no longer start one. CDN purges still queued are sent last, since
+refused before its command dispatches. CDN purges still queued are sent last, since
 the drain before them can still queue some. The whole sequence has a
 35-second hard bound. Work still blocked at that point is left to the
-documented pending-state and startup recovery protocols (a purge still queued
+documented startup recovery protocols (a purge still queued
 is dropped, bounded by the edge TTL). The 20-second and 35-second limits are
 product constants, not operator knobs.
 

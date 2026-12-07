@@ -64,6 +64,10 @@ func (s *Server) emitServiceErr(sess gossh.Session, err error) {
 		var slow *SlowUploadError
 		errors.As(err, &slow)
 		_, _ = fmt.Fprintln(sess.Stderr(), "hostthis: "+slow.Error())
+	case errors.Is(err, service.ErrBlobWrite):
+		ref := errorRef()
+		s.Logger.Error("ssh: upload not stored", "ref", ref, "err", err)
+		_, _ = fmt.Fprintf(sess.Stderr(), "hostthis: could not store your upload, nothing was saved (ref %s); try again shortly\n", ref)
 	case isUserError(err):
 		_, _ = fmt.Fprintln(sess.Stderr(), "hostthis: "+err.Error())
 	default:

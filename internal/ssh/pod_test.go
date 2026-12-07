@@ -90,7 +90,6 @@ func startPodStack(t *testing.T, acp, register bool, storages ...string) *podSta
 	repo := worker.NewPasteRepo(rt.URL, client)
 	pods := service.NewPods(repo)
 	upload := service.NewUpload(repo, blobUnit)
-	t.Cleanup(upload.WaitFinalize)
 	manage := service.NewManage(repo, blobUnit)
 	manage.UploadIDs = pods.UploadID
 	deploy := service.NewDeploySite(repo, blobUnit)
@@ -285,7 +284,6 @@ func TestPodStorageEndToEnd(t *testing.T) {
 				t.Fatalf("paste before link: %d %s", code, stderr)
 			}
 			beforeURL := strings.TrimSpace(out)
-			s.upload.WaitFinalize()
 			s.link(t)
 			if st, body := httpBody(t, beforeURL+"?raw"); st != 200 || body != "# before the link\n" {
 				t.Fatalf("pre-link paste after link: %d %q", st, body)
@@ -308,7 +306,6 @@ func TestPodStorageEndToEnd(t *testing.T) {
 				t.Fatalf("paste: %d %s", code, stderr)
 			}
 			pasteURL := strings.TrimSpace(out)
-			s.upload.WaitFinalize()
 			if st, body := httpBody(t, pasteURL+"?raw"); st != 200 || body != "# hello pod\n" {
 				t.Fatalf("paste read: %d %q", st, body)
 			}
@@ -358,7 +355,6 @@ func TestPodStorageEndToEnd(t *testing.T) {
 			if out, _, code = s.run("", []byte("# bucket\n")); code != 0 {
 				t.Fatal("paste after unlink failed")
 			}
-			s.upload.WaitFinalize()
 			if st, body := httpBody(t, strings.TrimSpace(out)+"?raw"); st != 200 || body != "# bucket\n" {
 				t.Fatalf("bucket paste read: %d %q", st, body)
 			}
@@ -409,7 +405,6 @@ func TestPodLinkPicksStorage(t *testing.T) {
 	if code != 0 {
 		t.Fatalf("paste: %d %s", code, stderr)
 	}
-	s.upload.WaitFinalize()
 	if st, body := httpBody(t, strings.TrimSpace(out)+"?raw"); st != 200 || body != "# in work\n" {
 		t.Fatalf("paste read: %d %q", st, body)
 	}

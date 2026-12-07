@@ -54,7 +54,6 @@ func TestPodSwappedBytesAreNotServed(t *testing.T) {
 	if code != 0 {
 		t.Fatalf("paste: %d %s", code, stderr)
 	}
-	s.upload.WaitFinalize()
 	doc := strings.TrimSpace(out) + "?raw"
 	// Control: rewriting the same bytes still serves.
 	s.pod.swap(t, "# reviewed\n", "# reviewed\n")

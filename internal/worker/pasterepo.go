@@ -224,8 +224,8 @@ func (r *PasteRepo) Get(slug domain.Slug) (domain.Paste, error) {
 }
 
 // MarkReady advances a still-pending paste. An already-settled paste is a
-// no-op: a late finalizer racing the reconciler is normal. A paste that is
-// gone, absent or re-minted under another generation, is domain.ErrNotFound.
+// no-op, and one that is gone, absent or re-minted under another generation, is
+// domain.ErrNotFound.
 func (r *PasteRepo) MarkReady(paste domain.Paste) error {
 	var res struct {
 		Reason string `json:"reason"`

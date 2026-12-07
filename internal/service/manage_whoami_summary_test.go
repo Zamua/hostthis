@@ -31,7 +31,6 @@ func TestWhoami_ReportsTheQuotaFigure(t *testing.T) {
 	if _, err := upload.Create(context.Background(), strings.NewReader("# a paste\n\nbody\n"), owner, "", ""); err != nil {
 		t.Fatalf("create: %v", err)
 	}
-	upload.WaitFinalize()
 	pasted, err := manage.Whoami(owner, "")
 	if err != nil {
 		t.Fatalf("whoami: %v", err)

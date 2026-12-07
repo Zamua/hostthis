@@ -102,9 +102,8 @@ export class Server {
     }
   }
 
-  // waitReady blocks until the paste serves its own content rather than the
-  // pending page. Header assertions need it; a browser rides the pending page's
-  // meta refresh. Retry-After is set by the pending page alone.
+  // waitReady blocks until the paste serves its own content. A paste is stored
+  // before its URL is printed, so this only rides out a slow first read.
   async waitReady(p: Paste, timeoutMs = 20_000) {
     const deadline = Date.now() + timeoutMs;
     while (Date.now() < deadline) {

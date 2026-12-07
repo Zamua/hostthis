@@ -296,14 +296,9 @@ func TestWorkerBlob_StalledWriteEndsAtItsDeadlineAndFreesItsAdmission(t *testing
 	}
 	blobs := storage.NewCompressedBlobStore(gate)
 
-	ctx, release, err := blobs.AdmitWrite(context.Background(), size)
-	if err != nil {
-		t.Fatalf("first admission: %v", err)
-	}
 	done := make(chan error, 1)
 	go func() {
-		defer release()
-		done <- blobs.StagePrecompressed(ctx, "uploads/x/0", io.LimitReader(zeros{}, size), size)
+		done <- blobs.StagePrecompressed(context.Background(), "uploads/x/0", io.LimitReader(zeros{}, size), size)
 	}()
 	select {
 	case err := <-done:
@@ -314,11 +309,11 @@ func TestWorkerBlob_StalledWriteEndsAtItsDeadlineAndFreesItsAdmission(t *testing
 		t.Fatal("put still running long after its deadline")
 	}
 
-	_, release, err = blobs.AdmitWrite(context.Background(), size)
-	if err != nil {
-		t.Fatalf("admission after the stalled write ended: %v", err)
+	// A write that finds the budget held fails busy instead of timing out.
+	err = blobs.StagePrecompressed(context.Background(), "uploads/x/1", io.LimitReader(zeros{}, size), size)
+	if errors.Is(err, domain.ErrStoreBusy) {
+		t.Fatalf("write after the stalled one ended: %v", err)
 	}
-	release()
 }
 
 // A write ends when its caller's context does, with no deadline of its own.

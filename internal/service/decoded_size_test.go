@@ -18,7 +18,6 @@ func TestUpload_StoredDocumentRecordsDecodedSize(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	u.WaitFinalize()
 	assertRootDecodedSize(t, repo.Get, res.Paste.Slug, len(body))
 
 	updated := "<!doctype html><p>v2</p>"

@@ -20,9 +20,8 @@ func shutdownDaemon(
 	sshGrace time.Duration,
 	public, metrics shutdowner,
 	ssh sshShutdowner,
-	waitFinalize func(),
 ) error {
-	results := make(chan error, 3)
+	results := make(chan error, 2)
 	var result error
 	for _, drain := range []shutdowner{public, metrics} {
 		go func() { results <- drain.Shutdown(ctx) }()
@@ -52,12 +51,7 @@ func shutdownDaemon(
 		return ctx.Err()
 	}
 
-	go func() {
-		waitFinalize()
-		results <- nil
-	}()
-
-	for range 3 {
+	for range 2 {
 		select {
 		case err := <-results:
 			if err != nil && !errors.Is(err, context.Canceled) && !errors.Is(err, context.DeadlineExceeded) {

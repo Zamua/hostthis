@@ -91,7 +91,7 @@ func TestShutdownDrainsConcurrently(t *testing.T) {
 	defer cancel()
 	done := make(chan error, 1)
 	go func() {
-		done <- shutdownDaemon(ctx, 500*time.Millisecond, public, metrics, ssh, func() {})
+		done <- shutdownDaemon(ctx, 500*time.Millisecond, public, metrics, ssh)
 	}()
 
 	awaitSignal(t, "public HTTP drain", public.entered)
@@ -103,76 +103,36 @@ func TestShutdownDrainsConcurrently(t *testing.T) {
 	}
 }
 
-func TestShutdownWaitsForSSHThenFinalizers(t *testing.T) {
-	sshRelease := make(chan struct{})
-	finalRelease := make(chan struct{})
-	finalStarted := make(chan struct{})
-	ssh := newTestSSH(sshRelease, closedSignal())
-	ctx, cancel := context.WithTimeout(context.Background(), time.Second)
-	defer cancel()
-	done := make(chan error, 1)
-	go func() {
-		done <- shutdownDaemon(ctx, 500*time.Millisecond, immediate(), immediate(), ssh, func() {
-			close(finalStarted)
-			<-finalRelease
-		})
-	}()
-
-	awaitSignal(t, "SSH drain", ssh.shutdownEntered)
-	select {
-	case <-finalStarted:
-		t.Fatal("finalizers started while SSH could still create one")
-	default:
-	}
-	close(sshRelease)
-	awaitSignal(t, "finalizers", finalStarted)
-	close(finalRelease)
-	if err := <-done; err != nil {
-		t.Fatalf("shutdown: %v", err)
-	}
-	select {
-	case <-ssh.closeEntered:
-		t.Fatal("graceful SSH shutdown called force close")
-	default:
-	}
-}
-
-func TestShutdownForceClosesSSHBeforeWaitingFinalizers(t *testing.T) {
+func TestShutdownForceClosesAnSSHThatDoesNotDrain(t *testing.T) {
 	closeRelease := make(chan struct{})
-	finalStarted := make(chan struct{})
 	ssh := newTestSSH(make(chan struct{}), closeRelease)
 	ctx, cancel := context.WithTimeout(context.Background(), time.Second)
 	defer cancel()
 	done := make(chan error, 1)
 	go func() {
-		done <- shutdownDaemon(ctx, 20*time.Millisecond, immediate(), immediate(),
-			ssh,
-			func() { close(finalStarted) })
+		done <- shutdownDaemon(ctx, 20*time.Millisecond, immediate(), immediate(), ssh)
 	}()
 
 	awaitSignal(t, "SSH force close", ssh.closeEntered)
 	select {
-	case <-finalStarted:
-		t.Fatal("finalizers started before force close returned")
+	case err := <-done:
+		t.Fatalf("shutdown returned %v before force close did", err)
 	default:
 	}
 	close(closeRelease)
-	awaitSignal(t, "finalizers", finalStarted)
 	if err := <-done; err != nil {
 		t.Fatalf("shutdown: %v", err)
 	}
 }
 
 func TestShutdownReturnsAtHardDeadline(t *testing.T) {
-	finalRelease := make(chan struct{})
-	ssh := newTestSSH(closedSignal(), closedSignal())
+	release := make(chan struct{})
+	defer close(release)
+	hung := &testDrain{entered: make(chan struct{}), release: release}
 	ctx, cancel := context.WithTimeout(context.Background(), 25*time.Millisecond)
 	defer cancel()
 	started := time.Now()
-	err := shutdownDaemon(ctx, time.Second, immediate(), immediate(),
-		ssh,
-		func() { <-finalRelease })
-	close(finalRelease)
+	err := shutdownDaemon(ctx, time.Second, hung, immediate(), newTestSSH(closedSignal(), closedSignal()))
 	if !errors.Is(err, context.DeadlineExceeded) {
 		t.Fatalf("shutdown error = %v, want deadline", err)
 	}
@@ -196,16 +156,12 @@ func TestShutdownReportsEveryFailure(t *testing.T) {
 	sshErr, closeErr, httpErr := errors.New("ssh drain"), errors.New("ssh close"), errors.New("http drain")
 	ctx, cancel := context.WithTimeout(context.Background(), time.Second)
 	defer cancel()
-	finalized := false
 	err := shutdownDaemon(ctx, time.Second, failedDrain{httpErr}, immediate(),
-		brokenSSH{sshErr, closeErr}, func() { finalized = true })
+		brokenSSH{sshErr, closeErr})
 	for _, want := range []error{sshErr, closeErr, httpErr} {
 		if !errors.Is(err, want) {
 			t.Errorf("shutdown error = %v, missing %v", err, want)
 		}
-	}
-	if !finalized {
-		t.Error("finalizers were skipped after a failed SSH drain")
 	}
 }
 
@@ -221,7 +177,7 @@ func TestShutdownAbandonsAHungSSH(t *testing.T) {
 			ctx, cancel := context.WithTimeout(context.Background(), 25*time.Millisecond)
 			defer cancel()
 			done := make(chan error, 1)
-			go func() { done <- shutdownDaemon(ctx, time.Second, immediate(), immediate(), ssh, func() {}) }()
+			go func() { done <- shutdownDaemon(ctx, time.Second, immediate(), immediate(), ssh) }()
 			select {
 			case err := <-done:
 				if !errors.Is(err, context.DeadlineExceeded) {

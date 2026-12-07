@@ -255,7 +255,6 @@ func TestServerForceCloseWaitsForActiveUploadHandler(t *testing.T) {
 	case <-time.After(time.Second):
 		t.Fatal("force close did not wait for handler completion")
 	}
-	upload.WaitFinalize()
 	select {
 	case err := <-serveDone:
 		if err != nil {

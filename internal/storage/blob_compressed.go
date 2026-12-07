@@ -82,24 +82,6 @@ func (c *CompressedBlobStore) StagePrecompressed(ctx context.Context, key string
 	return putContext(ctx, c.Inner, key, r, size)
 }
 
-// AdmitWrite takes the store's admission for a later StagePrecompressed of
-// size bytes, failing with domain.ErrStoreBusy when the store stays too busy.
-// The returned context must be the one passed to that StagePrecompressed, and
-// release called once the write has ended. A store with no admission control
-// admits at once.
-func (c *CompressedBlobStore) AdmitWrite(ctx context.Context, size int64) (context.Context, func(), error) {
-	if inner, ok := c.Inner.(admittingStore); ok {
-		return inner.Admit(ctx, size)
-	}
-	return ctx, func() {}, nil
-}
-
-// admittingStore is an inner store that queues its writes.
-type admittingStore interface {
-	Admit(ctx context.Context, size int64) (context.Context, func(), error)
-	contextPutter
-}
-
 // contextPutter is an inner store whose writes end when their context does.
 type contextPutter interface {
 	PutContext(ctx context.Context, key string, r io.Reader, size int64) error

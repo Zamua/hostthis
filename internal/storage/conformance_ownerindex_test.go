@@ -23,6 +23,7 @@ import (
 type ownerIndexRepo interface {
 	InsertWithQuotaCheck(ctx context.Context, p domain.Paste, userCap int64, now time.Time) error
 	Get(domain.Slug) (domain.Paste, error)
+	MarkReady(domain.Paste) error
 	MarkFailed(domain.Paste) error
 	ListByOwner(owner string) ([]domain.Paste, error)
 	OwnerSummary(owner string, now time.Time) (domain.OwnerSummary, error)

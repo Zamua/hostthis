@@ -196,13 +196,8 @@ func (m *Manage) Update(ctx context.Context, slug domain.Slug, owner domain.Owne
 	}
 	now := m.Now().UTC()
 	key := domain.UploadObjectKey(uploadID, 0)
-	if err := m.Blob.StagePrecompressed(ctx, key, staged.File, staged.encodedSize()); err != nil {
-		// A failed put can still leave a partial object, and no metadata names it.
-		discardUpload(m.Blob, m.Logger, uploadID)
-		if class, terr := classifyCommitErr(err); class != commitOther {
-			return UpdateResult{}, terr
-		}
-		return UpdateResult{}, fmt.Errorf("blob write: %w", err)
+	if err := writeUpload(ctx, m.Blob, m.Logger, uploadID, staged); err != nil {
+		return UpdateResult{}, err
 	}
 	res, err := m.Repo.AppendVersionWithQuotaCheck(
 		context.Background(), slug, existing.Generation, kind, uploadID, documentManifest(key, kind, staged),

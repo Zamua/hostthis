@@ -102,7 +102,7 @@ func main() {
 	// tier's CAS layer. A repo decorator, so the upload service stays unaware.
 	createGate := service.NewCreateAdmission(cfg.createAdmissionWidth)
 	uploadSvc := service.NewUpload(service.GateCreates(pasteRepo, createGate), blobUnit)
-	uploadSvc.Logger = logger // record background blob-finalize outcomes
+	uploadSvc.Logger = logger
 	manageSvc := service.NewManage(pasteRepo, blobUnit)
 	manageSvc.Logger = logger
 
@@ -295,7 +295,6 @@ func main() {
 		httpSrv,
 		metricsSrv,
 		sshServer,
-		uploadSvc.WaitFinalize,
 	); err != nil {
 		logger.Error("shutdown", "err", err)
 	}
