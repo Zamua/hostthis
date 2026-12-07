@@ -247,14 +247,17 @@ in the fragment, so a filtered, time-boxed view is a link. A paste
 service has no place to save a search, and it does not need one: the link
 carries the data and the view together.
 
-Uploads of unsupported types are **rejected** with a clear error pointing
-at what we accept:
+Uploads of unsupported types are **rejected** with one line (wrapped here)
+that names the cause and what we accept, exit 1:
 
 ```
 $ cat photo.jpg | ssh hostthis.dev
-error: hostthis only accepts content it can render
-       (html, markdown, diff, mermaid, pdf, csv, json, flamegraph, log, text)
+hostthis: unsupported content: the input is binary (accepted: html, markdown,
+  diff, mermaid, csv, json, flamegraph, log, text, pdf, or a .tar.gz site)
 ```
+
+A `--type` value the service does not know is a different mistake: a usage
+error (exit 2) that lists the values, reported before any input is read.
 
 This is deliberate scope. The inclusion test is not "can we store it" -
 storage is format-blind and always has been - but:
