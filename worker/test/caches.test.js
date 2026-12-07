@@ -650,10 +650,10 @@ test("a missing path's 404 is stored no longer than a shorter TTL", async () => 
 
 test("a cache that applies a conditional or a range to a stored 404 is asked again without it", async () => {
   const stored = { "Cache-Control": "public, max-age=60", "X-Hostthis-Miss": "" };
-  const asked = [];
+  const asked = new Map();
   const cache = {
     async match(request) {
-      asked.push([...request.headers.keys()]);
+      asked.set(request.url, [...asked.get(request.url) ?? [], [...request.headers.keys()]]);
       const status = request.headers.has("range") ? 206 : 404;
       return new Response("gone\n", { status, headers: stored });
     },
@@ -665,7 +665,7 @@ test("a cache that applies a conditional or a range to a stored 404 is asked aga
   assert.equal(res.status, 404);
   assert.equal(res.headers.get("Cache-Control"), null);
   assert.equal(res.headers.get("X-Hostthis-Miss"), null);
-  assert.deepEqual(asked, [["range"], []]);
+  assert.deepEqual([...asked.values()], [[["range"], []], [["range"], []]]);
 });
 
 test("a quarantined slug's 404 is stored for the TTL, and the purge of a release serves the paste again", async () => {

@@ -247,10 +247,16 @@ export function withEdgeCache(read, { cache, ttl, build, maxBytes = EDGE_CACHE_M
       }
       return found;
     };
-    let hit = await find(key);
-    if (!hit && target.path !== "/") {
-      hit = await find(rootOnlyKey(target, build));
+    // Both at once, so a directory's miss waits for no second lookup. A slug
+    // is one kind, so only a lost purge leaves both, and the path's own wins.
+    const [own, shared] = await Promise.all([
+      find(key),
+      target.path === "/" ? undefined : find(rootOnlyKey(target, build)),
+    ]);
+    if (own) {
+      shared?.body?.cancel().catch(() => {});
     }
+    const hit = own ?? shared;
     if (hit) {
       return forBrowser(hit, method);
     }
