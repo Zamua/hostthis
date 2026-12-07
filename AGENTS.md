@@ -199,7 +199,8 @@ make run           # run locally, no container; ssh :2222, landing at :8080,
                    # localhost:8787 (state in ./data/worker)
 
 make docker-build  # build the container image
-make docker-up     # docker compose up; same ports; data persists in ./data
+make docker-up     # compose stack: ssh :12222, apex :18080, pastes :8787; data in ./data
+make docker-smoke  # every ssh verb against it (CI runs both)
 make docker-down   # tear down
 ```
 
