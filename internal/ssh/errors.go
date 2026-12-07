@@ -27,57 +27,69 @@ func emitUsageErr(sess gossh.Session, err error) {
 }
 
 func (s *Server) emitServiceErr(sess gossh.Session, err error) {
+	line := userLine(err)
 	switch {
-	case errors.Is(err, service.ErrNotFound):
-		_, _ = fmt.Fprintln(sess.Stderr(), "hostthis: not found")
-	case errors.Is(err, service.ErrContentRefused):
-		_, _ = fmt.Fprintln(sess.Stderr(), "hostthis: "+err.Error())
-	case errors.Is(err, service.ErrScreenUnavailable):
-		_, _ = fmt.Fprintln(sess.Stderr(), "hostthis: content screening is unavailable; try again in a few minutes")
-	case errors.Is(err, service.ErrQuarantined):
-		_, _ = fmt.Fprintln(sess.Stderr(), "hostthis: this paste is quarantined by the operator")
-	case errors.Is(err, service.ErrInvalidName):
-		_, _ = fmt.Fprintln(sess.Stderr(), "hostthis: name must be 1–60 printable chars, no newlines")
-	case errors.Is(err, domain.ErrUnsupportedKind):
-		msg := domain.ErrUnsupportedKind
-		if cause, ok := errors.AsType[*domain.UnsupportedError](err); ok {
-			msg = cause
-		}
-		_, _ = fmt.Fprintln(sess.Stderr(), "hostthis: "+msg.Error())
-	case errors.Is(err, domain.ErrUnsafeArchive):
-		_, _ = fmt.Fprintln(sess.Stderr(), "hostthis: "+domain.ErrUnsafeArchive.Error())
-	case errors.Is(err, domain.ErrTooManyFiles):
-		_, _ = fmt.Fprintln(sess.Stderr(), "hostthis: "+domain.ErrTooManyFiles.Error())
-	case errors.Is(err, domain.ErrBaseMoved):
-		_, _ = fmt.Fprintln(sess.Stderr(), "hostthis: "+domain.ErrBaseMoved.Error())
-	case errors.Is(err, domain.ErrBusy):
-		_, _ = fmt.Fprintln(sess.Stderr(), "hostthis: another change to this paste is still settling; retry shortly")
-	case errors.Is(err, domain.ErrStoreBusy):
-		_, _ = fmt.Fprintln(sess.Stderr(), "hostthis: busy storing other uploads; try again in a minute")
-	case errors.Is(err, domain.ErrPodsUnavailable):
-		_, _ = fmt.Fprintln(sess.Stderr(), "hostthis: "+domain.ErrPodsUnavailable.Error())
-	case errors.As(err, new(*domain.PodRefusedError)):
-		var refused *domain.PodRefusedError
-		errors.As(err, &refused)
-		_, _ = fmt.Fprintln(sess.Stderr(), "hostthis: "+refused.Error())
-	case errors.As(err, new(*SlowUploadError)):
-		var slow *SlowUploadError
-		errors.As(err, &slow)
-		_, _ = fmt.Fprintln(sess.Stderr(), "hostthis: "+slow.Error())
-	case errors.Is(err, service.ErrBlobWrite):
+	case line == "" && errors.Is(err, service.ErrBlobWrite):
 		ref := errorRef()
 		s.Logger.Error("ssh: upload not stored", "ref", ref, "err", err)
-		_, _ = fmt.Fprintf(sess.Stderr(), "hostthis: could not store your upload, nothing was saved (ref %s); try again shortly\n", ref)
-	case isUserError(err):
-		_, _ = fmt.Fprintln(sess.Stderr(), "hostthis: "+err.Error())
-	default:
+		line = fmt.Sprintf("could not store your upload, nothing was saved (ref %s); try again shortly", ref)
+	case line == "":
 		// An internal failure's text can name internal endpoints, so it goes to
 		// the log under a short reference the user can quote instead.
 		ref := errorRef()
 		s.Logger.Error("ssh: internal error", "ref", ref, "err", err)
-		_, _ = fmt.Fprintf(sess.Stderr(), "hostthis: internal error (ref %s); try again shortly\n", ref)
+		line = fmt.Sprintf("internal error (ref %s); try again shortly", ref)
 	}
+	_, _ = fmt.Fprintln(sess.Stderr(), "hostthis: "+line)
 	_ = sess.Exit(exitForServiceErr(err))
+}
+
+// userLine is what the person at the terminal reads for err, or "" when err is
+// internal and its text is only logged.
+func userLine(err error) string {
+	var (
+		unsupported *domain.UnsupportedError
+		refused     *domain.PodRefusedError
+		slow        *SlowUploadError
+	)
+	switch {
+	case errors.Is(err, service.ErrNotFound):
+		return "not found"
+	case errors.Is(err, service.ErrContentRefused):
+		return err.Error()
+	case errors.Is(err, service.ErrScreenUnavailable):
+		return "content screening is unavailable; try again in a few minutes"
+	case errors.Is(err, service.ErrQuarantined):
+		return "this paste is quarantined by the operator"
+	case errors.Is(err, service.ErrInvalidName):
+		return "name must be 1–60 printable chars, no newlines"
+	case errors.Is(err, domain.ErrUnsupportedKind):
+		if errors.As(err, &unsupported) {
+			return unsupported.Error()
+		}
+		return domain.ErrUnsupportedKind.Error()
+	case errors.Is(err, domain.ErrUnsafeArchive):
+		return domain.ErrUnsafeArchive.Error()
+	case errors.Is(err, domain.ErrTooManyFiles):
+		return domain.ErrTooManyFiles.Error()
+	case errors.Is(err, domain.ErrBaseMoved):
+		return domain.ErrBaseMoved.Error()
+	case errors.Is(err, domain.ErrBusy):
+		return "another change to this paste is still settling; retry shortly"
+	case errors.Is(err, domain.ErrStoreBusy):
+		return "busy storing other uploads; try again in a minute"
+	case errors.Is(err, domain.ErrPodsUnavailable):
+		return domain.ErrPodsUnavailable.Error()
+	case errors.As(err, &refused):
+		return refused.Error()
+	case errors.As(err, &slow):
+		return slow.Error()
+	case errors.Is(err, service.ErrBlobWrite):
+		return ""
+	case isUserError(err):
+		return err.Error()
+	}
+	return ""
 }
 
 // userErrors are the service and domain errors whose text is written for the

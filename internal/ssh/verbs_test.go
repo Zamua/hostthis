@@ -1,6 +1,8 @@
 package ssh_test
 
 import (
+	"github.com/Zamua/hostthis/internal/service"
+	hostssh "github.com/Zamua/hostthis/internal/ssh"
 	"io"
 	"net/http"
 	"strings"
@@ -83,7 +85,7 @@ func TestVerbUpdate_RejectedNameIsNotReportedAsSuccess(t *testing.T) {
 	if exit == 0 {
 		t.Fatalf("update with a rejected label should exit non-zero, got 0 (stdout=%q stderr=%q)", outUpd, stderr)
 	}
-	if !strings.Contains(stderr, "name must be") {
+	if !strings.Contains(stderr, hostssh.UserLine(service.ErrInvalidName)) {
 		t.Fatalf("expected the invalid-name message, got %q", stderr)
 	}
 	if strings.Contains(stderr, "saved") {

@@ -7,6 +7,8 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/Zamua/hostthis/internal/service"
+	hostssh "github.com/Zamua/hostthis/internal/ssh"
 	xssh "golang.org/x/crypto/ssh"
 )
 
@@ -100,7 +102,7 @@ func TestRooms_OwnerListsAndDeletes(t *testing.T) {
 	}
 	t.Cleanup(func() { _ = other.Close() })
 	for _, cmd := range []string{"rooms " + slug, "rooms " + slug + " rm " + ids[0], "rooms " + slug + " rm --all"} {
-		if _, stderr, code := g.runOn(other, cmd, nil); code != 4 || !strings.Contains(stderr, "not found") {
+		if _, stderr, code := g.runOn(other, cmd, nil); code != 4 || !strings.Contains(stderr, hostssh.UserLine(service.ErrNotFound)) {
 			t.Fatalf("%q as another key: exit %d %q, want 4 not found", cmd, code, stderr)
 		}
 	}

@@ -1,6 +1,8 @@
 package ssh_test
 
 import (
+	"github.com/Zamua/hostthis/internal/service"
+	hostssh "github.com/Zamua/hostthis/internal/ssh"
 	"strings"
 	"testing"
 )
@@ -85,7 +87,7 @@ func TestVerbURLQR_Missing(t *testing.T) {
 		if exit != 4 {
 			t.Fatalf("%s missing: exit = %d, want 4 (stderr %q)", verb, exit, stderr)
 		}
-		if !strings.Contains(stderr, "not found") {
+		if !strings.Contains(stderr, hostssh.UserLine(service.ErrNotFound)) {
 			t.Fatalf("%s missing: stderr = %q, want not-found", verb, stderr)
 		}
 		if strings.TrimSpace(stdout) != "" {
