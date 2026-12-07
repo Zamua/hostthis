@@ -7,7 +7,7 @@ grep -q 'file: Dockerfile' "$root/.github/workflows/image.yml"
 # CI runs celld in the production shape (deploy + node against an object
 # store), never the Linux dev watcher, whose own state writes restart-storm
 # the application.
-grep -q 'celld deploy ./worker --bucket' "$root/.github/workflows/ci.yml"
+grep -q 'celld deploy "$RUNNER_TEMP/celld-project" --bucket' "$root/.github/workflows/ci.yml"
 grep -q -- '--listen 127.0.0.1:8087' "$root/.github/workflows/ci.yml"
 ! grep -q 'celld dev' "$root/.github/workflows/ci.yml"
 grep -q '"no_bundle": true' "$root/worker/wrangler.jsonc"
