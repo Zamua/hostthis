@@ -54,6 +54,19 @@ async function settled(tx, intentId) {
   return Boolean(intentId) && await tx.get(intentKey(intentId)) === undefined;
 }
 
+// Removes a create intent. With none left the recovery alarm has nothing to do,
+// so it is disarmed rather than left to wake the cell.
+async function discharge(tx, intentId) {
+  if (!intentId) {
+    return;
+  }
+  await tx.delete(intentKey(intentId));
+  if ((await tx.list({ prefix: INTENT_PREFIX, limit: 1 })).size === 0) {
+    await tx.delete(RETRY_ATTEMPTS);
+    await tx.deleteAlarm();
+  }
+}
+
 // Bytes every app this owner owns holds in rooms (docs/SPEC.md "Room storage").
 async function roomBytes(storage) {
   let total = 0;
@@ -194,9 +207,7 @@ export class Identity {
         entry.status = body.status ?? "ready";
       }
       await index.put(body.slug, entry);
-      if (body.intentId) {
-        await tx.delete(intentKey(body.intentId));
-      }
+      await discharge(tx, body.intentId);
       return new Response(null, { status: 204 });
     });
   }
@@ -229,9 +240,7 @@ export class Identity {
         }
         await index.delete(body.slug);
       }
-      if (body.intentId) {
-        await tx.delete(intentKey(body.intentId));
-      }
+      await discharge(tx, body.intentId);
       return new Response(null, { status: 204 });
     });
   }
