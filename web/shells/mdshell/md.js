@@ -7,6 +7,9 @@
   "use strict";
   var DL = window.HostthisDeepLink;
   var content = document.getElementById("content");
+  // This script's own "?v=...": assets are cached for a year, so what is loaded
+  // later carries the shell's version too. Read before the first await.
+  var version = new URL(document.currentScript.src).search;
 
   // Fenced blocks are rendered by the same libraries the standalone kinds use,
   // fetched ONLY once a fence of that language is known to be present: most
@@ -74,6 +77,29 @@
         b.el.textContent = b.src;
         b.el.className = "mermaid-block mermaid-err";
       }
+    });
+  }
+
+  // A fence longer than this stays plain: highlighting it would stall the page.
+  var MAX_HIGHLIGHT_CHARS = 100000;
+
+  // Colours the fences that name a language, with the highlighter the diff view
+  // ships. A document without one fetches nothing.
+  async function highlightBlocks(blocks) {
+    loadStyle("/_hostthis/hljs-light.css" + version, "(prefers-color-scheme: light)");
+    loadStyle("/_hostthis/hljs-dark.css" + version, "(prefers-color-scheme: dark)");
+    try {
+      await loadScript("/_hostthis/highlight.min.js" + version);
+    } catch (e) {
+      return; // the source is already on screen, uncoloured
+    }
+    blocks.forEach(function (code) {
+      var lang = /(?:^|\s)language-(\S+)/.exec(code.className)[1];
+      if (!window.hljs.getLanguage(lang) || code.textContent.length > MAX_HIGHLIGHT_CHARS) return;
+      // Highlighted from the text, so markup an author put inside the block is
+      // shown as it was rendered, never reparsed.
+      code.innerHTML = window.hljs.highlight(code.textContent, { language: lang }).value;
+      code.classList.add("hljs");
     });
   }
 
@@ -156,6 +182,11 @@
     // no highlighter library.
     content.querySelectorAll("pre > code.language-diff, pre > code.language-patch")
       .forEach(tintDiff);
+
+    // Diagrams are gone from the DOM by now, and diffs are tinted above.
+    var fences = content.querySelectorAll(
+      'pre > code[class*="language-"]:not(.language-diff):not(.language-patch)');
+    if (fences.length) highlightBlocks(fences);
 
     // Resolve the fragment only now. The browser already tried at parse time,
     // when #content was empty, so without this a deep link lands at the top.
