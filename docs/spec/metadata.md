@@ -1080,7 +1080,9 @@ off unless configured, and used only where the runtime has a Cache API
   the 404 of an unknown or deleted slug, or the failed page. A quarantined
   slug's 404 is stored for the TTL, and the host purge a release queues drops
   it; an unknown slug's is not stored, so a new paste is served at once. A
-  missing path's
+  document answers only at its root, so its first 404 off the root is stored
+  for the slug and answers every other path off the root: a scan of many
+  paths makes one cell call. A missing path's
   404 is stored for 60 s at most (less when the TTL is), reaches the client
   with the headers a miss gets, and stays a 404 whatever conditional or range
   the request carries. So repeated requests for a missing file make one cell

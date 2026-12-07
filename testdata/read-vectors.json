@@ -496,13 +496,13 @@
       "name": "html deeper path",
       "row": "html",
       "request": {"path": "/x", "raw": false, "files": false},
-      "want": {"action": "notfound", "kind": "html", "updatedAt": 1760003600130, "uploadId": "uhtml"}
+      "want": {"action": "notfound", "kind": "html", "updatedAt": 1760003600130, "uploadId": "uhtml", "rootOnly": true}
     },
     {
       "name": "html index.html path",
       "row": "html",
       "request": {"path": "/index.html", "raw": false, "files": false},
-      "want": {"action": "notfound", "kind": "html", "updatedAt": 1760003600130, "uploadId": "uhtml"}
+      "want": {"action": "notfound", "kind": "html", "updatedAt": 1760003600130, "uploadId": "uhtml", "rootOnly": true}
     },
     {
       "name": "html without an upload id",
@@ -634,19 +634,19 @@
       "name": "markdown deeper path",
       "row": "markdown",
       "request": {"path": "/x", "raw": false, "files": false},
-      "want": {"action": "notfound", "kind": "markdown", "updatedAt": 1760007200137, "uploadId": "umarkdown"}
+      "want": {"action": "notfound", "kind": "markdown", "updatedAt": 1760007200137, "uploadId": "umarkdown", "rootOnly": true}
     },
     {
       "name": "markdown deeper path ?raw",
       "row": "markdown",
       "request": {"path": "/x", "raw": true, "files": false},
-      "want": {"action": "notfound", "kind": "markdown", "updatedAt": 1760007200137, "uploadId": "umarkdown"}
+      "want": {"action": "notfound", "kind": "markdown", "updatedAt": 1760007200137, "uploadId": "umarkdown", "rootOnly": true}
     },
     {
       "name": "markdown README.md path",
       "row": "markdown",
       "request": {"path": "/README.md", "raw": false, "files": false},
-      "want": {"action": "notfound", "kind": "markdown", "updatedAt": 1760007200137, "uploadId": "umarkdown"}
+      "want": {"action": "notfound", "kind": "markdown", "updatedAt": 1760007200137, "uploadId": "umarkdown", "rootOnly": true}
     },
     {
       "name": "markdown root keyed at index.html",
@@ -684,7 +684,7 @@
       "name": "pending markdown deeper path",
       "row": "markdownPending",
       "request": {"path": "/x", "raw": false, "files": false},
-      "want": {"action": "notfound", "kind": "markdown", "updatedAt": 1760043200207, "uploadId": "umdpending"}
+      "want": {"action": "notfound", "kind": "markdown", "updatedAt": 1760043200207, "uploadId": "umdpending", "rootOnly": true}
     },
     {"name": "failed markdown", "row": "markdownFailed", "request": {"path": "/", "raw": false, "files": false}, "want": {"status": "failed"}},
     {"name": "failed markdown ?raw", "row": "markdownFailed", "request": {"path": "/", "raw": true, "files": false}, "want": {"status": "failed"}},

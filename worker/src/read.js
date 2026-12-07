@@ -69,7 +69,7 @@ export function resolveRead(row, { path, raw = false, files = false, manifest: d
   }
   // A document answers only at its own URL, and status gates it only there.
   if (path !== ROOT) {
-    return answer("notfound");
+    return answer("notfound", { rootOnly: true });
   }
   // A pending row, left by an earlier release, never gets its bytes either.
   if (row.status === "pending" || row.status === "failed") {
