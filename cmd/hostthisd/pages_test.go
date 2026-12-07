@@ -15,7 +15,7 @@ func renderShipped(t *testing.T, v pageVars) map[string]string {
 		t.Fatal(err)
 	}
 	pages := map[string]string{}
-	for _, name := range []string{"index.html", "llms.txt"} {
+	for _, name := range []string{"index.html", "apps.html", "llms.txt"} {
 		b, err := os.ReadFile(filepath.Join(dir, name))
 		if err != nil {
 			t.Fatal(err)
@@ -59,8 +59,8 @@ func TestShippedPagesFillForTheSubdomainDeployment(t *testing.T) {
 	if !strings.Contains(pages["llms.txt"], "`https://<slug>.hostthis.dev`") {
 		t.Error("llms.txt does not show a subdomain paste URL")
 	}
-	if !strings.Contains(pages["index.html"], "https://&lt;slug&gt;.hostthis.dev/api/") {
-		t.Error("index.html does not show the rooms URL on a paste's host")
+	if !strings.Contains(pages["apps.html"], "https://&lt;slug&gt;.hostthis.dev/api/") {
+		t.Error("apps.html does not show the rooms URL on a paste's host")
 	}
 	if strings.Contains(pages["index.html"], "/p/") {
 		t.Error("index.html shows a path-mode URL")
@@ -78,24 +78,26 @@ func TestRenderPagesRefusesAnIncompleteConfig(t *testing.T) {
 	}
 }
 
-// The landing page's inline style is web/manpage.css, the look it shares with
-// the tab page; `make styles` copies it in.
-func TestLandingCarriesTheSharedStyle(t *testing.T) {
-	page, err := os.ReadFile("../../web/landing.html")
-	if err != nil {
-		t.Fatal(err)
-	}
+// The apex pages' inline style is web/manpage.css, the look they share with the
+// tab page; `make styles` copies it in.
+func TestApexPagesCarryTheSharedStyle(t *testing.T) {
 	css, err := os.ReadFile("../../web/manpage.css")
 	if err != nil {
 		t.Fatal(err)
 	}
-	_, after, ok := strings.Cut(string(page), "<style>\n")
-	inline, _, closed := strings.Cut(after, "</style>")
-	if !ok || !closed {
-		t.Fatal("web/landing.html has no <style> block")
-	}
-	if inline != string(css) {
-		t.Fatal("web/landing.html's style differs from web/manpage.css: run make styles")
+	for _, path := range []string{"web/landing.html", "web/apps.html"} {
+		page, err := os.ReadFile(filepath.Join("..", "..", path))
+		if err != nil {
+			t.Fatal(err)
+		}
+		_, after, ok := strings.Cut(string(page), "<style>\n")
+		inline, _, closed := strings.Cut(after, "</style>")
+		if !ok || !closed {
+			t.Fatalf("%s has no <style> block", path)
+		}
+		if inline != string(css) {
+			t.Errorf("%s's style differs from web/manpage.css: run make styles", path)
+		}
 	}
 }
 
@@ -148,5 +150,14 @@ func TestDocsCarryTheSameSections(t *testing.T) {
 		if strings.Join(got, "|") != strings.Join(want, "|") {
 			t.Errorf("%s sections differ from README.md's (add the section, or list it with a reason):\n got  %q\n want %q", path, got, want)
 		}
+	}
+}
+
+// The apps page is the same sections as docs/APPS.md.
+func TestAppsDocsCarryTheSameSections(t *testing.T) {
+	want := docSections(t, "docs/APPS.md", regexp.MustCompile(`(?m)^## (.+)$`))
+	got := docSections(t, "web/apps.html", regexp.MustCompile(`<h2>([^<]+)</h2>`))
+	if strings.Join(got, "|") != strings.Join(append(want, "see also"), "|") {
+		t.Errorf("web/apps.html sections differ from docs/APPS.md's:\n got  %q\n want %q", got, want)
 	}
 }

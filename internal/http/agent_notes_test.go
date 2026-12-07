@@ -30,3 +30,16 @@ func TestAgentNotesUnsetIsNotFound(t *testing.T) {
 		t.Fatalf("status %d, want 404", w.Code)
 	}
 }
+
+func TestAppsPageServesOnTheApexOnly(t *testing.T) {
+	srv := &Server{ApexDomain: "paste.test", AppsHTML: []byte("<!doctype html>apps")}
+	for host, want := range map[string]int{"paste.test": 200, "abcd2345.paste.test": 404} {
+		req := httptest.NewRequest("GET", "/apps.html", nil)
+		req.Host = host
+		rec := httptest.NewRecorder()
+		srv.Handler().ServeHTTP(rec, req)
+		if rec.Code != want {
+			t.Errorf("%s/apps = %d, want %d", host, rec.Code, want)
+		}
+	}
+}

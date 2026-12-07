@@ -92,6 +92,9 @@ The landing and llms.txt are templates (`{{APEX}}`, `{{SCHEME}}`,
 `{{PASTE_URL}}`), so they read right for every deployment, path mode
 included; the README names the public instance.
 
+`docs/APPS.md` and `web/apps.html` (`/apps`) are a second pair for what a
+hosted app can use, held to the same sections and the same rooms example.
+
 ## Engineering principles
 
 Standing design rules for this codebase. They bind every change; a PR that
@@ -151,7 +154,8 @@ internal/
 worker/              the Worker: cells (Durable Objects), internal routes,
                      the public surface (pastes, sites, rooms); its own README
 e2e/                 Playwright browser suite (Chromium + WebKit)
-web/landing.html     embedded apex landing page
+web/landing.html     apex landing page
+web/apps.html        apex /apps page (docs/APPS.md is its Markdown twin)
 web/shells/          render shells, their assets and shells.json; read by the
                      Worker build
 web/vendored.json    each third-party file shipped: version, source, sha256 and
@@ -220,7 +224,7 @@ runtime on every `go test ./...`, and against a real celld node when
 ### The public surface: the Worker
 
 hostthisd serves no paste, site, shell or room. Its HTTP listener answers the
-apex landing page, `/llms.txt` and `/AGENTS.md` beside it, and `/healthz` and
+apex landing page, `/apps`, `/llms.txt` and `/AGENTS.md` beside it, and `/healthz` and
 `/readyz`, and forwards the apex `/_solid/` paths to the Worker (the apex is
 not behind the edge, so no Worker route reaches them); everything else is a
 404. Every public read and the rooms API are

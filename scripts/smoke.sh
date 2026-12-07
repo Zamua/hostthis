@@ -208,6 +208,17 @@ code2=$(curl -sS -o /dev/null -w "%{http_code}" "$URL2")
 [ "$code1" = "200" ] && ok "HTML serves 200" || bad "HTML HTTP" "got $code1"
 [ "$code2" = "200" ] && ok "Markdown serves 200" || bad "MD HTTP" "got $code2"
 
+# The apex's second page, which the front page and llms.txt link. In path
+# mode the paste URL's host need not be the apex, so only subdomain mode says.
+case "$URL1" in
+  */p/*) ;;
+  *)
+    apps_url="$(echo "$URL1" | sed -E 's#//[^./]+\.#//#; s#/+$##')/apps.html"
+    code_apps=$(curl -sS -o /dev/null -w "%{http_code}" "$apps_url")
+    [ "$code_apps" = "200" ] && ok "apps page serves 200" || bad "apps page" "got $code_apps from $apps_url"
+    ;;
+esac
+
 # ---- 5. list ---------------------------------------------------------------
 step "list"
 list_out=$($SSH "$HOST" list -ojson 2>&1)

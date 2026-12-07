@@ -38,53 +38,11 @@ Append `?raw` to a page URL for the source bytes (fetching the page itself retur
 
 A gzip tarball is a static site: a missing extensionless path serves index.html, a root 404.html answers every missing path, one top-level directory is flattened, and a redeploy stores only changed files (`have <slug>` lists what is held). A root `.hostthis-immutable` lists directories of content-hashed files, one per line (`assets/`), which browsers then keep for a year without asking; send it with every deploy.
 
-## Persistence
+## Apps
 
-Key-value rooms at `{{PASTE_URL}}/api/rooms`, under the page's own URL. No auth: a room id, issued by `POST /api/rooms`, is the only key. `GET`, `PUT` and `DELETE /api/rooms/<id>/<key>`. 256 KiB and 256 keys per room, 64 MiB per app. Errors are `{"error": "..."}` with the HTTP status.
+A hosted page can keep shared state and talk between its visitors: key-value rooms, WebSockets, WebRTC signaling and web push, all under the page's own `/api/`. Before building on them, read {{SCHEME}}://{{APEX}}/apps.html for the API, the limits and a worked example.
 
 Trust: anyone with a room's id can read, overwrite and delete everything in it. The page's owner can list its room ids (`ssh {{APEX}} rooms <slug>`), so can read and change every room, and can delete rooms. Anyone who can reach the page can create rooms and fill them up to the limits. Nothing is encrypted from whoever runs the server: keep secrets out of rooms.
-
-A shared counter, uploaded as an HTML file:
-
-```html
-<!doctype html>
-<meta name="viewport" content="width=device-width">
-<button id="count">connecting</button>
-<script>
-(async () => {
-  // The room id rides in the fragment, so sharing the link shares the room.
-  let id = location.hash.slice(1);
-  if (!id) {
-    const res = await fetch("/api/rooms", { method: "POST" });
-    id = (await res.json()).id;
-    location.hash = id;
-  }
-  const room = "/api/rooms/" + id;
-  let n = 0;
-  const show = (value) => { n = value || 0; count.textContent = "clicks: " + n; };
-  const ws = new WebSocket(location.origin.replace("http", "ws") + room + "/ws");
-  ws.onmessage = (event) => {
-    const msg = JSON.parse(event.data);
-    if (msg.type === "snapshot") show(msg.state.n);
-    if (msg.type === "put" && msg.key === "n") show(msg.value);
-  };
-  setInterval(() => ws.send('{"type":"ping"}'), 20000);
-  count.onclick = () => fetch(room + "/n", { method: "PUT", body: String(n + 1) });
-})();
-</script>
-```
-
-## Websockets
-
-`GET /api/rooms/<id>/ws` streams the room's changes and relays clients' own frames to the other clients, unstored. Send `{"type":"ping"}` every 20 s.
-
-## WebRTC
-
-Signal peer connections over the room socket. `GET /api/rooms/<id>/ice` returns `iceServers` for `RTCPeerConnection`.
-
-## Push
-
-Web push per room: `GET /api/push/key` for the VAPID key, then `/api/rooms/<id>/push/subscriptions` and `/api/rooms/<id>/push/schedule`.
 
 ## Pods
 

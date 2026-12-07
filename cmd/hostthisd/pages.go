@@ -49,14 +49,23 @@ func notesPathFor(landingPath string) string {
 	return filepath.Join(filepath.Dir(landingPath), "llms.txt")
 }
 
-// renderPages writes the apex's pages, filled in, to dir as index.html and
-// llms.txt, for a host that serves them as static files in front of the
+// appsPathFor is the hosted-apps page (/apps), kept beside the landing page.
+func appsPathFor(landingPath string) string {
+	return filepath.Join(filepath.Dir(landingPath), "apps.html")
+}
+
+// renderPages writes the apex's pages, filled in, to dir as index.html,
+// apps.html and llms.txt, for a host that serves them as static files in front of the
 // Worker rather than from hostthisd's HTTP listener.
 func renderPages(dir, landingPath string, v pageVars) error {
 	if v.Apex == "" {
 		return fmt.Errorf("render pages: no apex domain")
 	}
-	pages := map[string]string{"index.html": landingPath, "llms.txt": notesPathFor(landingPath)}
+	pages := map[string]string{
+		"index.html": landingPath,
+		"apps.html":  appsPathFor(landingPath),
+		"llms.txt":   notesPathFor(landingPath),
+	}
 	for name, src := range pages {
 		b, err := readTemplate(src, v)
 		if err != nil {

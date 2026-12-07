@@ -2802,10 +2802,18 @@ it does not serve: `{{APEX}}` stands wherever a hostname appears,
 URL with `<slug>` as its slug, in the deployment's URL mode
 (`<scheme>://<slug><suffix>`, or `<scheme>://<apex>/p/<slug>` in path mode),
 the same rule hostthisd prints URLs by. `hostthisd -render-pages DIR`
-writes the filled-in page and the agent notes (`index.html`, `llms.txt`) to a
+writes the filled-in pages and the agent notes (`index.html`, `apps.html`,
+`llms.txt`) to a
 directory and exits, for a front that serves them as static files.
 
-The page and the agent notes carry a strict policy of their own, since they
+The landing page is about pastes and sites. What a hosted page can use at its
+own URL (rooms, WebSockets, WebRTC, push), who can read a room, and a worked
+example are on a second page, `https://<apex>/apps.html` (also `/apps`)
+([`web/apps.html`](../web/apps.html), a template filled in the same way, with
+the same text in [`APPS.md`](APPS.md)). The landing page, the README and
+`llms.txt` each link to it once.
+
+The pages and the agent notes carry a strict policy of their own, since they
 are the operator's copy rather than uploaded content:
 `Content-Security-Policy: default-src 'none'; style-src 'unsafe-inline';
 base-uri 'none'; form-action 'none'; frame-ancestors 'none'`,
@@ -4723,8 +4731,8 @@ warns.
 Every other request answers 404 with `404 page not found`,
 `Content-Type: text/plain; charset=utf-8` and `X-Content-Type-Options:
 nosniff`. The apex `/` is one: the landing page is `hostthisd`'s, and so are
-its notes for agents (`/llms.txt`, `/AGENTS.md`); the front door routes those
-three apex paths to it (see "Apex landing page"). The apex `/_solid/` paths
+its apps page and notes for agents (`/apps.html`, `/apps`, `/llms.txt`, `/AGENTS.md`); the
+front door routes those apex paths to it (see "Apex landing page"). The apex `/_solid/` paths
 are the one exception (see "Pod storage"): the apex is not behind the edge,
 since SSH answers on it, so `hostthisd` forwards them to the Worker as
 forwarded requests for the apex. The Worker never redirects between schemes;
