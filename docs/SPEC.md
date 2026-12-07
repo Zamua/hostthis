@@ -3441,8 +3441,8 @@ status, a conflict whose body names `slug-taken`, `create-aborted`, or
 success answer stating `reason: "absent"`. Any other status or body, empty ones included, is an error
 the service treats as ambiguous.
 
-A process killed mid-upload leaks its prefix. That rare leak is accepted: there
-is no sweep.
+A process killed mid-upload leaks its prefix, and so does an ambiguous outcome
+whose write never lands. Those rare leaks are accepted: there is no sweep.
 
 ### The Worker payload store
 
