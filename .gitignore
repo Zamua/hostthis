@@ -35,4 +35,3 @@ testdata/sitefixtures/*/.vite/
 pocs/
 
 # e2e output lives under e2e/ and is ignored by e2e/.gitignore
-.ci-esbuild/

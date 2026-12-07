@@ -5,26 +5,7 @@ import (
 	"path"
 	"strconv"
 	"strings"
-	"time"
 )
-
-// Site is the aggregate for a static-site upload: a directory of files served
-// off a single slug. The Manifest maps each safe relative path to the object
-// holding its bytes, every one under UploadID's prefix.
-type Site struct {
-	Slug     Slug
-	Identity Identity // owner; "key:<fp>" - quota AND ownership gate
-	// Kind is the directory shape this deploy landed as, decided from its own
-	// manifest (ArchiveKind) and stored: site or knowledgebase.
-	Kind     ContentKind
-	UploadID string   // prefix holding this deploy's objects
-	Manifest Manifest // path -> object key + size + content-type
-	// Base is the version a redeploy was computed against; zero shares
-	// nothing (docs/SPEC.md "Redeploy reuse").
-	Base      int
-	CreatedAt time.Time
-	UpdatedAt time.Time
-}
 
 // ManifestEntry is one file in a site. ContentType is a function of the
 // path's extension alone, no I/O.

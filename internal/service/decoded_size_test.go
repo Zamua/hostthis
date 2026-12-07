@@ -51,7 +51,7 @@ func TestDeploySite_StoredFilesRecordDecodedSize(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		got, err := sites.Get(res.Site.Slug)
+		got, err := sites.Get(res.Paste.Slug)
 		if err != nil {
 			t.Fatal(err)
 		}

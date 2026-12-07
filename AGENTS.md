@@ -138,7 +138,7 @@ internal/
   http/              apex landing page, agent notes, health endpoints
   worker/            metadata adapters over the Worker
   workertest/        runs the Worker locally for tests
-  storage/           site view, blob store layers, storage contract tests
+  storage/           blob store layers, storage contract tests
   archive/           safe untar of site archives
   zstdenc/           the at-rest compression format
   mime/              content sniffing
@@ -159,6 +159,7 @@ web/vendored.json    each third-party file shipped: version, source, sha256 and
 scripts/             smoke.sh (verb surface against a live host), repo checks
 testdata/            vectors shared by the Go and Worker tests
 docs/SPEC.md         product spec; source of truth for behavior
+docs/CELLD.md        the second runtime, a conformance check
 docs/LANGUAGE.md     the nouns the product uses, and the ones it avoids
 Dockerfile           multi-stage build; distroless static image
 Makefile             build / check / test / run / smoke targets
@@ -212,8 +213,8 @@ the browser suite run the same code under Miniflare.
 
 The conformance suite pins the adapters' contract: it runs against the local
 runtime on every `go test ./...`, and against a real celld node when
-`WORKER_TEST_ENDPOINT` names one (the CI `celld` job), along with the blob
-contract.
+`WORKER_TEST_ENDPOINT` names one (the CI `celld` job, see
+[`docs/CELLD.md`](docs/CELLD.md)), along with the blob contract.
 
 ### The public surface: the Worker
 

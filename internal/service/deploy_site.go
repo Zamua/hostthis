@@ -16,44 +16,28 @@ import (
 	"github.com/Zamua/hostthis/internal/domain"
 )
 
-// SiteRepo is the persistence interface the site-deploy + site-read
-// services need. internal/storage.Sites satisfies it.
-type SiteRepo interface {
-	InsertWithQuotaCheck(ctx context.Context, s domain.Site, storedBytes int, userCap int64, now time.Time) error
-	// ReplaceWithQuotaCheck re-deploys an EXISTING owned site in place. s.Slug
-	// names the target; s.Identity is the connecting key. A slug that is not a
-	// site, and a site owned by another identity, both return
-	// domain.ErrNotFound, so "not yours" is indistinguishable from "does not
-	// exist". ErrOverUserQuota on quota overflow.
-	ReplaceWithQuotaCheck(ctx context.Context, s domain.Site, storedBytes int, userCap int64, now time.Time) (domain.AppendResult, error)
-	Get(domain.Slug) (domain.Site, error)
-	// Head reads the latest live version of an owned site and its manifest;
-	// foreign and non-site slugs are domain.ErrNotFound.
-	Head(slug domain.Slug, owner domain.Identity) (int, domain.Manifest, error)
+// DirectoryRepo is what a directory deploy needs of the paste store: a site or
+// knowledge base is a paste whose version holds N manifest entries.
+type DirectoryRepo interface {
+	Get(domain.Slug) (domain.Paste, error)
+	InsertWithQuotaCheck(ctx context.Context, p domain.Paste, userCap int64, now time.Time) error
+	AppendManifestVersion(ctx context.Context, slug domain.Slug, generation string, kind domain.ContentKind,
+		uploadID string, m domain.Manifest, size int, userCap int64, now time.Time, base int) (domain.AppendResult, error)
+	HeadManifest(domain.Slug) (int, domain.Manifest, error)
 	// Delete re-checks wantIdentity + wantCreatedAt inside its {slug}
 	// transaction, so a delete+re-mint of the slug by another identity in the
 	// window cannot destroy the new owner's paste. It answers with the upload id
 	// of every version it removed.
 	Delete(slug domain.Slug, wantIdentity domain.Identity, wantCreatedAt time.Time) (uploadIDs []string, err error)
-	// SumActiveBytesByOwner returns the identity's active SITE bytes. The
-	// deploy path adds the paste-side sum to compute the budget the untar may
-	// fill before the persistence-time check.
-	SumActiveBytesByOwner(owner string, now time.Time) (int64, error)
-}
-
-// PasteByteSummer is the slice of the paste repo the deploy path needs for
-// its remaining-budget computation. internal/worker.PasteRepo satisfies it.
-type PasteByteSummer interface {
 	SumActiveBytesByOwner(owner string, now time.Time) (int, error)
 }
 
 // DeploySite is the application service for a static-site upload: safe-untar,
 // one object per file under the deploy's own upload prefix, manifest,
-// persisted Site. The per-identity quota is enforced BOTH mid-untar (the
+// persisted paste. The per-identity quota is enforced BOTH mid-untar (the
 // decompression-bomb guard) AND at persistence time (InsertWithQuotaCheck).
 type DeploySite struct {
-	Sites  SiteRepo
-	Pastes PasteByteSummer
+	Pastes DirectoryRepo
 	Blob   BlobUnit
 	Now    func() time.Time
 	// Logger records object deletions that fail after the outcome is decided.
@@ -100,11 +84,8 @@ type HeldFile struct {
 // Have reads an owned site's head as a keep list (docs/SPEC.md "Redeploy
 // reuse"), sorted by path. A foreign or non-site slug is ErrNotFound.
 func (d *DeploySite) Have(slug domain.Slug, owner domain.Owner) (Held, error) {
-	ver, man, err := d.Sites.Head(slug, owner.Identity())
+	_, ver, man, err := d.head(slug, owner)
 	if err != nil {
-		if errors.Is(err, domain.ErrNotFound) {
-			return Held{}, ErrNotFound
-		}
 		return Held{}, err
 	}
 	held := Held{Base: ver, Files: []HeldFile{}}
@@ -119,13 +100,13 @@ func (d *DeploySite) Have(slug domain.Slug, owner domain.Owner) (Held, error) {
 var _ SiteDeployer = (*DeploySite)(nil)
 
 // NewDeploySite wires defaults.
-func NewDeploySite(sites SiteRepo, pastes PasteByteSummer, blob BlobUnit) *DeploySite {
-	return &DeploySite{Sites: sites, Pastes: pastes, Blob: blob, Now: time.Now}
+func NewDeploySite(pastes DirectoryRepo, blob BlobUnit) *DeploySite {
+	return &DeploySite{Pastes: pastes, Blob: blob, Now: time.Now}
 }
 
 // SiteResult is what Deploy produced for the SSH layer to format.
 type SiteResult struct {
-	Site domain.Site
+	Paste domain.Paste
 	// Version is the version this deploy created: 1 for a new site.
 	Version int
 	// WasPinned reports a redeploy of a site pinned to an older version, which
@@ -140,7 +121,7 @@ var ErrEmptySite = errors.New("archive contains no files")
 const maxDeployRetries = 5
 
 // Deploy reads a gzip-tar archive from body, untars it safely, stores the
-// files, and persists a new Site owned by owner. body is consumed once,
+// files, and persists a new paste owned by owner. body is consumed once,
 // mid-untar, so peak memory is one file at a time, never the inflated archive.
 //
 // Returns:
@@ -156,23 +137,26 @@ func (d *DeploySite) Deploy(ctx context.Context, body io.Reader, owner domain.Ow
 		return SiteResult{}, err
 	}
 
-	site := domain.Site{
-		Identity: owner.Identity(),
+	p := domain.Paste{
+		Generation: domain.NewPasteGeneration(),
+		Identity:   owner.Identity(),
+		Status:     domain.PasteStatusReady,
 		// The shape is decided here, from THIS deploy's manifest, and stored on
 		// the row; serving never re-derives it.
-		Kind:      man.ArchiveKind(),
-		UploadID:  uploadID,
-		Manifest:  man,
+		Kind:     man.ArchiveKind(),
+		UploadID: uploadID,
+		Manifest: man,
+		// The quota counts every manifest path's compressed size.
+		Size:      man.CompressedSize(),
 		CreatedAt: now,
 		UpdatedAt: now,
 	}
-	stored := man.CompressedSize()
 
 	// Objects are keyed by upload, not slug, so a collision retries only the
 	// metadata insert. The one-shot archive never needs to be read again.
 	for range maxDeployRetries {
-		site.Slug = domain.NewRandomSlug()
-		err := d.Sites.InsertWithQuotaCheck(context.Background(), site, stored, int64(domain.UserQuotaBytes), now)
+		p.Slug = domain.NewRandomSlug()
+		err := d.Pastes.InsertWithQuotaCheck(context.Background(), p, int64(domain.UserQuotaBytes), now)
 		if errors.Is(err, domain.ErrSlugTaken) {
 			continue
 		}
@@ -181,7 +165,7 @@ func (d *DeploySite) Deploy(ctx context.Context, body io.Reader, owner domain.Ow
 			_, terr := classifyCommitErr(err)
 			return SiteResult{}, terr
 		}
-		return SiteResult{Site: site, Version: 1}, nil
+		return SiteResult{Paste: p, Version: 1}, nil
 	}
 	discardUpload(d.Blob, d.Logger, uploadID)
 	return SiteResult{}, ErrSlugTaken
@@ -195,15 +179,12 @@ func (d *DeploySite) Deploy(ctx context.Context, body io.Reader, owner domain.Ow
 // SSH layer can message them precisely. A failed extract deletes whatever it
 // staged.
 func (d *DeploySite) extract(ctx context.Context, body io.Reader, owner domain.Owner, now time.Time, base *siteBase) (domain.Manifest, string, error) {
-	usedPaste, err := d.Pastes.SumActiveBytesByOwner(owner.String(), now)
+	used, err := d.Pastes.SumActiveBytesByOwner(owner.String(), now)
 	if err != nil {
 		return domain.Manifest{}, "", fmt.Errorf("sum paste bytes: %w", err)
 	}
-	usedSite, err := d.Sites.SumActiveBytesByOwner(owner.String(), now)
-	if err != nil {
-		return domain.Manifest{}, "", fmt.Errorf("sum site bytes: %w", err)
-	}
-	budget := siteExtractBudget(int64(domain.UserQuotaBytes), int64(usedPaste), usedSite)
+	// Every retained version stays charged, so a redeploy gets no credit.
+	budget := domain.Allowance{Cap: int64(domain.UserQuotaBytes), Used: int64(used)}.Remaining()
 
 	uploadID, err := d.UploadIDs.next(owner)
 	if err != nil {
@@ -286,22 +267,48 @@ func (c *archiveCapReader) Read(p []byte) (int, error) {
 	return n, err
 }
 
+// ownedDirectory reads a directory owner holds. A document's slug and another
+// identity's both answer ErrNotFound, so existence and ownership never leak.
+func (d *DeploySite) ownedDirectory(slug domain.Slug, owner domain.Owner) (domain.Paste, error) {
+	p, err := d.Pastes.Get(slug)
+	switch {
+	case errors.Is(err, domain.ErrNotFound):
+		return domain.Paste{}, ErrNotFound
+	case err != nil:
+		return domain.Paste{}, fmt.Errorf("get site: %w", err)
+	case !p.Kind.IsDirectory() || p.Identity != owner.Identity():
+		return domain.Paste{}, ErrNotFound
+	}
+	return p, nil
+}
+
+// head is ownedDirectory with the latest live version and its manifest, the
+// base a redeploy reuses from.
+func (d *DeploySite) head(slug domain.Slug, owner domain.Owner) (domain.Paste, int, domain.Manifest, error) {
+	p, err := d.ownedDirectory(slug, owner)
+	if err != nil {
+		return domain.Paste{}, 0, domain.Manifest{}, err
+	}
+	ver, man, err := d.Pastes.HeadManifest(slug)
+	switch {
+	case errors.Is(err, domain.ErrNotFound):
+		return domain.Paste{}, 0, domain.Manifest{}, ErrNotFound
+	case err != nil:
+		return domain.Paste{}, 0, domain.Manifest{}, fmt.Errorf("read site head: %w", err)
+	}
+	return p, ver, man, nil
+}
+
 // Delete removes an owned static site by slug, then deletes every removed
 // version's bytes. A non-site slug and a foreign-owned site both collapse to
 // ErrNotFound, the same sentinel the paste-delete path returns, so existence
 // and ownership never leak.
 func (d *DeploySite) Delete(slug domain.Slug, owner domain.Owner) error {
-	existing, err := d.Sites.Get(slug)
+	existing, err := d.ownedDirectory(slug, owner)
 	if err != nil {
-		if errors.Is(err, domain.ErrNotFound) {
-			return ErrNotFound
-		}
-		return fmt.Errorf("get site: %w", err)
+		return err
 	}
-	if existing.Identity != owner.Identity() {
-		return ErrNotFound
-	}
-	uploads, err := d.Sites.Delete(slug, existing.Identity, existing.CreatedAt)
+	uploads, err := d.Pastes.Delete(slug, existing.Identity, existing.CreatedAt)
 	if err != nil {
 		return err
 	}
@@ -326,23 +333,9 @@ func (d *DeploySite) DeployToSlug(ctx context.Context, slug domain.Slug, body io
 	now := d.Now().UTC()
 
 	// Verify ownership BEFORE reading the body.
-	existing, err := d.Sites.Get(slug)
+	existing, baseVer, baseMan, err := d.head(slug, owner)
 	if err != nil {
-		if errors.Is(err, domain.ErrNotFound) {
-			return SiteResult{}, ErrNotFound
-		}
-		return SiteResult{}, fmt.Errorf("get site: %w", err)
-	}
-	if existing.Identity != owner.Identity() {
-		return SiteResult{}, ErrNotFound
-	}
-
-	baseVer, baseMan, err := d.Sites.Head(slug, owner.Identity())
-	if err != nil {
-		if errors.Is(err, domain.ErrNotFound) {
-			return SiteResult{}, ErrNotFound
-		}
-		return SiteResult{}, fmt.Errorf("read site head: %w", err)
+		return SiteResult{}, err
 	}
 	base := &siteBase{ver: baseVer, man: baseMan}
 
@@ -351,25 +344,21 @@ func (d *DeploySite) DeployToSlug(ctx context.Context, slug domain.Slug, body io
 		return SiteResult{}, err
 	}
 
-	site := domain.Site{
-		Base:     baseVer,
-		Slug:     slug,
-		Identity: owner.Identity(),
-		// A redeploy re-decides the shape from its own manifest, so adding a
-		// root index.html turns a knowledge base into a site at the same slug.
-		Kind:      man.ArchiveKind(),
-		UploadID:  uploadID,
-		Manifest:  man,
-		CreatedAt: existing.CreatedAt, // preserved across re-deploys
-		UpdatedAt: now,
-	}
-	appended, err := d.Sites.ReplaceWithQuotaCheck(context.Background(), site, man.CompressedSize(), int64(domain.UserQuotaBytes), now)
+	// A redeploy re-decides the shape from its own manifest, so adding a root
+	// index.html turns a knowledge base into a site at the same slug.
+	kind := man.ArchiveKind()
+	// The generation read above fences a delete and re-mint of the slug while
+	// the archive streamed.
+	appended, err := d.Pastes.AppendManifestVersion(context.Background(), slug, existing.Generation, kind,
+		uploadID, man, man.CompressedSize(), int64(domain.UserQuotaBytes), now, baseVer)
 	if err != nil {
 		abandonUpload(d.Blob, d.Logger, uploadID, err)
 	}
 	switch class, terr := classifyCommitErr(err); {
 	case class == commitOK:
-		return SiteResult{Site: site, Version: appended.NewVer, WasPinned: appended.WasPinned}, nil
+		p := existing
+		p.Kind, p.UploadID, p.Manifest, p.Size, p.UpdatedAt = kind, uploadID, man, man.CompressedSize(), now
+		return SiteResult{Paste: p, Version: appended.NewVer, WasPinned: appended.WasPinned}, nil
 	case errors.Is(err, domain.ErrNotFound):
 		// Deleted between the ownership check and the swap.
 		// Same shape the up-front check would have yielded.
@@ -397,12 +386,6 @@ type blobSink struct {
 	packKey    string
 	// bundle, when set, keeps what screening needs of each stored file.
 	bundle *screenBundle
-}
-
-// siteExtractBudget is the unallocated owner quota available to the next
-// retained manifest version.
-func siteExtractBudget(cap, usedPaste, usedSite int64) int64 {
-	return domain.Allowance{Cap: cap, Used: usedPaste + usedSite}.Remaining()
 }
 
 func (s *blobSink) nextKey() string {

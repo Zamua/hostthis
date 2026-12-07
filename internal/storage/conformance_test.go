@@ -2,7 +2,7 @@ package storage_test
 
 // Backend-agnostic conformance suite for the storage contract: the same
 // assertions run against any implementation the newRepo factory supplies, so a
-// backend swap can be proven behaviour-preserving. runConformanceWithSites is
+// backend swap can be proven behaviour-preserving. runConformance is
 // the entry point; each backend adds a factory file calling it.
 //
 // House rules:
@@ -33,10 +33,11 @@ import (
 
 // conformanceRepo is the union of the service-layer interfaces a metadata
 // backend must satisfy. Any type satisfying it can be driven through
-// runConformanceWithSites, whether it is one struct or several sharing a db.
+// runConformance, whether it is one struct or several sharing a db.
 type conformanceRepo interface {
 	service.PasteRepo
 	service.PasteAdmin
+	service.DirectoryRepo
 	InsertWithQuotaCheck(ctx context.Context, p domain.Paste, userCap int64, now time.Time) error
 }
 
@@ -45,18 +46,16 @@ type conformanceRepo interface {
 // sub-second drift on any backend.
 var fixedNow = time.Date(2026, 6, 5, 12, 0, 0, 0, time.UTC)
 
-// runConformanceWithSites runs the paste contract suite against the backend
-// newRepo produces, plus the site suite when its factory is set.
-func runConformanceWithSites(
+// runConformance runs the paste contract suite against the backend
+// newRepo produces, the site suite
+// included.
+func runConformance(
 	t *testing.T,
 	name string,
 	newRepo func(t *testing.T) conformanceRepo,
-	newSites func(t *testing.T) (conformanceRepo, conformanceSiteRepo),
 ) {
 	t.Helper()
-	if newSites != nil {
-		runSiteConformance(t, name, newSites)
-	}
+	runSiteConformance(t, name, newRepo)
 	runLifecycleConformance(t, name, func(t *testing.T) lifecycleRepo { return newRepo(t) })
 	runOwnerIndexConformance(t, name, func(t *testing.T) ownerIndexRepo { return newRepo(t) })
 	t.Run(name+"/InsertAndGet", func(t *testing.T) { conformInsertAndGet(t, newRepo(t)) })
