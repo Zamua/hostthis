@@ -73,6 +73,22 @@ jobs:
       - name: fuzz
         run: make fuzz
 
+  typecheck:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+          cache-dependency-path: worker/package-lock.json
+
+      - run: npm ci --prefix worker --ignore-scripts
+
+      - run: npm --prefix worker run typecheck
+
   # zd.wasm is committed; its pinned sources (zstd 1.5.7, zig 0.16 from a pinned
   # nixpkgs) must rebuild it byte for byte, or the module is not what it claims.
   compose:

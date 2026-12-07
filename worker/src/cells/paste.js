@@ -1,5 +1,5 @@
 import { notePublish, noteRoomCreated } from "../activity.js";
-import { b64url } from "../solid/jose.js";
+import { b64url, generateKeyPair } from "../solid/jose.js";
 import { ECDSA_P256, PUSH_APP_DAILY_CAP, VAPID_KEY, VAPID_TTL_MS, httpsOrigin, rawPoint, signVapid } from "../push.js";
 import { decodeServedManifest, manifestObjects, resolveRead } from "../read.js";
 import { noteChange } from "./feed.js";
@@ -206,6 +206,7 @@ export class Paste {
     const now = this.now();
     const key = ROOM_INDEX + room;
     const [entry, told] = await Promise.all([storage.get(key), storage.get("feedRoomsAt")]);
+    /** @type {Record<string, unknown>} */
     const writes = { [key]: { createdAt: entry?.createdAt ?? createdAt ?? now, touchedAt: now } };
     const tell = !told || now - told >= FEED_ROOMS_EVERY_MS;
     if (tell) {
@@ -434,7 +435,7 @@ export class Paste {
   async vapidKeys() {
     let keys = await this.state.storage.get(VAPID_KEY);
     if (!keys) {
-      const pair = await crypto.subtle.generateKey(ECDSA_P256, true, ["sign", "verify"]);
+      const pair = await generateKeyPair(ECDSA_P256, ["sign", "verify"]);
       keys = {
         privateJwk: await crypto.subtle.exportKey("jwk", pair.privateKey),
         publicKey: b64url(await rawPoint(pair.publicKey)),

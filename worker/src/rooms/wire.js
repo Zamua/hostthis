@@ -210,6 +210,7 @@ function scanNumber(b, i) {
   return i;
 }
 
+/** @type {[string, boolean | null][]} */
 const LITERALS = [["true", true], ["false", false], ["null", null]];
 const ESCAPES = { 0x22: 0x22, 0x5c: 0x5c, 0x2f: 0x2f, 0x62: 8, 0x66: 12, 0x6e: 10, 0x72: 13, 0x74: 9 };
 const ASCII = new TextDecoder();

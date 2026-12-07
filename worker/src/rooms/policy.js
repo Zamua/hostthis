@@ -789,7 +789,7 @@ export function roomDenyMatch(raw, bytes) {
       if (bytes.length >= r.prefix.length && r.prefix.every((b, i) => bytes[i] === b)) return r;
       continue;
     }
-    text ??= new TextDecoder("utf-8", { fatal: false }).decode(bytes);
+    text ??= new TextDecoder("utf-8", { fatal: false, ignoreBOM: false }).decode(bytes);
     if (r.pattern.test(text)) return r;
   }
   return null;

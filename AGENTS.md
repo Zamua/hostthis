@@ -194,7 +194,8 @@ Worker code with no shared state.
 
 ```
 make build         # local Go build → ./bin/hostthisd
-make check         # what CI's main job gates on: fmt-check, vet, fix-check, lint, test, fuzz, vuln
+make check         # what CI gates on: fmt-check, vet, fix-check, lint, typecheck, test, fuzz, vuln
+make typecheck     # the Worker's JavaScript through its JSDoc (tsc, no output)
 make test          # Go tests, the Worker tests, repo checks
 make fuzz          # each Go fuzz target for FUZZTIME (default 30s)
 make vuln          # govulncheck: fails on a reachable known vulnerability (also a CI job)

@@ -165,6 +165,7 @@ export class Identity {
         createFingerprint: body.intent.fingerprint,
       });
       const firstSeen = await tx.get("firstSeen");
+      /** @type {Map<string, unknown>} */
       const updates = new Map([
         [artifactAccountKey(body.slug, generation), {
           version: 0, allocated: body.size, target: body.size,

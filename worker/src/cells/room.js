@@ -73,7 +73,7 @@ export function roomValueAllowed(bytes) {
   if (BINARY_MAGIC.some((m) => m.every((b, i) => bytes[i] === b))) return false;
   if (bytes.length >= 12 && bytes[0] === 0x52 && bytes[8] === 0x57 && bytes[9] === 0x45) return false;
   try {
-    new TextDecoder("utf-8", { fatal: true }).decode(bytes);
+    new TextDecoder("utf-8", { fatal: true, ignoreBOM: false }).decode(bytes);
   } catch {
     return false;
   }
@@ -91,6 +91,8 @@ export class Room {
   constructor(state, env) {
     this.state = state;
     this.env = env;
+    /** @type {WeakMap<WebSocket, RelayAllowance> | undefined} */
+    this.allowances = undefined;
     // Without an apex the cell relays every frame and admits every join:
     // hostthisd's proxy owns admission and the frame limit there.
     this.publicSurface = publicSurfaceOn(env);

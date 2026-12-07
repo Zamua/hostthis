@@ -1,4 +1,4 @@
-import { b64url } from "./solid/jose.js";
+import { b64url, generateKeyPair } from "./solid/jose.js";
 // Web Push: RFC 8030 delivery, RFC 8291 aes128gcm encryption, RFC 8292 VAPID.
 // The runtime imports no HKDF and no raw EC point, so HKDF is HMAC by hand and
 // a subscriber's point is wrapped in the P-256 SPKI prefix before import.
@@ -86,19 +86,25 @@ function importP256Point(point) {
 // exportKey("raw") returns the bare point on some runtimes and SPKI on others;
 // the point is always the last 65 bytes.
 export async function rawPoint(publicKey) {
-  const raw = new Uint8Array(await crypto.subtle.exportKey("raw", publicKey));
+  const raw = new Uint8Array(/** @type {ArrayBuffer} */ (await crypto.subtle.exportKey("raw", publicKey)));
   return raw.slice(raw.length - 65);
 }
 
 // RFC 8291 aes128gcm: one record, rs 4096, header || AES-GCM(plaintext || 0x02).
 // serverKeys and salt are injectable so a test can pin the RFC vector.
+/**
+ * @param {{p256dh: string, auth: string}} subscription
+ * @param {Uint8Array} plaintext
+ * @param {{serverKeys?: CryptoKeyPair, salt?: Uint8Array}} [injected]
+ */
 export async function encryptPush(subscription, plaintext, { serverKeys, salt } = {}) {
-  serverKeys ??= await crypto.subtle.generateKey(ECDH_P256, true, ["deriveBits"]);
+  serverKeys ??= await generateKeyPair(ECDH_P256, ["deriveBits"]);
   salt ??= crypto.getRandomValues(new Uint8Array(16));
   const uaPoint = unb64u(subscription.p256dh);
   const auth = unb64u(subscription.auth);
   const uaKey = await importP256Point(uaPoint);
   const secret = new Uint8Array(
+    // @ts-expect-error workers-types names the member $public; the runtime reads public.
     await crypto.subtle.deriveBits({ name: "ECDH", public: uaKey }, serverKeys.privateKey, 256),
   );
   const asPoint = await rawPoint(serverKeys.publicKey);
