@@ -768,8 +768,9 @@ extractor enforces three guards while it STREAMS the archive (never
   FIFOs, and every other type are rejected outright (no following a
   symlink out of the site root, no hardlink games). Each entry's path
   is cleaned and rejected if it is absolute, contains a `..` segment,
-  or otherwise escapes the site root. The manifest only ever holds
-  safe, site-root-relative paths.
+  or otherwise escapes the site root, or is not valid UTF-8 (the
+  manifest could not record the name as sent). The manifest only ever
+  holds safe, site-root-relative paths.
 - **Decompression-bomb guard.** Total UNCOMPRESSED bytes are tracked as
   the tar is streamed, and extraction ABORTS the instant the running
   total would exceed the identity's available quota (and a max-site-size
