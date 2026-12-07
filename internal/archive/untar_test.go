@@ -147,6 +147,7 @@ func TestUntar_RejectsUnsafeEntries(t *testing.T) {
 		{"climb after two descents", tarEntry{name: "foo/../../bar.html", body: "x"}},
 		{"absolute path", tarEntry{name: "/absolute.html", body: "x"}},
 		{"backslash climb", tarEntry{name: `..\windows\evil.html`, body: "x"}},
+		{"name that is not UTF-8", tarEntry{name: "caf\xe9.html", body: "x"}},
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {

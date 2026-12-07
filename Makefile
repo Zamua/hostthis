@@ -1,5 +1,5 @@
 .PHONY: help build bundle test smoke dev run docker-build docker-up docker-down \
-        e2e e2e-ci check require-node \
+        e2e e2e-ci check fuzz require-node \
         fmt fmt-check vet fix-check lint vuln clean clean-data data-dir-perms rebuild-site-fixtures styles
 
 # Default goal: show the help text rather than silently no-op.
@@ -15,7 +15,8 @@ help:
 	@echo "  make build         build ./bin/hostthisd (local Go)"
 	@echo "  make bundle        build the Worker bundle (worker/dist)"
 	@echo "  make check         everything CI's main job gates on: fmt-check, vet,"
-	@echo "                     fix-check, test, vuln"
+	@echo "                     fix-check, lint, test, fuzz, vuln"
+	@echo "  make fuzz          run each Go fuzz target for FUZZTIME (default 30s)"
 	@echo "  make test          run all unit + integration tests"
 	@echo "  make e2e           run the browser suite (needs Chrome)"
 	@echo "  make e2e-ci        same, plus JUnit + screenshots for the PR report"
@@ -126,7 +127,14 @@ fix-check:
 # What CI's main job gates on, in one command. CI runs these same targets.
 # The browser suite (make e2e), the zstd module rebuild and the celld
 # contracts are separate CI jobs.
-check: fmt-check vet fix-check lint test vuln
+check: fmt-check vet fix-check lint test fuzz vuln
+
+# The parsers of untrusted bytes. go test fuzzes one target per run.
+FUZZTIME ?= 30s
+fuzz:
+	go test -run '^$$' -fuzz '^FuzzUntar$$' -fuzztime $(FUZZTIME) ./internal/archive
+	go test -run '^$$' -fuzz '^FuzzDetectKind$$' -fuzztime $(FUZZTIME) ./internal/domain
+	go test -run '^$$' -fuzz '^FuzzParseRange$$' -fuzztime $(FUZZTIME) ./internal/domain
 
 # The same linter the pre-commit hook runs, pinned, over the whole module.
 lint:

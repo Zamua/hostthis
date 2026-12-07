@@ -64,6 +64,9 @@ jobs:
           HOSTTHIS_TEST_CSS: http://localhost:3555/
         run: make test
 
+      - name: fuzz
+        run: make fuzz
+
   # zd.wasm is committed; its pinned sources (zstd 1.5.7, zig 0.16 from a pinned
   # nixpkgs) must rebuild it byte for byte, or the module is not what it claims.
   image-cross:

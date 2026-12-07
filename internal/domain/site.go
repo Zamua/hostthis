@@ -134,7 +134,7 @@ var (
 	// ErrUnsafeArchive is the zip-slip / tar-traversal guard: a tar entry that
 	// is not a regular file or directory (symlink, hardlink, device, FIFO), or
 	// whose path is absolute, contains "..", or otherwise escapes the site root.
-	ErrUnsafeArchive = errors.New("archive contains an unsafe entry (symlink, traversal, or non-regular file)")
+	ErrUnsafeArchive = errors.New("archive contains an unsafe entry (symlink, traversal, non-regular file, or a name that is not UTF-8)")
 	// ErrArchiveTooLarge is the decompression-bomb guard: the running
 	// uncompressed total would exceed the site/quota byte cap mid-stream.
 	ErrArchiveTooLarge = errors.New("archive expands beyond the allowed size")
