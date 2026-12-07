@@ -40,7 +40,9 @@ A gzip tarball is a static site: a missing extensionless path serves index.html,
 
 ## Apps
 
-A hosted page can keep shared state and talk between its visitors: key-value rooms, WebSockets, WebRTC signaling and web push, all under the page's own `/api/`. Before building on them, read {{SCHEME}}://{{APEX}}/apps for the API, the limits, who can read a room, and a worked example.
+A hosted page can keep shared state and talk between its visitors: key-value rooms, WebSockets, WebRTC signaling and web push, all under the page's own `/api/`. Before building on them, read {{SCHEME}}://{{APEX}}/apps.html for the API, the limits and a worked example.
+
+Trust: anyone with a room's id can read, overwrite and delete everything in it. The page's owner can list its room ids (`ssh {{APEX}} rooms <slug>`), so can read and change every room, and can delete rooms. Anyone who can reach the page can create rooms and fill them up to the limits. Nothing is encrypted from whoever runs the server: keep secrets out of rooms.
 
 ## Pods
 

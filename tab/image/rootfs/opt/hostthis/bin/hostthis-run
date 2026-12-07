@@ -29,7 +29,7 @@ aliases=$(cat "$state/aliases" 2>/dev/null || true)
 case "$1" in
 celld)
   # The Worker project, with hostthis's own apex pages (web/landing.html,
-  # web/llms.txt) among its static assets, filled in for this name by
+  # web/apps.html, web/llms.txt) among its static assets, filled in for this name by
   # hostthisd. A copy in /run: celld wants its assets as plain files inside
   # the project, and the image is read-only. Its state stays on the data disk.
   project=/run/hostthis/worker

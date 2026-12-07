@@ -17,7 +17,7 @@ type Server struct {
 	// nil leaves them 404.
 	Solid       http.Handler
 	LandingHTML []byte // optional; apex landing page bytes
-	// AppsHTML is /apps, the page about what a hosted app can use; nil 404s.
+	// AppsHTML is /apps.html, the page about what a hosted app can use; nil 404s.
 	AppsHTML []byte
 	// AgentNotes is /llms.txt (and /AGENTS.md) beside the landing page; nil 404s.
 	AgentNotes []byte
@@ -58,7 +58,9 @@ func (s *Server) Handler() http.Handler {
 		switch {
 		case r.URL.Path == "/":
 			s.serveLanding(w, r)
-		case r.URL.Path == "/apps" && len(s.AppsHTML) > 0:
+		// Both spellings: the links name the file, which a static front serves
+		// too (hostthisd -render-pages).
+		case (r.URL.Path == "/apps.html" || r.URL.Path == "/apps") && len(s.AppsHTML) > 0:
 			serveApexPage(w, s.AppsHTML)
 		case (r.URL.Path == "/llms.txt" || r.URL.Path == "/AGENTS.md") && len(s.AgentNotes) > 0:
 			w.Header().Set("Content-Type", "text/markdown; charset=utf-8")

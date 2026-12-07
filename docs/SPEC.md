@@ -2808,7 +2808,7 @@ directory and exits, for a front that serves them as static files.
 
 The landing page is about pastes and sites. What a hosted page can use at its
 own URL (rooms, WebSockets, WebRTC, push), who can read a room, and a worked
-example are on a second page, `https://<apex>/apps`
+example are on a second page, `https://<apex>/apps.html` (also `/apps`)
 ([`web/apps.html`](../web/apps.html), a template filled in the same way, with
 the same text in [`APPS.md`](APPS.md)). The landing page, the README and
 `llms.txt` each link to it once.
@@ -4731,7 +4731,7 @@ warns.
 Every other request answers 404 with `404 page not found`,
 `Content-Type: text/plain; charset=utf-8` and `X-Content-Type-Options:
 nosniff`. The apex `/` is one: the landing page is `hostthisd`'s, and so are
-its apps page and notes for agents (`/apps`, `/llms.txt`, `/AGENTS.md`); the
+its apps page and notes for agents (`/apps.html`, `/apps`, `/llms.txt`, `/AGENTS.md`); the
 front door routes those apex paths to it (see "Apex landing page"). The apex `/_solid/` paths
 are the one exception (see "Pod storage"): the apex is not behind the edge,
 since SSH answers on it, so `hostthisd` forwards them to the Worker as
