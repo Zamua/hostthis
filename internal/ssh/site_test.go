@@ -574,3 +574,12 @@ func TestUpdate_KindChangeIsAnnouncedWithItsUndo(t *testing.T) {
 		t.Fatalf("site after the named pin: %d %q", status, body)
 	}
 }
+
+// A broken archive says it is one, without the decoder's internal detail.
+func TestSite_CorruptArchiveNamesTheCause(t *testing.T) {
+	s := startStack(t, withSites())
+	_, stderr, exit := s.run("", []byte("\x1f\x8bnope"))
+	if exit != 1 || !strings.HasPrefix(stderr, "hostthis: unsupported content: not a valid .tar.gz archive (") {
+		t.Fatalf("exit %d, stderr %q", exit, stderr)
+	}
+}

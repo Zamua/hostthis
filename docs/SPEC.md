@@ -247,14 +247,17 @@ in the fragment, so a filtered, time-boxed view is a link. A paste
 service has no place to save a search, and it does not need one: the link
 carries the data and the view together.
 
-Uploads of unsupported types are **rejected** with a clear error pointing
-at what we accept:
+Uploads of unsupported types are **rejected** with one line (wrapped here)
+that names the cause and what we accept, exit 1:
 
 ```
 $ cat photo.jpg | ssh hostthis.dev
-error: hostthis only accepts content it can render
-       (html, markdown, diff, mermaid, pdf, csv, json, flamegraph, log, text)
+hostthis: unsupported content: the input is binary (accepted: html, markdown,
+  diff, mermaid, csv, json, flamegraph, log, text, pdf, or a .tar.gz site)
 ```
+
+A `--type` value the service does not know is a different mistake: a usage
+error (exit 2) that lists the values, reported before any input is read.
 
 This is deliberate scope. The inclusion test is not "can we store it" -
 storage is format-blind and always has been - but:
@@ -768,8 +771,9 @@ extractor enforces three guards while it STREAMS the archive (never
   FIFOs, and every other type are rejected outright (no following a
   symlink out of the site root, no hardlink games). Each entry's path
   is cleaned and rejected if it is absolute, contains a `..` segment,
-  or otherwise escapes the site root. The manifest only ever holds
-  safe, site-root-relative paths.
+  or otherwise escapes the site root, or is not valid UTF-8 (the
+  manifest could not record the name as sent). The manifest only ever
+  holds safe, site-root-relative paths.
 - **Decompression-bomb guard.** Total UNCOMPRESSED bytes are tracked as
   the tar is streamed, and extraction ABORTS the instant the running
   total would exceed the identity's available quota (and a max-site-size

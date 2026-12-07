@@ -241,7 +241,8 @@ func (d *DeploySite) extract(ctx context.Context, body io.Reader, owner domain.O
 	case errors.Is(err, domain.ErrArchiveTooLarge):
 		err = ErrOverQuota
 	case errors.Is(err, domain.ErrUnsupportedKind):
-		err = domain.ErrUnsupportedKind
+		// The untar's own detail stays out of the user's terminal.
+		err = &domain.UnsupportedError{Cause: "not a valid .tar.gz archive"}
 	case errors.Is(err, domain.ErrBadKeepList), errors.Is(err, domain.ErrBadImmutableList),
 		errors.Is(err, domain.ErrBaseMoved):
 	case err != nil:

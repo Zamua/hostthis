@@ -1422,7 +1422,11 @@ func (s *Server) emitServiceErr(sess gossh.Session, err error) {
 	case errors.Is(err, service.ErrInvalidName):
 		_, _ = fmt.Fprintln(sess.Stderr(), "hostthis: name must be 1–60 printable chars, no newlines")
 	case errors.Is(err, domain.ErrUnsupportedKind):
-		_, _ = fmt.Fprintln(sess.Stderr(), "hostthis: "+domain.ErrUnsupportedKind.Error())
+		msg := domain.ErrUnsupportedKind
+		if cause, ok := errors.AsType[*domain.UnsupportedError](err); ok {
+			msg = cause
+		}
+		_, _ = fmt.Fprintln(sess.Stderr(), "hostthis: "+msg.Error())
 	case errors.Is(err, domain.ErrUnsafeArchive):
 		_, _ = fmt.Fprintln(sess.Stderr(), "hostthis: "+domain.ErrUnsafeArchive.Error())
 	case errors.Is(err, domain.ErrTooManyFiles):

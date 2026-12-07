@@ -151,7 +151,7 @@ func (u *Upload) Create(ctx context.Context, body io.Reader, owner domain.Owner,
 	// Create. Persisting a raw gzip as a single document would skip every
 	// untar guard.
 	if kind == domain.KindSite {
-		return Result{}, domain.ErrUnsupportedKind
+		return Result{}, &domain.UnsupportedError{Cause: "a .tar.gz site is uploaded without --type"}
 	}
 	if err := u.Screen.checkStaged(owner, staged, name); err != nil {
 		return Result{}, err
