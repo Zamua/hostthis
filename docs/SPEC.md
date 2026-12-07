@@ -3965,21 +3965,21 @@ only the paste row, version descriptors, and manifest. A knowledge base is the
 same representation under version kind `knowledgebase`; storage treats the two
 directory kinds identically.
 
-`storage.Sites` translates the `service.SiteRepo` vocabulary onto the same
-`PasteRepo` used by documents. There is no second site key family, owner index,
-or quota sum:
+Directory deploys write through the same paste repository as documents. There
+is no second site type, key family, owner index, or quota sum:
 
 - A first deploy inserts one site-kind paste.
 - A redeploy appends a manifest version. Prior live versions remain available
   for pin, rollback, roll-forward, and per-version deletion.
 - Each version is charged by every manifest path's compressed size.
-- List and owner-byte accounting use the paste projection, where sites already
-  appear, so the site adapter returns no duplicate listing or sum.
+- A redeploy appends to the paste incarnation it read before streaming the
+  archive, so a slug deleted and minted again meanwhile is not found.
+- List and owner-byte accounting use the paste projection.
 - Files are staged under the deploy's upload prefix before a slug is chosen. A
   slug collision retries the metadata insert with the same staged files; an
   insert that fails or exhausts its retries deletes the prefix.
-- Reads reject a document-kind paste as not found rather than treating its
-  one-file manifest as a directory.
+- Directory verbs treat a document-kind paste as not found rather than reading
+  its one-file manifest as a directory.
 
 This representation makes paste/site slug collision impossible by construction:
 one slug names one paste aggregate and its version history. The site

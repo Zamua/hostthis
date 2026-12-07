@@ -108,7 +108,6 @@ func main() {
 	if err != nil {
 		fatal(logger, "blob store", "err", err)
 	}
-	siteRepo := metadata.Sites
 
 	// Per-identity create admission (docs/SPEC.md "Same-identity create
 	// admission"): same-identity creates beyond the width queue BEFORE the
@@ -128,7 +127,7 @@ func main() {
 
 	// Static-site archive deploys reuse the same blob store and per-identity
 	// quota as pastes.
-	deploySvc := service.NewDeploySite(siteRepo, pasteRepo, blobUnit)
+	deploySvc := service.NewDeploySite(pasteRepo, blobUnit)
 	deploySvc.Logger = logger
 
 	// Linked owners' uploads store their bytes in their pod (docs/SPEC.md "Pod
@@ -215,7 +214,6 @@ func main() {
 		ApexDomain:  *apexDomain,
 		Upload:      uploadSvc,
 		Deploy:      siteDeployer,
-		Sites:       siteRepo,
 		Manage:      pasteMgr,
 		Pastes:      pasteRepo,
 		Now:         time.Now,

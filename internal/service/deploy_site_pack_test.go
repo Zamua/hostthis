@@ -31,7 +31,7 @@ func TestDeploySite_PacksSmallFiles(t *testing.T) {
 	if n := objectsUnder(t, root); n != 2 {
 		t.Fatalf("deploy wrote %d objects, want 2 (one pack, one large file)", n)
 	}
-	man := res.Site.Manifest.Files
+	man := res.Paste.Manifest.Files
 	packKey := man["index.html"].Key
 	validators := map[string]string{}
 	for p, body := range files {
@@ -74,7 +74,7 @@ func TestDeploySite_PackSplitsAtTarget(t *testing.T) {
 		t.Fatalf("deploy wrote %d objects, want 2 packs", n)
 	}
 	for p, body := range files {
-		got, err := readEntry(t, blobs, res.Site.Manifest.Files[p])
+		got, err := readEntry(t, blobs, res.Paste.Manifest.Files[p])
 		if err != nil || string(got) != body {
 			t.Fatalf("read %s: %v", p, err)
 		}
@@ -85,8 +85,7 @@ func TestDeploySite_PackSplitsAtTarget(t *testing.T) {
 func TestDeploySite_PackWriteFailureFailsDeploy(t *testing.T) {
 	raw := newFakeBlobs()
 	raw.failPut = true
-	sites := storage.NewSites(newRepo(t))
-	d := NewDeploySite(sites, newRepo(t), storage.NewCompressedBlobStore(raw))
+	d := NewDeploySite(newRepo(t), storage.NewCompressedBlobStore(raw))
 	d.Now = func() time.Time { return fixedNow }
 	arc := gzipTar(t, map[string]string{"index.html": "<h1>never</h1>"})
 	if _, err := d.Deploy(context.Background(), bytes.NewReader(arc), ownerOf("key:packfail")); err == nil {

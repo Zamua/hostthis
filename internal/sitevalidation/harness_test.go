@@ -159,8 +159,7 @@ func deployFixture(t *testing.T, demo string) ([]distFile, deployedSite) {
 	}
 	blobUnit := storage.NewCompressedBlobStore(rawBlobs)
 	pastes := worker.NewPasteRepo(ns.Endpoint, client)
-	sites := storage.NewSites(pastes)
-	deploy := service.NewDeploySite(sites, pastes, blobUnit)
+	deploy := service.NewDeploySite(pastes, blobUnit)
 
 	files := readDist(t, fixtureDist(t, demo))
 	arc := tarDist(t, files)
@@ -174,7 +173,7 @@ func deployFixture(t *testing.T, demo string) ([]distFile, deployedSite) {
 		t.Fatalf("deploy %s fixture: %v", demo, err)
 	}
 
-	return files, deployedSite{slug: res.Site.Slug, reads: ns.Reads}
+	return files, deployedSite{slug: res.Paste.Slug, reads: ns.Reads}
 }
 
 func readBody(t *testing.T, resp *http.Response) []byte {
