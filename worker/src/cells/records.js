@@ -100,6 +100,18 @@ export async function loadManifest(storage, ver) {
   return (await storage.get(manifestKey(ver))) ?? null;
 }
 
+// The served version's manifest: the row's own copy where it holds one,
+// otherwise the copy stored under the version the row names.
+export async function servedManifestOf(storage, row) {
+  return row.manifest ?? (row.servedVer ? loadManifest(storage, row.servedVer) : null);
+}
+
+// The row as callers see it, its served manifest included.
+export async function wholeRow(storage, row) {
+  const manifest = await servedManifestOf(storage, row);
+  return manifest === null ? row : { ...row, manifest };
+}
+
 // Cloudflare refuses a put or delete of more than MAX_PUT_ENTRIES keys at once;
 // inside a transaction the batches still land as one.
 export async function putInBatches(tx, entries) {
