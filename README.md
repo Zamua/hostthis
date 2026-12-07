@@ -20,6 +20,44 @@ graph), NDJSON logs and plain text at a random URL,
 static site. No signup: your ssh key is your identity, and only it can change
 what it uploaded. Everything persists until you delete it.
 
+## FIRST RUN
+
+All you need is ssh and a key (`ssh-keygen -t ed25519` if you have none). There
+is nothing to install or sign up for.
+
+Paste a note. The URL is on stdout; what was detected and a QR code are on
+stderr:
+
+```
+$ cat notes.md | ssh -T hostthis.dev
+markdown, 1.2k, v1.
+https://abc12345.hostthis.dev
+```
+
+Share a diff for review:
+
+```
+$ git diff | ssh -T hostthis.dev
+diff, 3.4k, v1.
+https://def67890.hostthis.dev
+```
+
+Publish a new version of the note at the same URL:
+
+```
+$ cat notes.md | ssh -T hostthis.dev abc12345
+v2 saved: markdown, 1.3k.
+https://abc12345.hostthis.dev
+```
+
+Host a built static site:
+
+```
+$ tar czf - dist/ | ssh -T hostthis.dev
+site: 4 file(s), 48.0k, v1.
+https://ghj23456.hostthis.dev
+```
+
 ## UPLOAD
 
 ```
@@ -214,7 +252,7 @@ site     1 GiB unpacked
 ```
 0  ok              4  not found            8  refused by screening
 1  error           6  rate limited         9  key at its upload limit
-2  usage           7  banned
+2  usage           7  banned               10  network at its upload limit
 3  no ssh key      (5 is reserved)
 ```
 
