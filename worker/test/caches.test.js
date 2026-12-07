@@ -158,7 +158,7 @@ test("a conditional request or a HEAD that misses fills nothing", async () => {
   assert.deepEqual(w.payloadCalls, []);
 });
 
-test("errors, misses and lifecycle pages are never stored", async () => {
+test("errors, unknown slugs and lifecycle pages are never stored", async () => {
   const cache = new FakeCache();
   await withCaches(cache, async () => {
     const empty = world(TTL);
@@ -183,7 +183,7 @@ test("errors, misses and lifecycle pages are never stored", async () => {
   assert.ok(!cache.calls.some((c) => c.startsWith("put")));
 });
 
-test("a site's 404.html answers a miss with a 404 the edge never stores, even after its own 200", async () => {
+test("a site's 404.html answers a miss with a 404, even after its own 200 is cached", async () => {
   const cache = new FakeCache();
   const page = "<h1>not here</h1>";
   await withCaches(cache, async () => {
@@ -211,7 +211,6 @@ test("a site's 404.html answers a miss with a 404 the edge never stores, even af
         await settle(w);
       }
     }
-    assert.equal(cache.entries.size, stored, "no miss is stored");
   });
 });
 
@@ -590,4 +589,81 @@ test("a file its owner declared immutable is served so, from the cell and from t
     assert.equal(revalidated.headers.get("Cache-Control"), immutable);
   });
   assert.equal(w.cellRequests.length, 3, "each path was read once, then served from the edge");
+});
+
+function siteRow(files) {
+  const entry = (key) => ({ Key: key, Size: 2, DecodedSize: 2, ContentType: "text/plain", Kind: "" });
+  return {
+    kind: "site", status: "ready", updatedAt: Date.UTC(2026, 0, 1), uploadId: "u1",
+    manifest: { Files: Object.fromEntries(files.map((f) => [f, entry(`k-${f}`)])) },
+  };
+}
+
+for (const [name, files] of [["bare", ["index.html"]], ["own page's", ["index.html", "404.html"]]]) {
+  test(`a missing path's ${name} 404 is stored for a minute, and a hit makes no cell call`, async () => {
+    const cache = new FakeCache();
+    const w = world(TTL);
+    w.row(SLUG, siteRow(files));
+    for (const f of files) w.blob(`k-${f}`, "ok");
+    await withCaches(cache, async () => {
+      const miss = await w.fetch(at("/a.png"));
+      const missHeaders = headersOf(miss);
+      const body = await miss.text();
+      await settle(w);
+
+      const [[, entry]] = cache.entries;
+      assert.equal(entry.status, 404);
+      const kept = new Headers(entry.headers);
+      assert.equal(kept.get("Cache-Control"), "public, max-age=60");
+      assert.equal(kept.get("Cache-Tag"), SLUG);
+
+      const calls = w.cellRequests.length;
+      for (const init of [{}, { method: "HEAD" }, { headers: { "If-None-Match": "*" } }, { headers: { Range: "bytes=0-1" } }]) {
+        const hit = await w.fetch(at("/a.png"), init);
+        assert.equal(hit.status, 404);
+        assert.deepEqual(headersOf(hit), missHeaders);
+        assert.equal(await hit.text(), init.method === "HEAD" ? "" : body);
+      }
+      assert.equal(w.cellRequests.length, calls);
+
+      // The purge a redeploy sends drops the entry (the same host and tag as
+      // a 200's), and the added file is served.
+      w.row(SLUG, siteRow([...files, "a.png"]));
+      w.blob("k-a.png", "ok");
+      cache.entries.clear();
+      assert.equal((await w.fetch(at("/a.png"))).status, 200);
+    });
+  });
+}
+
+test("a missing path's 404 is stored no longer than a shorter TTL", async () => {
+  const cache = new FakeCache();
+  const w = world({ HOSTTHIS_EDGE_CACHE_TTL_S: "5" });
+  w.row(SLUG, siteRow(["index.html"]));
+  await withCaches(cache, async () => {
+    await (await w.fetch(at("/a.png"))).text();
+    await settle(w);
+  });
+  const [[, entry]] = cache.entries;
+  assert.equal(new Headers(entry.headers).get("Cache-Control"), "public, max-age=5");
+});
+
+test("a cache that applies a conditional or a range to a stored 404 is asked again without it", async () => {
+  const stored = { "Cache-Control": "public, max-age=60", "X-Hostthis-Miss": "" };
+  const asked = [];
+  const cache = {
+    async match(request) {
+      asked.push([...request.headers.keys()]);
+      const status = request.headers.has("range") ? 206 : 404;
+      return new Response("gone\n", { status, headers: stored });
+    },
+    put: async () => {},
+  };
+  const read = withEdgeCache(() => assert.fail("a hit reached the read path"), { cache, ttl: 60, build: "b" });
+  const target = { slug: SLUG, path: "/a.png", host: `${SLUG}.paste.test`, mount: "", flags: { raw: false, files: false } };
+  const res = await read(new Request(at("/a.png"), { headers: { Range: "bytes=0-1" } }), {}, {}, target);
+  assert.equal(res.status, 404);
+  assert.equal(res.headers.get("Cache-Control"), null);
+  assert.equal(res.headers.get("X-Hostthis-Miss"), null);
+  assert.deepEqual(asked, [["range"], []]);
 });
