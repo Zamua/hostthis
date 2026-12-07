@@ -17,7 +17,7 @@
   },
   "shells": {
     "mdshell": {
-      "version": "mdshell-v11",
+      "version": "mdshell-v12",
       "csp": "shell",
       "assets": {
         "marked.min.js": "text/javascript; charset=utf-8",
@@ -43,7 +43,7 @@
     "mermaidshell": {
       "version": "mermaidshell-v4",
       "csp": "shell",
-      "note": "mdshell lazy-loads pele.min.js by name when a document has a mermaid fence.",
+      "note": "mdshell lazy-loads pele.min.js under its own version when a document has a mermaid fence: bump it too when pele changes.",
       "assets": {
         "pele.min.js": "text/javascript; charset=utf-8",
         "mermaid.js": "text/javascript; charset=utf-8",
