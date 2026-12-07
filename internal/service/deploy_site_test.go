@@ -16,7 +16,7 @@ import (
 
 // deployFixture wires real metadata repos + a real compressed blob store so
 // the test exercises the actual untar -> blob -> manifest -> persist path.
-func deployFixture(t *testing.T) (*DeploySite, *storage.Sites, *storage.CompressedBlobStore) {
+func deployFixture(t *testing.T) (*DeploySite, DirectoryRepo, *storage.CompressedBlobStore) {
 	t.Helper()
 	d, sites, blobs, _ := deployStack(t)
 	return d, sites, blobs
@@ -24,11 +24,11 @@ func deployFixture(t *testing.T) (*DeploySite, *storage.Sites, *storage.Compress
 
 // deployStack is deployFixture plus the blob key ledger, for tests that count
 // what a deploy left in the store.
-func deployStack(t *testing.T) (*DeploySite, *storage.Sites, *storage.CompressedBlobStore, *keyLedger) {
+func deployStack(t *testing.T) (*DeploySite, DirectoryRepo, *storage.CompressedBlobStore, *keyLedger) {
 	t.Helper()
 	blobs, root := realBlobsAt(t)
-	sites := storage.NewSites(newRepo(t))
-	d := NewDeploySite(sites, newRepo(t), blobs)
+	sites := newRepo(t)
+	d := NewDeploySite(sites, blobs)
 	d.Now = func() time.Time { return fixedNow }
 	return d, sites, blobs, root
 }
@@ -40,9 +40,7 @@ func assertNoObjects(t *testing.T, root *keyLedger) {
 	}
 }
 
-// ownerCharge is the identity's charged bytes. A directory is a paste, so
-// its bytes live in the ARTIFACT sum - the site port reports zero to avoid
-// counting them twice (storage.Sites.SumActiveBytesByOwner).
+// ownerCharge is the identity's charged bytes.
 func ownerCharge(t *testing.T, owner string) int64 {
 	t.Helper()
 	n, err := newRepo(t).SumActiveBytesByOwner(owner, time.Now().UTC())
@@ -77,10 +75,10 @@ func TestDeploySite_HappyPath(t *testing.T) {
 	if err != nil {
 		t.Fatalf("deploy: %v", err)
 	}
-	if len(res.Site.Manifest.Files) != 3 {
-		t.Fatalf("manifest files: got %d, want 3", len(res.Site.Manifest.Files))
+	if len(res.Paste.Manifest.Files) != 3 {
+		t.Fatalf("manifest files: got %d, want 3", len(res.Paste.Manifest.Files))
 	}
-	got, err := sites.Get(res.Site.Slug)
+	got, err := sites.Get(res.Paste.Slug)
 	if err != nil {
 		t.Fatalf("get site: %v", err)
 	}
@@ -107,7 +105,7 @@ func TestDeploySite_Delete(t *testing.T) {
 	if err != nil {
 		t.Fatalf("deploy: %v", err)
 	}
-	slug := res.Site.Slug
+	slug := res.Paste.Slug
 
 	// A foreign identity collapses to ErrNotFound and leaves the site intact.
 	if err := d.Delete(slug, ownerOf("key:other")); !errors.Is(err, ErrNotFound) {
@@ -148,10 +146,10 @@ func TestDeploySite_ShapeFromManifest(t *testing.T) {
 			if err != nil {
 				t.Fatalf("deploy: %v", err)
 			}
-			if res.Site.Kind != tc.want {
-				t.Fatalf("deployed kind: got %q, want %q", res.Site.Kind, tc.want)
+			if res.Paste.Kind != tc.want {
+				t.Fatalf("deployed kind: got %q, want %q", res.Paste.Kind, tc.want)
 			}
-			got, err := sites.Get(res.Site.Slug)
+			got, err := sites.Get(res.Paste.Slug)
 			if err != nil {
 				t.Fatalf("get: %v", err)
 			}
@@ -171,13 +169,13 @@ func TestDeployToSlug_ReDecidesShape(t *testing.T) {
 	if err != nil {
 		t.Fatalf("deploy knowledge base: %v", err)
 	}
-	if r1.Site.Kind != domain.KindKnowledgeBase {
-		t.Fatalf("first deploy kind: got %q, want knowledgebase", r1.Site.Kind)
+	if r1.Paste.Kind != domain.KindKnowledgeBase {
+		t.Fatalf("first deploy kind: got %q, want knowledgebase", r1.Paste.Kind)
 	}
-	if _, err := d.DeployToSlug(context.Background(), r1.Site.Slug, bytes.NewReader(gzipTar(t, map[string]string{"index.html": "<h1>site now</h1>"})), ownerOf(owner)); err != nil {
+	if _, err := d.DeployToSlug(context.Background(), r1.Paste.Slug, bytes.NewReader(gzipTar(t, map[string]string{"index.html": "<h1>site now</h1>"})), ownerOf(owner)); err != nil {
 		t.Fatalf("redeploy: %v", err)
 	}
-	got, err := sites.Get(r1.Site.Slug)
+	got, err := sites.Get(r1.Paste.Slug)
 	if err != nil {
 		t.Fatalf("get after redeploy: %v", err)
 	}
@@ -202,12 +200,12 @@ func TestDeploySite_ChargesCompressedFinalManifest(t *testing.T) {
 	if err != nil {
 		t.Fatalf("deploy: %v", err)
 	}
-	if len(r.Site.Manifest.Files) != 1 {
-		t.Fatalf("normalized duplicate should leave one path, got %d", len(r.Site.Manifest.Files))
+	if len(r.Paste.Manifest.Files) != 1 {
+		t.Fatalf("normalized duplicate should leave one path, got %d", len(r.Paste.Manifest.Files))
 	}
 	used := ownerCharge(t, owner)
-	compressed := int64(r.Site.Manifest.CompressedSize())
-	uncompressed := int64(r.Site.Manifest.Size())
+	compressed := int64(r.Paste.Manifest.CompressedSize())
+	uncompressed := int64(r.Paste.Manifest.Size())
 	if used != compressed {
 		t.Fatalf("charge should equal the final manifest's compressed size: used %d, compressed %d", used, compressed)
 	}
@@ -232,13 +230,13 @@ func TestDeploySite_UploadsShareNothing(t *testing.T) {
 	if err != nil {
 		t.Fatalf("deploy 2: %v", err)
 	}
-	if r1.Site.UploadID == r2.Site.UploadID {
-		t.Fatalf("two deploys share upload %q", r1.Site.UploadID)
+	if r1.Paste.UploadID == r2.Paste.UploadID {
+		t.Fatalf("two deploys share upload %q", r1.Paste.UploadID)
 	}
-	if err := d.Blob.DeleteUpload(context.Background(), r1.Site.UploadID); err != nil {
+	if err := d.Blob.DeleteUpload(context.Background(), r1.Paste.UploadID); err != nil {
 		t.Fatalf("delete deploy 1 bytes: %v", err)
 	}
-	if body, err := readEntry(t, blobs, r2.Site.Manifest.Files["index.html"]); err != nil || string(body) != shared {
+	if body, err := readEntry(t, blobs, r2.Paste.Manifest.Files["index.html"]); err != nil || string(body) != shared {
 		t.Fatalf("deploy 2 after deleting deploy 1 = (%q, %v), want %q", body, err, shared)
 	}
 }
@@ -258,8 +256,8 @@ func TestDeployToSlug_ReplacesInPlace(t *testing.T) {
 	if err != nil {
 		t.Fatalf("deploy v1: %v", err)
 	}
-	slug := r1.Site.Slug
-	created := r1.Site.CreatedAt
+	slug := r1.Paste.Slug
+	created := r1.Paste.CreatedAt
 	used1 := ownerCharge(t, owner)
 
 	// Re-deploy v2 with DIFFERENT, smaller content to the SAME slug.
@@ -271,11 +269,11 @@ func TestDeployToSlug_ReplacesInPlace(t *testing.T) {
 	if err != nil {
 		t.Fatalf("DeployToSlug should succeed for owned site: %v", err)
 	}
-	if r2.Site.Slug != slug {
-		t.Fatalf("in-place update changed slug: got %q want %q", r2.Site.Slug, slug)
+	if r2.Paste.Slug != slug {
+		t.Fatalf("in-place update changed slug: got %q want %q", r2.Paste.Slug, slug)
 	}
-	if !r2.Site.CreatedAt.Equal(created) {
-		t.Fatalf("created_at must be preserved across re-deploy: got %v want %v", r2.Site.CreatedAt, created)
+	if !r2.Paste.CreatedAt.Equal(created) {
+		t.Fatalf("created_at must be preserved across re-deploy: got %v want %v", r2.Paste.CreatedAt, created)
 	}
 
 	// The persisted manifest is v2's: about.html now present, index.html shrunk.
@@ -290,7 +288,7 @@ func TestDeployToSlug_ReplacesInPlace(t *testing.T) {
 	// A redeploy is an UPDATE: it appends a version and the previous one stays
 	// live, so the owner is charged for both and can roll back to either.
 	used2 := ownerCharge(t, owner)
-	if grew, wantV2 := used2-used1, int64(r2.Site.Manifest.CompressedSize()); grew != wantV2 {
+	if grew, wantV2 := used2-used1, int64(r2.Paste.Manifest.CompressedSize()); grew != wantV2 {
 		t.Fatalf("a redeploy must add exactly its own size: grew %d, v2 is %d", grew, wantV2)
 	}
 
@@ -329,7 +327,7 @@ func TestDeployToSlug_FreesOldChargesNewDelta(t *testing.T) {
 	}
 
 	// Shrink the existing site in place to a few bytes, freeing the budget.
-	if _, err := d.DeployToSlug(context.Background(), r1.Site.Slug, bytes.NewReader(gzipTar(t, map[string]string{"index.html": "<h1>tiny</h1>"})), ownerOf(owner)); err != nil {
+	if _, err := d.DeployToSlug(context.Background(), r1.Paste.Slug, bytes.NewReader(gzipTar(t, map[string]string{"index.html": "<h1>tiny</h1>"})), ownerOf(owner)); err != nil {
 		t.Fatalf("shrink in place: %v", err)
 	}
 
@@ -361,8 +359,8 @@ func TestDeployToSlug_ForeignSlug(t *testing.T) {
 	if err != nil {
 		t.Fatalf("alice deploy: %v", err)
 	}
-	slug := r.Site.Slug
-	aliceKey := r.Site.Manifest.Files["index.html"].Key
+	slug := r.Paste.Slug
+	aliceKey := r.Paste.Manifest.Files["index.html"].Key
 
 	_, err = d.DeployToSlug(context.Background(), slug, bytes.NewReader(gzipTar(t, map[string]string{"index.html": "<h1>mallory</h1>"})), ownerOf("key:mallory"))
 	if !errors.Is(err, ErrNotFound) {
@@ -487,25 +485,27 @@ func TestGuard_DeployManifestSizeCapStoresNothing(t *testing.T) {
 	assertNoObjects(t, root)
 }
 
-// scriptedSiteRepo is a real site repo whose writes can be made to answer with
-// a scripted error instead.
-type scriptedSiteRepo struct {
-	*storage.Sites
-	insertErr, replaceErr error
+// scriptedRepo is a real repo whose writes can be made to answer with a
+// scripted error instead.
+type scriptedRepo struct {
+	DirectoryRepo
+	insertErr, appendErr error
 }
 
-func (r scriptedSiteRepo) InsertWithQuotaCheck(ctx context.Context, s domain.Site, stored int, userCap int64, now time.Time) error {
+func (r scriptedRepo) InsertWithQuotaCheck(ctx context.Context, p domain.Paste, userCap int64, now time.Time) error {
 	if r.insertErr != nil {
 		return r.insertErr
 	}
-	return r.Sites.InsertWithQuotaCheck(ctx, s, stored, userCap, now)
+	return r.DirectoryRepo.InsertWithQuotaCheck(ctx, p, userCap, now)
 }
 
-func (r scriptedSiteRepo) ReplaceWithQuotaCheck(ctx context.Context, s domain.Site, stored int, userCap int64, now time.Time) (domain.AppendResult, error) {
-	if r.replaceErr != nil {
-		return domain.AppendResult{}, r.replaceErr
+func (r scriptedRepo) AppendManifestVersion(ctx context.Context, slug domain.Slug, generation string, kind domain.ContentKind,
+	uploadID string, m domain.Manifest, size int, userCap int64, now time.Time, base int,
+) (domain.AppendResult, error) {
+	if r.appendErr != nil {
+		return domain.AppendResult{}, r.appendErr
 	}
-	return r.Sites.ReplaceWithQuotaCheck(ctx, s, stored, userCap, now)
+	return r.DirectoryRepo.AppendManifestVersion(ctx, slug, generation, kind, uploadID, m, size, userCap, now, base)
 }
 
 // A refused metadata write deletes the objects staged for it. An error that
@@ -522,8 +522,7 @@ func TestDeploySite_FailedInsertObjects(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			_, _, blobs, root := deployStack(t)
-			d := NewDeploySite(scriptedSiteRepo{Sites: storage.NewSites(newRepo(t)), insertErr: tc.insertErr},
-				newRepo(t), blobs)
+			d := NewDeploySite(scriptedRepo{DirectoryRepo: newRepo(t), insertErr: tc.insertErr}, blobs)
 			if _, err := d.Deploy(context.Background(), bytes.NewReader(gzipTar(t, map[string]string{"index.html": "<h1>x</h1>"})), ownerOf("key:owner")); err == nil {
 				t.Fatal("deploy succeeded against a failing insert")
 			}
@@ -544,15 +543,15 @@ func TestDeployToSlug_RefusedRedeployDeletesItsUpload(t *testing.T) {
 	}
 	before := objectsUnder(t, root)
 
-	d.Sites = scriptedSiteRepo{Sites: sites, replaceErr: domain.ErrOverUserQuota}
+	d.Pastes = scriptedRepo{DirectoryRepo: sites, appendErr: domain.ErrOverUserQuota}
 	v2 := gzipTar(t, map[string]string{"index.html": "<h1>v2</h1>", "app.js": "1"})
-	if _, err := d.DeployToSlug(context.Background(), r1.Site.Slug, bytes.NewReader(v2), ownerOf("key:owner")); !errors.Is(err, ErrOverQuota) {
+	if _, err := d.DeployToSlug(context.Background(), r1.Paste.Slug, bytes.NewReader(v2), ownerOf("key:owner")); !errors.Is(err, ErrOverQuota) {
 		t.Fatalf("refused redeploy = %v, want ErrOverQuota", err)
 	}
 	if after := objectsUnder(t, root); after != before {
 		t.Fatalf("objects after refused redeploy = %d, want the %d v1 holds", after, before)
 	}
-	if body, err := readEntry(t, blobs, r1.Site.Manifest.Files["index.html"]); err != nil || string(body) != "<h1>v1</h1>" {
+	if body, err := readEntry(t, blobs, r1.Paste.Manifest.Files["index.html"]); err != nil || string(body) != "<h1>v1</h1>" {
 		t.Fatalf("v1 after refused redeploy = (%q, %v)", body, err)
 	}
 }
@@ -562,16 +561,16 @@ func TestDeployToSlug_RefusedRedeployDeletesItsUpload(t *testing.T) {
 // collidingSites reports the slug-taken sentinel for the first `left` inserts
 // and hands the rest to the real repo.
 type collidingSites struct {
-	SiteRepo
+	DirectoryRepo
 	left int
 }
 
-func (r *collidingSites) InsertWithQuotaCheck(ctx context.Context, site domain.Site, versionCap int, estimated int64, now time.Time) error {
+func (r *collidingSites) InsertWithQuotaCheck(ctx context.Context, p domain.Paste, userCap int64, now time.Time) error {
 	if r.left > 0 {
 		r.left--
 		return domain.ErrSlugTaken
 	}
-	return r.SiteRepo.InsertWithQuotaCheck(ctx, site, versionCap, estimated, now)
+	return r.DirectoryRepo.InsertWithQuotaCheck(ctx, p, userCap, now)
 }
 
 // A slug collision retries metadata only: the one-shot archive still deploys
@@ -589,12 +588,12 @@ func TestDeploySite_SlugCollisionDoesNotRestageArchive(t *testing.T) {
 
 	t.Run("one collision then lands", func(t *testing.T) {
 		d, sites, blobs, root := deployStack(t)
-		d.Sites = &collidingSites{SiteRepo: sites, left: 1}
+		d.Pastes = &collidingSites{DirectoryRepo: sites, left: 1}
 		res, err := d.Deploy(context.Background(), bytes.NewReader(gzipTar(t, files)), ownerOf("key:owner"))
 		if err != nil {
 			t.Fatalf("deploy: %v", err)
 		}
-		got, err := sites.Get(res.Site.Slug)
+		got, err := sites.Get(res.Paste.Slug)
 		if err != nil {
 			t.Fatalf("get committed site: %v", err)
 		}
@@ -610,7 +609,7 @@ func TestDeploySite_SlugCollisionDoesNotRestageArchive(t *testing.T) {
 
 	t.Run("budget exhausted", func(t *testing.T) {
 		d, sites, _, root := deployStack(t)
-		d.Sites = &collidingSites{SiteRepo: sites, left: maxDeployRetries}
+		d.Pastes = &collidingSites{DirectoryRepo: sites, left: maxDeployRetries}
 		if _, err := d.Deploy(context.Background(), bytes.NewReader(gzipTar(t, files)), ownerOf("key:owner")); !errors.Is(err, ErrSlugTaken) {
 			t.Fatalf("deploy = %v, want ErrSlugTaken", err)
 		}
@@ -656,5 +655,74 @@ func TestGuard_DeployArchiveCap(t *testing.T) {
 				assertNoObjects(t, root)
 			}
 		})
+	}
+}
+
+// A document, another identity's directory and a missing slug answer alike, so
+// neither existence nor ownership leaks.
+func TestDeploySite_UnownedSlugsReadAsMissing(t *testing.T) {
+	d, repo, _, _ := deployStack(t)
+	theirs, err := d.Deploy(context.Background(), bytes.NewReader(gzipTar(t, map[string]string{"index.html": "x"})), ownerOf("key:alice"))
+	if err != nil {
+		t.Fatalf("deploy: %v", err)
+	}
+	doc := theirs.Paste
+	doc.Slug, doc.Identity, doc.Kind = "document", "key:mallory", domain.KindHTML
+	if err := repo.InsertWithQuotaCheck(context.Background(), doc, 0, fixedNow); err != nil {
+		t.Fatalf("seed document: %v", err)
+	}
+	mallory := ownerOf("key:mallory")
+	for name, slug := range map[string]domain.Slug{"document": doc.Slug, "foreign": theirs.Paste.Slug, "missing": "nosite23"} {
+		_, redeploy := d.DeployToSlug(context.Background(), slug, bytes.NewReader(gzipTar(t, map[string]string{"index.html": "y"})), mallory)
+		_, have := d.Have(slug, mallory)
+		for verb, err := range map[string]error{"redeploy": redeploy, "have": have, "delete": d.Delete(slug, mallory)} {
+			if !errors.Is(err, ErrNotFound) {
+				t.Errorf("%s of a %s slug = %v, want ErrNotFound", verb, name, err)
+			}
+		}
+	}
+}
+
+// remintingRepo deletes the slug and mints it again just before the append, as
+// a concurrent session could while an archive streams.
+type remintingRepo struct {
+	DirectoryRepo
+	t *testing.T
+}
+
+func (r remintingRepo) AppendManifestVersion(ctx context.Context, slug domain.Slug, generation string, kind domain.ContentKind,
+	uploadID string, m domain.Manifest, size int, userCap int64, now time.Time, base int,
+) (domain.AppendResult, error) {
+	old, err := r.Get(slug)
+	if err != nil {
+		r.t.Fatalf("get: %v", err)
+	}
+	if _, err := r.Delete(slug, old.Identity, old.CreatedAt); err != nil {
+		r.t.Fatalf("delete: %v", err)
+	}
+	old.Generation = domain.NewPasteGeneration()
+	old.CreatedAt = old.CreatedAt.Add(time.Second)
+	if err := r.InsertWithQuotaCheck(ctx, old, 0, old.CreatedAt); err != nil {
+		r.t.Fatalf("re-mint: %v", err)
+	}
+	return r.DirectoryRepo.AppendManifestVersion(ctx, slug, generation, kind, uploadID, m, size, userCap, now, base)
+}
+
+// A redeploy authorized for one incarnation of a slug cannot append to its
+// replacement.
+func TestDeployToSlug_FencesAReplacedIncarnation(t *testing.T) {
+	d, repo, _, _ := deployStack(t)
+	owner := ownerOf("key:owner")
+	r1, err := d.Deploy(context.Background(), bytes.NewReader(gzipTar(t, map[string]string{"index.html": "v1"})), owner)
+	if err != nil {
+		t.Fatalf("deploy: %v", err)
+	}
+	d.Pastes = remintingRepo{DirectoryRepo: repo, t: t}
+	_, err = d.DeployToSlug(context.Background(), r1.Paste.Slug, bytes.NewReader(gzipTar(t, map[string]string{"index.html": "v2"})), owner)
+	if !errors.Is(err, ErrNotFound) {
+		t.Fatalf("redeploy = %v, want ErrNotFound", err)
+	}
+	if ver, _, err := repo.HeadManifest(r1.Paste.Slug); err != nil || ver != 1 {
+		t.Fatalf("replacement head = (v%d, %v), want only v1", ver, err)
 	}
 }

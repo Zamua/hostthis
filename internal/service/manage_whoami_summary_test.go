@@ -8,7 +8,6 @@ import (
 	"time"
 
 	"github.com/Zamua/hostthis/internal/domain"
-	"github.com/Zamua/hostthis/internal/storage"
 )
 
 // used_bytes is the figure the quota charges, across pastes and sites, and
@@ -16,7 +15,7 @@ import (
 func TestWhoami_ReportsTheQuotaFigure(t *testing.T) {
 	blobs, repo := realBlobs(t), newRepo(t)
 	upload, manage := NewUpload(repo, blobs), NewManage(repo, blobs)
-	deploy := NewDeploySite(storage.NewSites(repo), repo, blobs)
+	deploy := NewDeploySite(repo, blobs)
 	fixedNowFn := func() time.Time { return fixedNow }
 	upload.Now, manage.Now, deploy.Now = fixedNowFn, fixedNowFn, fixedNowFn
 	owner := ownerOf("key:whoami")

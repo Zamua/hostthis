@@ -138,7 +138,7 @@ internal/
   http/              apex landing page, agent notes, health endpoints
   worker/            metadata adapters over the Worker
   workertest/        runs the Worker locally for tests
-  storage/           site view, blob store layers, storage contract tests
+  storage/           blob store layers, storage contract tests
   archive/           safe untar of site archives
   zstdenc/           the at-rest compression format
   mime/              content sniffing

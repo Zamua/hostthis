@@ -733,12 +733,9 @@ func (r *PasteRepo) OwnerSummary(owner string, now time.Time) (domain.OwnerSumma
 	return domain.OwnerSummary{Active: active, FirstSeen: first, PasteBytes: bytes, RoomBytes: charge.RoomBytes}, nil
 }
 
-// --- the site surface -------------------------------------------------------
-//
-// A directory IS a paste whose version carries N manifest entries, so these
-// three methods are all storage.Sites needs to run on cells: no site class, no
-// second quota, no second enumeration index. The slug namespace stays global
-// because the paste cell IS the slug.
+// A directory IS a paste whose version carries N manifest entries: no site
+// class, no second quota, no second enumeration index. The slug namespace stays
+// global because the paste cell IS the slug.
 
 // AppendManifestVersion appends a retained file-set version under the directory
 // shape this deploy decided. A base above zero names the version it was

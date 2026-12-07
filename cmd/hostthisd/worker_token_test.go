@@ -44,8 +44,6 @@ func probeWorker(t *testing.T, logger *slog.Logger) map[string]error {
 
 	_, err = meta.Repo.Get(slug)
 	probes["paste repo"] = notFound(err)
-	_, err = meta.Sites.Get(slug)
-	probes["sites"] = notFound(err)
 	_, err = meta.KeyGate.AdmitNewKey("SHA256:token-probe", "203.0.113.0/24", time.Now(), 20, time.Hour)
 	probes["key gate"] = err
 	_, err = meta.AppRooms.List(slug)
