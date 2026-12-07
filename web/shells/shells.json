@@ -17,7 +17,7 @@
   },
   "shells": {
     "mdshell": {
-      "version": "mdshell-v10",
+      "version": "mdshell-v11",
       "csp": "shell",
       "assets": {
         "marked.min.js": "text/javascript; charset=utf-8",
@@ -27,7 +27,7 @@
       }
     },
     "diffshell": {
-      "version": "diffshell-v34",
+      "version": "diffshell-v35",
       "csp": "shell",
       "note": "mdshell lazy-loads highlight.min.js and hljs-*.css under its own version: bump it too when they change.",
       "assets": {
@@ -41,7 +41,7 @@
       }
     },
     "mermaidshell": {
-      "version": "mermaidshell-v3",
+      "version": "mermaidshell-v4",
       "csp": "shell",
       "note": "mdshell lazy-loads pele.min.js by name when a document has a mermaid fence.",
       "assets": {
@@ -113,12 +113,15 @@
       }
     },
     "common": {
-      "version": "common-v6",
+      "version": "common-v7",
       "note": "No page: every shell loads these under its own version, so a change here also needs a bump of each shell that loads the file.",
       "assets": {
         "deeplink.js": "text/javascript; charset=utf-8",
         "linegutter.js": "text/javascript; charset=utf-8",
-        "linegutter.css": "text/css; charset=utf-8"
+        "linegutter.css": "text/css; charset=utf-8",
+        "icons.js": "text/javascript; charset=utf-8",
+        "footer.js": "text/javascript; charset=utf-8",
+        "footer.css": "text/css; charset=utf-8"
       }
     }
   }

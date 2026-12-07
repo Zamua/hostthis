@@ -310,8 +310,10 @@
   btnSide.addEventListener("click", function () { pick("side-by-side"); });
   syncButtons();
 
+  var rawResp = null;
   fetch(location.pathname + "?raw=1")
     .then(function (resp) {
+      rawResp = resp;
       // A 503 explains itself (docs/SPEC.md "Pod storage").
       if (resp.status === 503) return resp.text().then(function (t) { throw new Error(t.trim()); });
       if (!resp.ok) throw new Error("");
@@ -320,6 +322,7 @@
     .then(function (text) {
       diffText = text;
       render();
+      window.HostthisFooter.add(rawResp, text);
     })
     .catch(function (err) {
       mount.setAttribute("aria-busy", "false");

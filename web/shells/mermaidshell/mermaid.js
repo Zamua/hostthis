@@ -33,6 +33,8 @@
       return fail("Diagram failed to render.\n\n" + (e && e.message ? e.message : String(e)));
     }
 
+    window.HostthisFooter.add(resp, src);
+
     var title = src.split("\n").find(function (l) { return l.trim(); });
     if (title) document.title = title.trim().slice(0, 80);
   } catch (e) {

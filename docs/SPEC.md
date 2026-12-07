@@ -94,6 +94,14 @@ Format gate"): a paste must carry at least one real unified-diff hunk
 header to auto-detect as a diff, so an ordinary text paste that merely
 contains `+`/`-` lines is not mis-rendered; `--type diff` forces it.
 
+**The paste footer.** A rendered markdown, diff or mermaid page ends with a
+small bar: a link to the raw source (`?raw=1`), a button that copies it, and
+`hostthis` with the date the paste was last updated (the raw read's
+`Last-Modified`). Every code block in a markdown page has its own copy button,
+in a strip above the code so it covers no text. The copy buttons appear only
+where the browser offers a clipboard (a secure context). A page that failed to
+render has no bar.
+
 **Fenced blocks in a markdown paste.** A ` ```mermaid ` block becomes a
 diagram, drawn by the same renderer the standalone mermaid kind uses and
 fetched only when such a fence is present, so a prose paste never loads it.

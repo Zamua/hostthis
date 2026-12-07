@@ -72,6 +72,10 @@ pre code {
 }
 /* The highlight theme colours the tokens; the block keeps this page's box. */
 article pre code.hljs { padding: 0; background: transparent; overflow: visible; }
+/* The copy button sits in the padding above the code, so it covers no text. */
+.codeblock { position: relative; margin: 0 0 1rem; }
+.codeblock pre { margin: 0; padding-top: 2.5rem; }
+.codeblock .ht-btn { position: absolute; top: 0.35rem; right: 0.35rem; padding: 0.35rem; border-color: transparent; }
 img { max-width: 100%; height: auto; }
 table {
   border-collapse: collapse;

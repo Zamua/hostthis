@@ -37,6 +37,16 @@
     return loadScript("/_hostthis/pele.min.js").then(function () { return window.pele; });
   }
 
+  // addCodeCopy gives a code block its copy button, in a strip of its own above
+  // the first line. Called before tinting, while the text is still the source.
+  function addCodeCopy(code) {
+    var box = document.createElement("div");
+    box.className = "codeblock";
+    var pre = code.parentElement;
+    pre.replaceWith(box);
+    box.append(pre, window.HostthisFooter.copyButton(code.textContent.replace(/\n$/, ""), "", "copy code"));
+  }
+
   // tintDiff colours a fenced diff line by line. textContent is read and
   // written per line, so the user's bytes are never interpreted as markup.
   function tintDiff(code) {
@@ -177,6 +187,8 @@
     });
     if (blocks.length) renderMermaidBlocks(blocks);
 
+    if (window.HostthisFooter.canCopy) content.querySelectorAll("pre > code").forEach(addCodeCopy);
+
     // A ```diff fence is a LANGUAGE TAG, the same as ```java: it asks for
     // highlighting inside a code block, not for the standalone diff viewer's
     // chrome. Tinting by leading character is the whole grammar, so it needs
@@ -188,6 +200,8 @@
     var fences = content.querySelectorAll(
       'pre > code[class*="language-"]:not(.language-diff):not(.language-patch)');
     if (fences.length) highlightBlocks(fences);
+
+    window.HostthisFooter.add(resp, md);
 
     // Resolve the fragment only now. The browser already tried at parse time,
     // when #content was empty, so without this a deep link lands at the top.
