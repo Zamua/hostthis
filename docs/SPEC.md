@@ -4636,21 +4636,32 @@ own host, the pod address check refuses a name's host as it does a slug's,
 and a room checks the page's origin against the name it was opened on. The
 name never appears in hostthisd's output; the slug's own URL keeps working.
 
+`HOSTTHIS_INTERNAL_HOSTS` (comma separated hostnames) names the only hosts the
+internal router answers on. A listed host is internal even when it is under the
+apex or looks like an app's flat host, and every other host that is not public
+answers 404 whatever it carries. This lets a deployment serve the internal
+router on a name of its own zone, where the zone's firewall rules apply, and
+nowhere else. Unset or empty, every host that is not public is internal. It has
+no effect without `HOSTTHIS_APEX_DOMAIN`. Pick names that do not parse as a
+slug.
+
 `HOSTTHIS_APEX_DOMAIN` on the Worker turns the split on. Unset or empty, the
 Worker runs only the internal router, exactly as above, whatever the Host and
 headers, and serves nothing public (see "Real-time room relay" for its Room
 cells in that mode). Set, each request is classified in this order:
 
-1. **Public host.** A request whose host is the apex or any name under it
+1. **Public host.** A request whose host is not listed as internal and is the apex or any name under it
    (`<apex>`, `<slug>.<apex>`, `www.<apex>`, `a.b.<apex>`), or an app's host
    under a flat suffix (below), goes to the public router, whatever its path, query, method or headers, a valid token
    included. Nothing a public request carries reaches the internal router or
    the payload bucket, and it reaches a cell only as values the public router
    parsed (below).
-2. **No token, no internal router.** With `HOSTTHIS_WORKER_TOKEN` unset or
+2. **Unlisted host.** With `HOSTTHIS_INTERNAL_HOSTS` set, a request whose host
+   is neither public nor listed answers 404.
+3. **No token, no internal router.** With `HOSTTHIS_WORKER_TOKEN` unset or
    empty, every other request, `/healthz` included, answers 503: a Worker with
    a public surface never runs an open internal router.
-3. **Forwarded.** A request carrying `X-Hostthis-Forwarded-Host` and a valid
+4. **Forwarded.** A request carrying `X-Hostthis-Forwarded-Host` and a valid
    token goes to the public router as if addressed to that host. The header is
    read only after the token check, so it gives a caller nothing the token did
    not already give. A forwarded host that is not a well-formed hostname
@@ -4659,7 +4670,7 @@ cells in that mode). Set, each request is classified in this order:
    request is internal (401, or `/healthz`). A forwarded request's client
    address is the `X-Hostthis-Client-IP` header, trusted for the same reason;
    a direct request's is never read from it.
-4. **Internal.** Everything else reaches the internal router, unchanged.
+5. **Internal.** Everything else reaches the internal router, unchanged.
 
 Hosts compare after normalization: lowercase, no port, no trailing dot. The
 apex value is normalized the same way, so `Example.COM.:443` names
@@ -5628,6 +5639,11 @@ outside its operations. Nothing logs which token a request carried.
   create or change content.
 - **The watcher token**, described after the table.
 
+The read, admin and watcher tokens are replaced the same way as the full one:
+while `HOSTTHIS_READ_TOKEN_NEXT`, `HOSTTHIS_ADMIN_TOKEN_NEXT` or
+`HOSTTHIS_WATCHER_TOKEN_NEXT` is set, either value is accepted, with the same
+scope.
+
 The narrower tokens are accepted from any address, and name their operation by
 the path alone: a request carrying an `op` query (which a cell would also take
 as the operation) is refused. Either may send a forwarded request (see "Public
@@ -5842,6 +5858,10 @@ HOSTTHIS_EDGE_CACHE_MAX_BYTES  largest read response the edge cache stores      
 HOSTTHIS_BLOB_CACHE_MAX_BYTES  largest decoded payload cached; 0 is off         (0)
 HOSTTHIS_WATCHER_TOKEN         the abuse watcher's token, /watcher/* only        (unset)
 HOSTTHIS_WORKER_TOKEN_NEXT     a second full token, accepted during a rotation    (unset)
+HOSTTHIS_READ_TOKEN_NEXT       likewise for the read token                        (unset)
+HOSTTHIS_ADMIN_TOKEN_NEXT      likewise for the admin token                       (unset)
+HOSTTHIS_WATCHER_TOKEN_NEXT    likewise for the watcher token                     (unset)
+HOSTTHIS_INTERNAL_HOSTS        the only hosts the internal router answers on      (unset: any non-public host)
 HOSTTHIS_INTERNAL_ALLOW        addresses and CIDRs the full token is accepted from (unset: any)
 HOSTTHIS_READ_TOKEN            read-only token for operator tools                (unset)
 HOSTTHIS_ROOMS_ALLOW           addresses and CIDRs a private rooms API serves     (unset: public)
