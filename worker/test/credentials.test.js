@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 
 import { ROUTES as ABUSE_ROUTES } from "../src/abuse-routes.js";
-import { SCOPED_OPS } from "../src/auth.js";
+import { credentialScope, SCOPED_OPS, watcherBearer } from "../src/auth.js";
 import { DENYLIST_OPS } from "../src/cells/denylist.js";
 import { IDENTITY_OPS } from "../src/cells/identity.js";
 import { PASTE_OPS } from "../src/cells/paste.js";
@@ -240,5 +240,24 @@ test("every scoped operation is an operation of its cell, and every read-scope o
       const known = family === "abuse" ? ABUSE_ROUTES.operator[`/abuse/${op}`] : tables[family][op];
       assert.ok(known, `${family} has no op ${op}`);
     }
+  }
+});
+
+test("each narrower token's next value is accepted with the same scope, only while it is set", async () => {
+  const next = {
+    HOSTTHIS_READ_TOKEN_NEXT: "read-next",
+    HOSTTHIS_ADMIN_TOKEN_NEXT: "admin-next",
+    HOSTTHIS_WATCHER_TOKEN_NEXT: "watcher-next",
+  };
+  const request = (token) => new Request("https://internal.test/", { headers: { Authorization: `Bearer ${token}` } });
+  const vars = { HOSTTHIS_WORKER_TOKEN: "full", ...next };
+  assert.equal(await credentialScope(request("read-next"), vars), "read");
+  assert.equal(await credentialScope(request("admin-next"), vars), "admin");
+  assert.equal(await credentialScope(request("watcher-next"), vars), null);
+  assert.equal(await watcherBearer(request("watcher-next"), vars), true);
+  assert.equal(await watcherBearer(request("admin-next"), vars), false);
+  for (const token of Object.values(next)) {
+    assert.equal(await credentialScope(request(token), { HOSTTHIS_WORKER_TOKEN: "full" }), null);
+    assert.equal(await watcherBearer(request(token), {}), false);
   }
 });

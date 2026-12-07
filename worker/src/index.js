@@ -2,13 +2,13 @@
 // binds by name (wrangler.jsonc durable_objects).
 import { abuseRoute } from "./abuse-routes.js";
 import { countingPageReads } from "./activity.js";
-import { bearerIs, credentialScope, scopePermits } from "./auth.js";
+import { credentialScope, scopePermits, watcherBearer } from "./auth.js";
 import { BLOB_PATH, handleBlob } from "./blobs.js";
 import { migrateRoute } from "./cells/migrate-route.js";
 import { DENYLIST_CELL, denylistPoll } from "./cells/denylist.js";
 import { purgeRoute } from "./cells/purge.js";
 import { TURN_CELL } from "./cells/turn.js";
-import { apexAliasOf, FORWARDED_HOST, isHostname, normalizeHost, publicHost, slugHostSuffix } from "./public/host.js";
+import { apexAliasOf, FORWARDED_HOST, internalHosts, isHostname, normalizeHost, publicHost, slugHostSuffix } from "./public/host.js";
 import { CONTENT_CACHE_CONTROL } from "./public/reads.js";
 import { publicRouter } from "./public/router.js";
 import { publicReads } from "./public/surface.js";
@@ -51,7 +51,7 @@ const internalRouter = {
     const scope = await credentialScope(request, env);
     // The watcher's token opens these routes and nothing else.
     if (url.pathname.startsWith("/watcher/")) {
-      if (scope !== "full" && !(await bearerIs(request, env.HOSTTHIS_WATCHER_TOKEN))) {
+      if (scope !== "full" && !(await watcherBearer(request, env))) {
         return UNAUTHORIZED();
       }
       return abuseRoute(request, env, ctx, url, "watcher");
@@ -139,10 +139,16 @@ export default {
       return internalRouter.fetch(request, env, ctx);
     }
     const suffix = slugHostSuffix(env);
-    const host = apexAliasOf(normalizeHost(new URL(request.url).hostname), env);
-    if (publicHost(host, apex, suffix, env)) {
+    const name = normalizeHost(new URL(request.url).hostname);
+    const internal = internalHosts(env);
+    const listed = internal.includes(name);
+    const host = apexAliasOf(name, env);
+    if (!listed && publicHost(host, apex, suffix, env)) {
       // Direct reads only: hostthisd answers a forwarded read's reader itself.
       return publicRouter(request, env, host, false, { ctx, reads: countingPageReads(publicReads(env), CONTENT_CACHE_CONTROL) });
+    }
+    if (!listed && internal.length > 0) {
+      return new Response("not found\n", { status: 404 });
     }
     if (!env.HOSTTHIS_WORKER_TOKEN) {
       return new Response("internal routes need HOSTTHIS_WORKER_TOKEN\n", { status: 503 });
