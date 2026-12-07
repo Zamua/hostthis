@@ -181,6 +181,76 @@ func TestShutdownReturnsAtHardDeadline(t *testing.T) {
 	}
 }
 
+// brokenSSH fails its drain with a real error, and its forced close with
+// another.
+type brokenSSH struct{ shutdown, close error }
+
+func (s brokenSSH) Shutdown(context.Context) error { return s.shutdown }
+func (s brokenSSH) Close() error                   { return s.close }
+
+type failedDrain struct{ err error }
+
+func (d failedDrain) Shutdown(context.Context) error { return d.err }
+
+func TestShutdownReportsEveryFailure(t *testing.T) {
+	sshErr, closeErr, httpErr := errors.New("ssh drain"), errors.New("ssh close"), errors.New("http drain")
+	ctx, cancel := context.WithTimeout(context.Background(), time.Second)
+	defer cancel()
+	finalized := false
+	err := shutdownDaemon(ctx, time.Second, failedDrain{httpErr}, immediate(),
+		brokenSSH{sshErr, closeErr}, func() { finalized = true })
+	for _, want := range []error{sshErr, closeErr, httpErr} {
+		if !errors.Is(err, want) {
+			t.Errorf("shutdown error = %v, missing %v", err, want)
+		}
+	}
+	if !finalized {
+		t.Error("finalizers were skipped after a failed SSH drain")
+	}
+}
+
+// A drain that ignores its context must not hold the process past the deadline.
+func TestShutdownAbandonsAHungSSH(t *testing.T) {
+	hung := make(chan struct{})
+	defer close(hung)
+	for name, ssh := range map[string]sshShutdowner{
+		"drain": hungSSH{drain: hung},
+		"close": hungSSH{close: hung},
+	} {
+		t.Run(name, func(t *testing.T) {
+			ctx, cancel := context.WithTimeout(context.Background(), 25*time.Millisecond)
+			defer cancel()
+			done := make(chan error, 1)
+			go func() { done <- shutdownDaemon(ctx, time.Second, immediate(), immediate(), ssh, func() {}) }()
+			select {
+			case err := <-done:
+				if !errors.Is(err, context.DeadlineExceeded) {
+					t.Fatalf("shutdown error = %v, want deadline", err)
+				}
+			case <-time.After(time.Second):
+				t.Fatal("shutdown hung")
+			}
+		})
+	}
+}
+
+// hungSSH blocks in whichever step has a channel; a nil drain channel fails the
+// drain at once, so the close is reached.
+type hungSSH struct{ drain, close <-chan struct{} }
+
+func (s hungSSH) Shutdown(context.Context) error {
+	if s.drain == nil {
+		return errors.New("ssh drain")
+	}
+	<-s.drain
+	return nil
+}
+
+func (s hungSSH) Close() error {
+	<-s.close
+	return nil
+}
+
 func TestDaemonExitsCleanlyOnSIGTERM(t *testing.T) {
 	cmd := exec.Command(os.Args[0], "-test.run=TestDaemonProcess$")
 	cmd.Env = append(os.Environ(),
@@ -248,5 +318,7 @@ func TestDaemonProcess(t *testing.T) {
 		"--apex-domain", "example.test",
 		"--landing", filepath.Join(t.TempDir(), "missing.html"),
 	}
+	// A later flag wins, so a test can override any of the above.
+	os.Args = append(os.Args, strings.Fields(os.Getenv("HOSTTHIS_TEST_ARGS"))...)
 	main()
 }
