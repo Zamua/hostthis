@@ -21,6 +21,9 @@ static site. No signup: your ssh key is your identity, and only it can change
 what it uploaded. Everything persists until you delete it. A page loads the
 remote images it links, so their host sees each viewer's IP address.
 
+Keep that key. A lost key cannot be recovered: its pastes stay up, and you have
+no way to change or delete them.
+
 ## FIRST RUN
 
 All you need is ssh and a key (`ssh-keygen -t ed25519` if you have none). There

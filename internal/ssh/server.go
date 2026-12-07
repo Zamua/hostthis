@@ -1289,6 +1289,8 @@ UPLOAD  (-T silences the ssh pseudo-terminal warning; put -- before an
     cat x.txt      | ssh -T {{apex}} -- --type csv   force a renderer
 
 UPDATE & MANAGE (owner only; ssh key authenticates)
+    A lost key cannot be recovered: its pastes stay up, and you have no way
+    to change or delete them.
 
     cat foo.html | ssh -T {{apex}} <slug>   replace bytes; URL stays the same
     ssh {{apex}} list [--sort size]         all your active pastes
