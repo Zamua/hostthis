@@ -662,7 +662,8 @@ connection fails the upload, and nothing it sent is saved.
 After `Create` returns the URL, a background goroutine (owned by the
 upload service) runs the finalizer:
 
-1. stream the spill file to `uploads/<upload-id>/0`,
+1. stream the spill file to `uploads/<upload-id>/0`, resending a transient
+   refusal (see "Worker upload admission"),
 2. on success: flip the paste `pending -> ready`; when the paste is gone
    (deleted meanwhile, or its slug re-minted under another generation), delete
    `uploads/<upload-id>/` instead,
@@ -3538,6 +3539,12 @@ uploads arrive at once:
   a site deploy writes on the SSH session's context, so a disconnect ends the
   write in flight. A new paste's write runs after its URL is handed out and
   is not tied to the session.
+- **A transient refusal is resent.** A write the Worker answers 500, 503 or
+  504 is sent again from its spill file after 1 s, then after 4 s, inside the
+  same admission and deadline; each resend is logged (`blob worker: put
+  retrying`). The write fails only when the last attempt does. Any 4xx, and a
+  502 (a pod's refusal), fails at once. Resending is safe: a write replaces
+  the object at its key with the same bytes.
 - **Reads and deletes are not queued.** `GetReader` streams without growing
   the runtime's memory, and `DeletePrefix` carries no body.
 
