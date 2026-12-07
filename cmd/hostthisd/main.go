@@ -182,6 +182,7 @@ func main() {
 	metricsReg := prometheus.NewRegistry()
 	metricsReg.MustRegister(collectors.NewGoCollector(), collectors.NewProcessCollector(collectors.ProcessCollectorOpts{}))
 	appMetrics := metrics.New(metricsReg)
+	slog.SetDefault(slog.New(hostssh.CountPanics(logger.Handler(), appMetrics.RecordSSHPanic)))
 
 	sshServer := &hostssh.Server{
 		Addr:        cfg.sshAddr,
