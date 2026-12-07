@@ -121,15 +121,13 @@ async function call(cell, op, body) {
   return res.status;
 }
 
-test("a paste is a publish once: when it turns ready, not on a replay", async () => {
-  const w = world();
+test("a paste is a publish once: when it is written ready, not on a replay", async () => {
   const row = (status) => ({ slug: "abcd2345", identity: OWNER, kind: "html", size: 3, createdAt: 7, updatedAt: 7, status, uploadId: "a".repeat(32) });
-  const pending = new Paste({ ...state(new FakeStorage()), waitUntil: w.waiter.waitUntil }, w.env);
-  assert.equal(await call(pending, "put", { row: row("pending"), generation: "g1", fingerprint: "f1" }), 204);
-  await w.settle();
-  assert.deepEqual(w.points, []);
-  assert.equal(await call(pending, "status", { generation: "g1", status: "ready" }), 200);
-  assert.equal(await call(pending, "status", { generation: "g1", status: "ready" }), 200);
+  const w = world();
+  const doc = new Paste({ ...state(new FakeStorage()), waitUntil: w.waiter.waitUntil }, w.env);
+  const body = { row: row("ready"), generation: "g1", fingerprint: "f1" };
+  assert.equal(await call(doc, "put", body), 204);
+  assert.equal(await call(doc, "put", body), 204);
   await w.settle();
   assert.deepEqual(w.points.map((p) => p.blobs.slice(1)), [["active", ""], ["publish", "paste"]]);
 

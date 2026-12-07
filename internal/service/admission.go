@@ -87,7 +87,7 @@ func (a *CreateAdmission) keyCount() int {
 
 // gatedCreateRepo decorates a PasteRepo so that Publish, the one
 // write a same-owner storm amplifies, passes through the per-identity admission
-// gate. Every other method (reads, MarkReady/MarkFailed, update, delete) passes
+// gate. Every other method (reads, update, delete) passes
 // through ungated. The upload service stays unaware of admission: the decorator
 // is wired at the composition root.
 type gatedCreateRepo struct {

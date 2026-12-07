@@ -25,7 +25,6 @@ export const PASTE_OPS = {
   release: mutation((self) => self.release()),
   put: mutation((self, body) => self.put(body)),
   abortcreate: mutation((self, body) => self.abortCreate(body)),
-  status: mutation((self, body) => self.setStatus(body)),
   rename: mutation((self, body) => self.rename(body)),
   roomcreated: mutation((self, body) => self.roomCreated(body)),
   roomtouched: mutation((self, body) => self.roomTouched(body)),
@@ -1487,46 +1486,6 @@ export class Paste {
     return this.receiptResponse(receipt);
   }
 
-  async fail(body) {
-    const prior = await this.mutationReceipt(body.generation, body.opId);
-    if (prior) {
-      return prior;
-    }
-    const row = await this.state.storage.get("row");
-    if (!row) {
-      return Response.json({ changed: false, reason: "absent" });
-    }
-    const refused = this.requireGeneration(row, body);
-    if (refused) {
-      return refused;
-    }
-    if (!["pending", "failed"].includes(row.status)) {
-      return Response.json({ changed: false, reason: "not-pending", status: row.status });
-    }
-    row.status = "failed";
-    const receipt = { status: 200, body: { changed: true, status: "failed" } };
-    const pending = startPending("fail", {
-      opId: body.opId,
-      slug: row.slug,
-      owner: row.identity,
-      generation: row.generation,
-      version: (row.accountingVersion ?? 0) + 1,
-      target: 0,
-      userCap: 0,
-      latestVersion: (await this.state.storage.get("maxVer")) ?? 1,
-    });
-    await this.state.storage.transaction(async (tx) => {
-      await tx.put(Object.fromEntries([
-        ["row", row],
-        [ARTIFACT_PENDING, pending],
-        [this.receiptKey(body.generation, body.opId), receipt],
-      ]));
-      await tx.setAlarm(Date.now());
-    });
-    await this.resumeArtifactPending();
-    return this.receiptResponse(receipt);
-  }
-
   // A thrown alarm would fall to the runtime's own retry, which neither backs
   // off far enough nor keeps the operation's state.
   async alarm() {
@@ -1543,36 +1502,5 @@ export class Paste {
     } finally {
       this.served = null;
     }
-  }
-
-  // Only a still-PENDING row transitions, so a late status write cannot resurrect
-  // a failed paste, and a repeat is harmless.
-  async setStatus(body) {
-    if (!requireShape(body, { generation: "string" })) {
-      return Response.json({ error: "missing-generation" }, { status: 400 });
-    }
-    if (body.status === "failed") {
-      return this.fail(body);
-    }
-    // A pending row moves only to ready or failed (docs/SPEC.md "Paste creation and status").
-    if (body.status !== "ready") {
-      return Response.json({ error: "invalid-status" }, { status: 400 });
-    }
-    const row = await this.state.storage.get("row");
-    if (!row) {
-      return Response.json({ changed: false, reason: "absent" });
-    }
-    if (row.generation !== body.generation) {
-      return Response.json({ error: "generation-mismatch" }, { status: 409 });
-    }
-    if (row.status !== "pending") {
-      return Response.json({ changed: false, reason: "not-pending", status: row.status });
-    }
-    row.status = body.status;
-    if (!await this.queueProjection(row, ["status"])) {
-      return Response.json({ changed: false, reason: "projection-unavailable" }, { status: 502 });
-    }
-    notePublish(this.env, this.state, row.identity, row.kind);
-    return Response.json({ changed: true, status: row.status });
   }
 }

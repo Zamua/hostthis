@@ -13,7 +13,7 @@ type PasteStatus string
 
 const (
 	// PasteStatusPending: the bytes were never confirmed. A read serves a
-	// loading page.
+	// failed page.
 	PasteStatusPending PasteStatus = "pending"
 	// PasteStatusReady: the paste serves its content.
 	PasteStatusReady PasteStatus = "ready"

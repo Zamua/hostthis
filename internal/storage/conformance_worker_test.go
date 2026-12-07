@@ -1,6 +1,6 @@
 package storage_test
 
-// The Worker entry into the paste lifecycle conformance.
+// The Worker entry into the paste conformance suite.
 //
 // This adapter spans two cells without a cross-cell transaction: the row is
 // addressed by slug, while quota and index state are addressed by identity.
@@ -98,17 +98,6 @@ func (n namespacedRepo) Get(s domain.Slug) (domain.Paste, error) {
 	got.Slug = s
 	got.Identity = domain.Identity(strings.TrimPrefix(got.Identity.String(), n.prefix))
 	return got, nil
-}
-
-func (n namespacedRepo) MarkReady(p domain.Paste) error {
-	p.Slug = n.slug(p.Slug)
-	p.Identity = domain.Identity(n.owner(p.Identity.String()))
-	return n.inner.MarkReady(p)
-}
-func (n namespacedRepo) MarkFailed(p domain.Paste) error {
-	p.Slug = n.slug(p.Slug)
-	p.Identity = domain.Identity(n.owner(p.Identity.String()))
-	return n.inner.MarkFailed(p)
 }
 
 func (n namespacedRepo) SumActiveBytesByOwner(o string, at time.Time) (int, error) {

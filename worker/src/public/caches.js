@@ -207,7 +207,7 @@ function forBrowser(stored, method) {
 // conditional requests (the cache answers the conditionals itself). Only an
 // unconditional GET fills it, and only with a 200 carrying a content
 // posture, or a missing path's 404 (for MISS_TTL_S at most), of at most
-// maxBytes: never an error, an unknown slug's 404, or a pending or failed
+// maxBytes: never an error, an unknown slug's 404, or the failed
 // page. A fill that would end more than EDGE_FILL_WINDOW_MS after its read
 // began (by now, in ms) is abandoned. build names the code and shells serving
 // the reads. fixedLengthStream is the runtime's FixedLengthStream class, where

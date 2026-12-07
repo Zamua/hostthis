@@ -223,42 +223,6 @@ func (r *PasteRepo) Get(slug domain.Slug) (domain.Paste, error) {
 	return row.domain(), nil
 }
 
-// MarkReady advances a still-pending paste. An already-settled paste is a
-// no-op, and one that is gone, absent or re-minted under another generation, is
-// domain.ErrNotFound.
-func (r *PasteRepo) MarkReady(paste domain.Paste) error {
-	var res struct {
-		Reason string `json:"reason"`
-		Error  string `json:"error"`
-	}
-	status, err := r.call(context.Background(), opPasteStatus,
-		paste.Slug.String(), pasteStatusRequest{
-			Status: domain.PasteStatusReady, Generation: paste.Generation,
-		}, &res)
-	switch {
-	case err != nil:
-		return err
-	case status < 300 && res.Reason == reasonAbsent, replaced(status, res.Error):
-		return domain.ErrNotFound
-	}
-	return answer("ready transition", status, nil, nil)
-}
-
-// MarkFailed persists the failed row before driving its absolute allocation to
-// zero. The Paste cell owns retries, so a lost response cannot strand quota.
-func (r *PasteRepo) MarkFailed(paste domain.Paste) error {
-	if paste.Generation == "" {
-		return fmt.Errorf("worker: failed paste has no accounting generation")
-	}
-	status, err := r.callArtifactMutation(context.Background(), opPasteStatus, paste.Slug,
-		pasteStatusRequest{
-			Status:     domain.PasteStatusFailed,
-			Generation: paste.Generation,
-			OpID:       "fail:" + paste.Generation,
-		}, nil)
-	return answer("fail accounting", status, err, map[int]error{http.StatusLocked: domain.ErrBusy})
-}
-
 // SumActiveBytesByOwner reads the identity cell's maintained aggregate. A point
 // read, not a scan: the cell already holds every entry it charges for.
 func (r *PasteRepo) SumActiveBytesByOwner(owner string, _ time.Time) (int, error) {

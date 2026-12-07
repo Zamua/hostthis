@@ -678,8 +678,8 @@
       "request": {"path": "/", "raw": true, "files": false},
       "want": {"action": "shell", "kind": "weird", "updatedAt": 1760136800389, "uploadId": "uweird", "shell": "weird"}
     },
-    {"name": "pending markdown", "row": "markdownPending", "request": {"path": "/", "raw": false, "files": false}, "want": {"status": "pending"}},
-    {"name": "pending markdown ?raw", "row": "markdownPending", "request": {"path": "/", "raw": true, "files": false}, "want": {"status": "pending"}},
+    {"name": "pending markdown", "row": "markdownPending", "request": {"path": "/", "raw": false, "files": false}, "want": {"status": "failed"}},
+    {"name": "pending markdown ?raw", "row": "markdownPending", "request": {"path": "/", "raw": true, "files": false}, "want": {"status": "failed"}},
     {
       "name": "pending markdown deeper path",
       "row": "markdownPending",
@@ -688,9 +688,9 @@
     },
     {"name": "failed markdown", "row": "markdownFailed", "request": {"path": "/", "raw": false, "files": false}, "want": {"status": "failed"}},
     {"name": "failed markdown ?raw", "row": "markdownFailed", "request": {"path": "/", "raw": true, "files": false}, "want": {"status": "failed"}},
-    {"name": "pending html", "row": "htmlPending", "request": {"path": "/", "raw": false, "files": false}, "want": {"status": "pending"}},
+    {"name": "pending html", "row": "htmlPending", "request": {"path": "/", "raw": false, "files": false}, "want": {"status": "failed"}},
     {"name": "failed html", "row": "htmlFailed", "request": {"path": "/", "raw": false, "files": false}, "want": {"status": "failed"}},
-    {"name": "pending before the root entry check", "row": "markdownPendingWithoutManifest", "request": {"path": "/", "raw": false, "files": false}, "want": {"status": "pending"}},
+    {"name": "pending before the root entry check", "row": "markdownPendingWithoutManifest", "request": {"path": "/", "raw": false, "files": false}, "want": {"status": "failed"}},
     {
       "name": "empty status serves",
       "row": "markdownEmptyStatus",

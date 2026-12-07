@@ -1,4 +1,4 @@
-// The pending and failed pages. testdata/shells-golden.json pins both.
+// The failed page. testdata/shells-golden.json pins it.
 
 function statusPage(title, refresh, style, card) {
   return `<!doctype html>
@@ -24,23 +24,6 @@ ${card}  </div>
 </html>
 `;
 }
-
-// Refreshes itself every second until the paste is ready.
-export const LOADING_PAGE = statusPage("preparing your paste",
-  "<meta http-equiv=\"refresh\" content=\"1\">\n",
-  `  .card { text-align: center; padding: 2rem; }
-  .dot {
-    display: inline-block; width: .6rem; height: .6rem; margin: 0 .15rem;
-    border-radius: 50%; background: currentColor; opacity: .25;
-    animation: pulse 1s infinite ease-in-out;
-  }
-  .dot:nth-child(2) { animation-delay: .15s; }
-  .dot:nth-child(3) { animation-delay: .3s; }
-  @keyframes pulse { 0%,100% { opacity: .25; } 50% { opacity: 1; } }
-`,
-  `    <div><span class="dot"></span><span class="dot"></span><span class="dot"></span></div>
-    <p>preparing your paste</p>
-`);
 
 export const FAILED_PAGE = statusPage("paste unavailable", "",
   `  .card { text-align: center; padding: 2rem; max-width: 28rem; }

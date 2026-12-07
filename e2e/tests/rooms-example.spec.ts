@@ -8,7 +8,6 @@ const example = doc.match(/```html\n([\s\S]*?)```/)![1];
 
 test('the documented shared counter counts across two visitors', async ({ server, browser }) => {
   const app = server.upload(example);
-  await server.waitReady(app);
 
   const first = await browser.newPage();
   await first.goto(app.url);

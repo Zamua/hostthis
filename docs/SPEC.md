@@ -601,18 +601,12 @@ as an error with a nonzero exit.
 
 A paste row carries a **status**. `Create` writes `ready`, and a row with no
 persisted status is read as `ready`. Rows written by earlier releases, which
-handed out the URL before the bytes landed, can also be:
-
-- **`pending`**: the bytes never arrived or the status was never flipped. A GET
-  serves a **loading page** that auto-refreshes. It counts against quota, and
-  nothing ages it out (see "Phantom entries are accepted, not repaired"): it
-  stays until its owner deletes it, which also deletes whatever part of its
-  prefix landed.
-- **`failed`**: the write failed. A GET serves a small **error page**, and the
-  paste charges no quota.
-
-A status moves only from `pending` to `ready` or `failed`; a request for any
-other status is refused `invalid-status` (400) with the row unchanged.
+handed out the URL before the bytes landed, can also be **`failed`**: the write
+failed. A GET serves a small **error page**, and the paste charges no quota. A
+`pending` row, whose bytes never arrived, is served the same page; it counts
+against quota until its owner deletes it, which also deletes whatever part of
+its prefix landed (see "Phantom entries are accepted, not repaired"). No
+request changes a row's status.
 
 ### Create
 
@@ -3424,10 +3418,7 @@ its error:
 - an untar abort (bomb guard, unsafe entry, too many files, empty archive);
 - a site insert refused (slug taken through every retry, over quota);
 - a refused redeploy or update append (over quota, not found, version too
-  large, another change still settling);
-- a create whose background blob write fails and marks the paste failed;
-- a create whose paste is gone when its background blob write lands, as the
-  ready transition reports.
+  large, another change still settling).
 
 An ambiguous outcome keeps the bytes: a lost response, a transport failure, an
 accounting conflict the cell keeps pending, or any answer the metadata adapter
@@ -3833,7 +3824,7 @@ payloads live behind the `PAYLOADS` binding, outside every cell.
 Whatever backend is in use, the rest of the app depends on it only
 through small Go interfaces declared in `internal/service`:
 
-- `PasteRepo` (upload): `Publish`, `Get`, `MarkReady`, `MarkFailed`.
+- `PasteRepo` (upload): `Publish`, `Get`.
   `Publish` is the create: the same commit as `InsertWithQuotaCheck`, which
   site deploys use, plus the pod link check of "Create: the synchronous
   half" and the owner's charged total in its answer.
@@ -4027,10 +4018,9 @@ updates the guarded Identity projection. A refusal clears the pending operation
 without publishing. A version delete first writes its tombstone and rolls the
 served head, then settles the lower absolute charge. Pin and unpin keep the
 absolute charge unchanged but use the same version fence and recovery path to
-refresh served size, kind, pin, and latest-version projection. A `pending` to
-`failed` transition publishes the failed row and a target-zero operation together;
-the alarm drives the same guarded decision and drop path, so response loss cannot
-strand either a charge or a projection. Whole deletion
+refresh served size, kind, pin, and latest-version projection. A stored
+target-zero operation of a failed paste drives the same guarded decision and drop
+path. Whole deletion
 keeps a tombstone fence until Identity confirms a guarded zero allocation and
 removes the current listing entry. Only then can the Paste cell accept a new
 incarnation.
@@ -4333,7 +4323,7 @@ Two read-only Paste ops answer a read without handing out the row:
   "SPA fallback (route vs. asset)", "Knowledge bases") against the row.
   `path` is the request path, percent-decoded once, starting with `/`; any
   other is 400 `invalid-path`. The answer is `{found: false}` without a row,
-  `{status}` for a pending or failed document at its root, or
+  `{status: "failed"}` for a pending or failed document at its root, or
   `{action, kind, updatedAt, uploadId}` with, by action, the served entry's
   `{key, contentType, size}`, the `shell` whose template renders (with a
   document's `title` when it has one, see "Link-preview title"), or a
@@ -4741,7 +4731,6 @@ case:
 | answer | response |
 | --- | --- |
 | no row, `notfound` | 404 |
-| `pending` | 200 loading page, `no-store`, `Retry-After: 1` |
 | `failed` | 410 error page, `no-store` |
 | `html`, `raw`, `file`, `kbraw` | 200, the stored bytes, ETag the entry's validator (`sha256-<digest>` when it has a digest, else its key, plus its offset when packed), `Content-Length` the entry's decoded size when it has one |
 | `shell`, `kbshell` | 200, the kind's shell with its CSP and title, ETag the shell version, plus `-t` and 16 hex digits of the title's SHA-256 when titled |
@@ -4864,7 +4853,7 @@ off unless configured, and used only where the runtime has a Cache API
   or a HEAD that misses goes to the read path and fills nothing. Only a `200` with the
   content posture is stored, and the 404 for a missing path of a slug that
   exists (bare, or the site's `404.html`): never a 5xx, the 404 of an unknown,
-  deleted or quarantined slug, or a pending or failed page. A missing path's
+  deleted or quarantined slug, or the failed page. A missing path's
   404 is stored for 60 s at most (less when the TTL is), reaches the client
   with the headers a miss gets, and stays a 404 whatever conditional or range
   the request carries. So repeated requests for a missing file make one cell
@@ -4873,8 +4862,8 @@ off unless configured, and used only where the runtime has a Cache API
   A fill is capped by `HOSTTHIS_EDGE_CACHE_MAX_BYTES` (default 8 MiB): a
   response whose `Content-Length` (the entry's decoded size) is over it starts
   no fill, and one that states none (an entry without a decoded size) is
-  abandoned once it runs past it. A generated answer (a shell, a file list, a
-  pending or failed page, an error) states its own byte length, on GET and
+  abandoned once it runs past it. A generated answer (a shell, a file list, the
+  failed page, an error) states its own byte length, on GET and
   HEAD alike. A write purges the slug's
   host (see "Active invalidation"), which also drops these entries; the TTL
   bounds a missed purge. A read that
@@ -4945,8 +4934,8 @@ A request whose `If-None-Match` lists the ETag (or is `*`), or that has no
 second), is answered 304 before any payload byte is read. A present
 `If-None-Match` decides alone (RFC 9110 section 13.2.2): one listing only other
 tags gets the full response whatever its `If-Modified-Since`. An empty header
-counts as absent. The pending and failed pages are `no-store` (see "Paste
-lifecycle status").
+counts as absent. The failed page is `no-store` (see "Paste creation
+and status").
 
 A site file's name is never taken as proof that its bytes are fixed: a name
 that looks content-hashed can carry different bytes after a redeploy, and a
@@ -5358,7 +5347,7 @@ than a 304 that would keep the old ones.
 Pastes and sites are link-only: nothing lists them, and they are kept out of
 search indexes. Every response that carries the framing headers (an HTML
 paste, a render shell, `?raw` bytes, a site or knowledge base file, a file
-list, a single-page fallback, the pending and failed pages) also carries
+list, a single-page fallback, the failed page) also carries
 `X-Robots-Tag: noindex, nofollow`, on a 200 and a 304
 alike. An uploaded page cannot turn it off: crawlers take the most
 restrictive rule they see, whatever the page's own markup says. A bare 5xx

@@ -5,7 +5,7 @@
 //
 // An answer is one of:
 //   { found: false }                       no row
-//   { status: "pending" | "failed" }       a document still writing, or never written
+//   { status: "failed" }                   a document that was never stored
 //   { action, kind, updatedAt, uploadId, entry?, shell?, title?, files? }
 // action is html | shell | raw | file | kbshell | kbraw | files | notfound |
 // notfoundpage, the last a site's own 404.html (entry) answering a miss.
@@ -71,8 +71,9 @@ export function resolveRead(row, { path, raw = false, files = false, manifest: d
   if (path !== ROOT) {
     return answer("notfound");
   }
+  // A pending row, left by an earlier release, never gets its bytes either.
   if (row.status === "pending" || row.status === "failed") {
-    return { status: row.status };
+    return { status: "failed" };
   }
   const found = lookup(manifest, ROOT);
   if (!found?.key) {

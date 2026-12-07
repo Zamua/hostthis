@@ -76,8 +76,8 @@ test("the file list is json.Encoder's bytes: HTML and line separator escapes, UT
   assert.equal(goStringList(["\ud800x"]), "[\"\\ufffdx\"]\n");
 });
 
-test("pending, failed, unknown slugs, redirects and health are hostthisd's", async () => {
-  for (const [name, status] of [["status/pending", "pending"], ["status/failed", "failed"]]) {
+test("failed, unknown slugs, redirects and health are hostthisd's", async () => {
+  for (const [name, status] of [["status/failed", "pending"], ["status/failed", "failed"]]) {
     const w = world();
     w.row(SLUG, documentRow("markdown", status));
     await assertGolden(await w.fetch(at("/")), name);
@@ -114,7 +114,6 @@ function entryBytes(entry) {
 async function expectFor(v, row) {
   const want = v.want;
   if (want.found === false || want.action === "notfound") return { status: 404, body: "404 page not found\n" };
-  if (want.status === "pending") return { status: 200, golden: "status/pending" };
   if (want.status === "failed") return { status: 410, golden: "status/failed" };
   const validators = (etag) => ({ etag, "last-modified": new Date(row.updatedAt).toUTCString(), "cache-control": "public, no-cache" });
   switch (want.action) {
