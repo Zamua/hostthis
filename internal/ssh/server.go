@@ -14,7 +14,7 @@ import (
 	"sync"
 	"time"
 
-	gossh "github.com/charmbracelet/ssh"
+	gossh "charm.land/ssh"
 	proxyproto "github.com/pires/go-proxyproto"
 	xssh "golang.org/x/crypto/ssh"
 

@@ -52,8 +52,15 @@ key - can only be answered from inside the process.
 | --- | --- | --- |
 | `hostthis_ssh_commands_total` | counter | `verb`, `outcome` |
 | `hostthis_ssh_command_duration_seconds` | histogram | `verb` |
+| `hostthis_ssh_panics_total` | counter | none |
 
 Plus the standard Go runtime and process collectors.
+
+A panic while serving a connection is recovered and logged at error level
+(`ssh: panic ...`, with the stack), and the other connections carry on.
+Nothing restarts, so `hostthis_ssh_panics_total` is what makes it visible:
+any increase is a bug. A session that panicked is not counted in
+`hostthis_ssh_commands_total`.
 
 `outcome` is one of `ok`, `refused` (the Sybil gate), `incomplete` (the
 session ended without reporting an exit code, i.e. the client hung up),

@@ -19,6 +19,7 @@ import (
 type Metrics struct {
 	commands *prometheus.CounterVec
 	duration *prometheus.HistogramVec
+	panics   prometheus.Counter
 }
 
 // New registers the collectors and returns them. Passing a fresh
@@ -39,8 +40,13 @@ func New(reg prometheus.Registerer) *Metrics {
 			// "pathological" on the write path.
 			Buckets: []float64{.005, .01, .025, .05, .1, .25, .5, 1, 2.5, 5, 10, 30},
 		}, []string{"verb"}),
+
+		panics: prometheus.NewCounter(prometheus.CounterOpts{
+			Name: "hostthis_ssh_panics_total",
+			Help: "Panics the SSH server recovered from.",
+		}),
 	}
-	reg.MustRegister(m.commands, m.duration)
+	reg.MustRegister(m.commands, m.duration, m.panics)
 	return m
 }
 
@@ -54,3 +60,6 @@ func (m *Metrics) RecordCommand(verb, outcome string, d time.Duration) {
 	m.commands.WithLabelValues(verb, outcome).Inc()
 	m.duration.WithLabelValues(verb).Observe(d.Seconds())
 }
+
+// RecordSSHPanic counts one panic the SSH server recovered from.
+func (m *Metrics) RecordSSHPanic() { m.panics.Inc() }

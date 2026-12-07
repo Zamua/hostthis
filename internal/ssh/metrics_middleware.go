@@ -4,7 +4,7 @@ import (
 	"strconv"
 	"time"
 
-	gossh "github.com/charmbracelet/ssh"
+	gossh "charm.land/ssh"
 )
 
 // CommandRecorder is the port the SSH server uses to report command outcomes.
