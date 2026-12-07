@@ -141,9 +141,13 @@ fuzz:
 lint:
 	GOWORK=off go run github.com/golangci/golangci-lint/v2/cmd/golangci-lint@v2.15.0 run --max-issues-per-linter 0 --max-same-issues 0 ./...
 
-# Fails when a known vulnerability is reachable from this module's code.
+# Fails when a known vulnerability is reachable from this module's code, or an
+# npm lockfile holds a high one. The latter is what keeps the hand overrides in
+# worker/localrt/package.json current.
+NPM_PACKAGES := worker worker/localrt e2e tab
 vuln:
 	go run golang.org/x/vuln/cmd/govulncheck@v1.9.0 ./...
+	@for dir in $(NPM_PACKAGES); do echo "npm audit: $$dir"; (cd $$dir && npm audit --audit-level=high) || exit 1; done
 
 # Regenerate the committed site-fixture dist/ trees from the demo source
 # (npm ci + vite build for the three framework demos; the plain-static
