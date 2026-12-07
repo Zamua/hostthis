@@ -26,7 +26,7 @@ gunzip -c "$work/celld.gz" > "$root/opt/hostthis/bin/celld"
 patchelf --set-interpreter /opt/glibc/ld-linux-aarch64.so.1 --set-rpath /opt/glibc "$root/opt/hostthis/bin/celld"
 install -m 755 "$work/hostthisd" "$root/opt/hostthis/bin/hostthisd"
 mkdir -p "$root/opt/hostthis/web"
-cp "$work/web/landing.html" "$work/web/llms.txt" "$root/opt/hostthis/web/"
+cp "$work/web/landing.html" "$work/web/apps.html" "$work/web/llms.txt" "$root/opt/hostthis/web/"
 chmod 755 "$root/opt/hostthis/bin/celld"
 
 # The Worker project celld runs: its state and its variables live outside the image.

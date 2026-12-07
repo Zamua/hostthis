@@ -3,14 +3,11 @@ import { join } from 'node:path';
 import { test, expect } from '../fixtures';
 
 // The shared counter the docs tell a reader to upload, run as written.
-const readme = readFileSync(join(import.meta.dirname, '..', '..', 'README.md'), 'utf8');
-const example = readme.match(/```html\n([\s\S]*?)```/)![1];
+const doc = readFileSync(join(import.meta.dirname, '..', '..', 'docs', 'APPS.md'), 'utf8');
+const example = doc.match(/```html\n([\s\S]*?)```/)![1];
 
 test('the documented shared counter counts across two visitors', async ({ server, browser }) => {
-  // Path mode serves a page under /p/<slug>, so its API calls carry that prefix.
-  const app = server.uploadDir({
-    'index.html': example.replaceAll('"/api/rooms', 'location.pathname.match(/^\\/p\\/[^/]+/)[0] + "/api/rooms'),
-  });
+  const app = server.upload(example);
   await server.waitReady(app);
 
   const first = await browser.newPage();

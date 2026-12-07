@@ -1,0 +1,198 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>hostthis apps(7)</title>
+<style>
+/* The man-page look shared by hostthis's own pages: the apex landing page
+   (web/landing.html, which carries a copy inline: run `make styles` after an
+   edit here) and the tab page (tab/page/build.sh prepends it to style.css). */
+:root {
+  --bg: #ffffff;
+  --ink: #111111;
+  --ink-soft: #555555;
+  --accent: #111111;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #0a0a0a;
+    --ink: #f0f0f0;
+    --ink-soft: #999999;
+    --accent: #f0f0f0;
+  }
+}
+* { box-sizing: border-box; }
+html, body { background: var(--bg); color: var(--ink); }
+body {
+  font: 14px/1.5 ui-monospace, SFMono-Regular, "JetBrains Mono", Menlo, Consolas, monospace;
+  max-width: 80ch;
+  margin: 0 auto;
+  padding: 1.6rem 1.2rem 3rem;
+}
+.titleline, .footline {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.02em;
+  gap: 1rem;
+}
+.titleline {
+  border-bottom: 1px solid currentColor;
+  padding-bottom: 0.4rem;
+  margin-bottom: 1.6rem;
+}
+.footline {
+  border-top: 1px solid currentColor;
+  padding-top: 0.4rem;
+  margin-top: 2.4rem;
+}
+.titleline .center, .footline .center { color: var(--ink-soft); font-weight: 600; }
+h2 {
+  font-size: 1rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  margin: 1.6rem 0 0.4rem;
+}
+.indent { padding-left: 4ch; }
+/* Long URLs in prose wrap instead of widening a phone screen. */
+p, dd { overflow-wrap: break-word; }
+p { margin: 0.3rem 0 0.5rem; }
+pre { margin: 0.3rem 0 0.6rem; white-space: pre-wrap; word-break: break-word; }
+code { font-family: inherit; }
+dl { margin: 0.3rem 0; }
+dt { font-weight: 700; margin-top: 0.55rem; }
+dd { margin: 0.1rem 0 0 4ch; color: var(--ink-soft); }
+strong, b { font-weight: 700; color: var(--ink); }
+a { color: var(--accent); }
+.ink-soft { color: var(--ink-soft); }
+@media (max-width: 540px) {
+  body { padding: 1rem 0.7rem 2.5rem; font-size: 13px; }
+  .titleline, .footline { font-size: 0.8rem; }
+  .indent { padding-left: 2ch; }
+  dd { margin-left: 2ch; }
+}
+</style>
+</head>
+<body>
+<header class="titleline">
+  <span>APPS(7)</span>
+  <span class="center">Hosted pages</span>
+  <span>APPS(7)</span>
+</header>
+
+<h2>Persistence</h2>
+<div class="indent">
+<p>Key-value rooms at {{PASTE_URL}}/api/, under your page's own
+URL. No auth: a room id, issued by POST, is the only key. Rooms belong to
+the paste or site whose URL they hang off and are deleted with it.</p>
+<p>Who can read and write what:</p>
+<ul>
+  <li>Anyone with a room's id can read, overwrite and delete everything in it.</li>
+  <li>The page's owner can list its room ids (ssh {{APEX}} rooms <em>slug</em>),
+  so can read and change every room, and can delete rooms.</li>
+  <li>Anyone who can reach the page can create rooms and fill them up to the
+  limits below.</li>
+  <li>Nothing is encrypted from whoever runs the server. Keep secrets out of
+  rooms.</li>
+</ul>
+<p>A shared counter. Save it as counter.html, run
+<code>cat counter.html | ssh -T {{APEX}}</code>, and open the link on two devices
+(the second with the #... the first one added):</p>
+<pre>&lt;!doctype html&gt;
+&lt;meta name="viewport" content="width=device-width"&gt;
+&lt;button id="count"&gt;connecting&lt;/button&gt;
+&lt;script&gt;
+(async () =&gt; {
+  // The API sits under this page's own URL.
+  const api = location.pathname.replace(/\/?$/, "/api/rooms");
+  // The room id rides in the fragment, so sharing the link shares the room.
+  let id = location.hash.slice(1);
+  if (!id) {
+    const res = await fetch(api, { method: "POST" });
+    id = (await res.json()).id;
+    location.hash = id;
+  }
+  const room = api + "/" + id;
+  let n = 0;
+  const show = (value) =&gt; { n = value || 0; count.textContent = "clicks: " + n; };
+  const ws = new WebSocket(location.origin.replace("http", "ws") + room + "/ws");
+  ws.onmessage = (event) =&gt; {
+    const msg = JSON.parse(event.data);
+    if (msg.type === "snapshot") show(msg.state.n);
+    if (msg.type === "put" &amp;&amp; msg.key === "n") show(msg.value);
+  };
+  setInterval(() =&gt; ws.send('{"type":"ping"}'), 20000);
+  count.onclick = () =&gt; fetch(room + "/n", { method: "PUT", body: String(n + 1) });
+})();
+&lt;/script&gt;
+</pre>
+<dl>
+  <dt>POST /api/rooms</dt><dd>new room: {"id": "&lt;uuid&gt;"}</dd>
+  <dt>GET /api/rooms/&lt;id&gt;</dt><dd>all keys as one JSON object</dd>
+  <dt>GET /api/rooms/&lt;id&gt;/&lt;key&gt;</dt><dd>one value, raw bytes</dd>
+  <dt>PUT /api/rooms/&lt;id&gt;/&lt;key&gt;</dt><dd>write; body is the value</dd>
+  <dt>DELETE /api/rooms/&lt;id&gt;/&lt;key&gt;</dt><dd>remove</dd>
+</dl>
+<p class="ink-soft">In whole-room reads a value that parses as JSON nests as JSON;
+any other value is a string. 256 KiB and 256 keys per room, 64 MiB per app.
+Errors are <code>{"error": "..."}</code> with the HTTP status.</p>
+</div>
+
+<h2>Websockets</h2>
+<div class="indent">
+<dl>
+  <dt>GET /api/rooms/&lt;id&gt;/ws</dt><dd>{"type":"snapshot","seq","state"}, then
+  {"type":"put","seq","key","value"} and {"type":"delete","seq","key"}</dd>
+  <dt>your frames</dt><dd>relayed verbatim to the other clients; not echoed, not
+  stored, so treat them as untrusted</dd>
+  <dt>{"type":"ping"}</dt><dd>every 20 s; answered with pong</dd>
+  <dt>close 4001</dt><dd>dropped for a newcomer after 2 min without ping; reconnect</dd>
+</dl>
+<p class="ink-soft">64 sockets per room; frames up to 32 KiB.</p>
+</div>
+
+<h2>WebRTC</h2>
+<div class="indent">
+<p>Peers connect browser to browser: data channels, audio, video, screen share.
+Signal over the room socket: send offers, answers and ICE candidates as your own
+frames, addressed with a per-tab id since every peer receives every frame. Pages
+you upload may call getUserMedia and getDisplayMedia; the browser still asks the
+visitor.</p>
+<dl>
+  <dt>GET /api/rooms/&lt;id&gt;/ice</dt><dd>{"iceServers": [...], "ttl": 3600}; pass
+  iceServers to new RTCPeerConnection. STUN always, a TURN credential when the
+  operator set one up and its monthly budget allows; ttl only with TURN: fetch
+  again before it runs out</dd>
+</dl>
+</div>
+
+<h2>Push</h2>
+<div class="indent">
+<dl>
+  <dt>GET /api/push/key</dt><dd>VAPID public key</dd>
+  <dt>PUT|DELETE .../&lt;id&gt;/push/subscriptions</dt><dd>add or remove a PushSubscription</dd>
+  <dt>GET|PUT .../&lt;id&gt;/push/schedule</dt><dd>{"tz", "items": [{"id", "at": "HH:MM",
+  "days": [0-6, 0 = Sunday], "title", "body" | "bodyKey", "url", "tag"}]}</dd>
+  <dt>POST .../&lt;id&gt;/push/test</dt><dd>send now</dd>
+</dl>
+<p class="ink-soft">"when" (RFC 3339) fires once instead of at/days. bodyKey reads a room key at
+send time. 16 devices and 16 items per room, 8 sends per device per day, one
+test a minute. push and push/* are reserved keys.</p>
+</div>
+
+<h2>See Also</h2>
+<div class="indent"><p><a href="./">hostthis(1)</a>: uploading and managing pages.</p></div>
+
+<footer class="footline">
+  <span>hostthis</span>
+  <span class="center">2026-12</span>
+  <span>APPS(7)</span>
+</footer>
+
+</body>
+</html>

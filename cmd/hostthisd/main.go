@@ -61,7 +61,7 @@ func main() {
 		landingPath     = flag.String("landing", envOr("HOSTTHIS_LANDING", "web/landing.html"), "path to apex landing HTML")
 		freshKeysLimit  = flag.Int("fresh-keys-per-subnet", envParse("HOSTTHIS_FRESH_KEYS_PER_SUBNET", 20, strconv.Atoi, "an integer"), "max distinct new key fingerprints admitted per IP subnet per window")
 		freshKeysWindow = flag.Duration("fresh-keys-window", envParse("HOSTTHIS_FRESH_KEYS_WINDOW", 24*time.Hour, time.ParseDuration, "a duration"), "rolling window for the Sybil rate limit on fresh keys")
-		pagesDir        = flag.String("render-pages", "", "write the apex pages (index.html, llms.txt), filled in for -apex-domain and -scheme, to this directory and exit")
+		pagesDir        = flag.String("render-pages", "", "write the apex pages (index.html, apps.html, llms.txt), filled in for -apex-domain and -scheme, to this directory and exit")
 		cpuProfile      = flag.String("cpuprofile", "", "write a CPU profile to this file until shutdown (local file; opens no network surface)")
 	)
 	flag.Parse()
@@ -179,6 +179,12 @@ func main() {
 		logger.Warn("agent notes not loaded (/llms.txt will 404)", "path", notesPath, "err", err)
 	}
 
+	appsPath := appsPathFor(*landingPath)
+	appsPage, err := readTemplate(appsPath, vars)
+	if err != nil {
+		logger.Warn("apps page not loaded (/apps will 404)", "path", appsPath, "err", err)
+	}
+
 	uploadGate, err := buildUploadAdmission(logger)
 	if err != nil {
 		fatal(logger, "config error", "err", err)
@@ -239,6 +245,7 @@ func main() {
 	// the Worker serves every paste, site and room.
 	httpServer := &httpapi.Server{
 		LandingHTML: landing,
+		AppsHTML:    appsPage,
 		AgentNotes:  notes,
 		ApexDomain:  *apexDomain,
 		Solid:       metadata.Solid,

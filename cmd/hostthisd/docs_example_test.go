@@ -8,9 +8,9 @@ import (
 	"testing"
 )
 
-// The three docs show one rooms example. The browser suite runs the README's
-// copy, so the others must be the same text.
-func TestDocsShowTheSameRoomsExample(t *testing.T) {
+// The two apps docs show one rooms example. The browser suite runs
+// docs/APPS.md's copy, so the page must carry the same text.
+func TestAppsDocsShowTheSameRoomsExample(t *testing.T) {
 	read := func(path string) string {
 		b, err := os.ReadFile(filepath.Join("..", "..", path))
 		if err != nil {
@@ -18,15 +18,12 @@ func TestDocsShowTheSameRoomsExample(t *testing.T) {
 		}
 		return string(b)
 	}
-	_, after, ok := strings.Cut(read("README.md"), "```html\n")
+	_, after, ok := strings.Cut(read("docs/APPS.md"), "```html\n")
 	example, _, closed := strings.Cut(after, "```")
 	if !ok || !closed {
-		t.Fatal("README.md has no html example")
+		t.Fatal("docs/APPS.md has no html example")
 	}
-	if !strings.Contains(read("web/llms.txt"), example) {
-		t.Error("web/llms.txt does not carry the README's rooms example")
-	}
-	if !strings.Contains(html.UnescapeString(read("web/landing.html")), example) {
-		t.Error("web/landing.html does not carry the README's rooms example")
+	if !strings.Contains(html.UnescapeString(read("web/apps.html")), example) {
+		t.Error("web/apps.html does not carry docs/APPS.md's rooms example")
 	}
 }
