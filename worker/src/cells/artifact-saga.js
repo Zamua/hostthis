@@ -1,4 +1,4 @@
-// The artifact accounting saga (docs/SPEC.md "Artifact accounting on celld"):
+// The artifact accounting saga (docs/SPEC.md "Artifact accounting"):
 // the lifecycle of the Paste cell's one pending cross-cell operation, as data
 // and one pure transition. The Paste cell performs the effects; nothing else
 // decides what a pending operation does next.

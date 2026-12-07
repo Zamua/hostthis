@@ -107,6 +107,14 @@ function fullTokenAllowedHere(request, env) {
   return groups !== null && networks.some((network) => inNetwork(groups, network));
 }
 
+// Whether the request carries the watcher's token, or the one replacing it.
+export async function watcherBearer(request, env) {
+  const [current, next] = await Promise.all([
+    bearerIs(request, env.HOSTTHIS_WATCHER_TOKEN), bearerIs(request, env.HOSTTHIS_WATCHER_TOKEN_NEXT),
+  ]);
+  return current || next;
+}
+
 // The scope the request's credential grants: "full", "admin", "read", or null.
 // Every configured token is compared, whichever matches, so timing does not
 // say which one a guess resembled; a caller learns only whether it got in.
@@ -121,11 +129,14 @@ export async function credentialScope(request, env) {
     return null;
   }
   const matches = async (token) => Boolean(token) && sameDigest(await digest(token), got);
-  const [full, next, admin, read] = await Promise.all([
-    matches(env.HOSTTHIS_WORKER_TOKEN), matches(env.HOSTTHIS_WORKER_TOKEN_NEXT),
-    matches(env.HOSTTHIS_ADMIN_TOKEN), matches(env.HOSTTHIS_READ_TOKEN),
+  // A token and the one replacing it grant the same scope.
+  const either = async (...tokens) => (await Promise.all(tokens.map(matches))).includes(true);
+  const [full, admin, read] = await Promise.all([
+    either(env.HOSTTHIS_WORKER_TOKEN, env.HOSTTHIS_WORKER_TOKEN_NEXT),
+    either(env.HOSTTHIS_ADMIN_TOKEN, env.HOSTTHIS_ADMIN_TOKEN_NEXT),
+    either(env.HOSTTHIS_READ_TOKEN, env.HOSTTHIS_READ_TOKEN_NEXT),
   ]);
-  if (full || next) {
+  if (full) {
     return fullTokenAllowedHere(request, env) ? "full" : null;
   }
   if (admin) {
