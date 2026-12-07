@@ -197,7 +197,7 @@ mode (`/p/<slug>` on one host, ssh on 12222, http on 18080): see
 [docker-compose.yml](docker-compose.yml). Path mode puts every paste on one
 origin, so it is for local use only. Production runs subdomain mode, which
 needs a wildcard domain (`*.<apex>` in DNS and TLS) and a TLS-terminating
-front proxy; the Worker runs on Cloudflare or on celld. See
+front proxy; the Worker runs on Cloudflare. See
 [worker/README.md](worker/README.md) for its settings and
 [docs/SPEC.md](docs/SPEC.md) for the full design.
 

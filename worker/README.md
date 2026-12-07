@@ -20,8 +20,8 @@ and HTTP remain owned by `hostthisd`.
 
 ## Build
 
-The source is split into modules under `src/`, entry `src/index.js`. celld
-loads a single module, so every runtime runs one bundle, `dist/index.js`, which
+The source is split into modules under `src/`, entry `src/index.js`. Every
+runtime runs one bundle, `dist/index.js`, which
 `wrangler.jsonc` names as `main` with `no_bundle`. Build it before running or
 deploying the Worker, and again after every change under `src/` or
 `../web/shells`:
@@ -68,34 +68,7 @@ surface needs a host name under the apex: `localhost` and every name under it
 resolve to loopback. `internal/workertest.StartPublic` and the browser suite
 start it this way.
 
-To run the Worker on celld itself, install celld v0.6.1 and use its local
-runtime:
-
-```sh
-celld dev --port 8087
-```
-
-Run that command from this directory. It runs the bundle, so rebuild after
-editing `src/`, and preserves local durable state under `.celld/dev`. Stop
-celld before deleting that directory to reset the state.
-
-On Linux the dev watcher can observe its own `.celld/dev` writes and restart
-the application continuously, dropping connections. For an automation-grade
-local fleet, run the production shape against any S3-compatible store instead:
-
-```sh
-npm run build
-celld deploy . --bucket s3://<bucket> --endpoint <s3-endpoint>
-celld --bucket s3://<bucket> --endpoint <s3-endpoint> --listen 127.0.0.1:8087
-```
-
-From the repository root, the adapter suites target that node instead of
-Miniflare:
-
-```sh
-WORKER_TEST_ENDPOINT=http://127.0.0.1:8087 \
-  go test -count=1 ./internal/storage -run 'TestConformance_Worker|TestWorkerBlobContract'
-```
+celld, the second runtime, is a conformance check: [../docs/CELLD.md](../docs/CELLD.md).
 
 `npm test` builds the bundle and runs the Worker-level suites (atomicity, crash
 boundaries, routing) without a runtime.
@@ -113,8 +86,8 @@ boundaries, routing) without a runtime.
 | Feed | the change feed an operator's usage scan reads, one cell |
 | Turn | TURN relay credentials and their budget, one cell |
 
-A celld fleet serves one Worker application. Paste and site payloads live in
-the `PAYLOADS` R2 binding (`r2/payloads/` in the fleet bucket), reached through
+Paste and site payloads live in
+the `PAYLOADS` R2 binding, reached through
 the stateless `/blob` routes outside any cell. The Worker stores them as opaque
 bytes; keys, compression, and lifecycle stay in `hostthisd`.
 
@@ -135,7 +108,7 @@ request carrying the token and `X-Hostthis-Forwarded-Host: <host under the
 apex>` is served by the public router as that host. Left unset, the Worker
 routes as above whatever the Host. `HOSTTHIS_EDGE_CACHE_TTL_S` and
 `HOSTTHIS_BLOB_CACHE_MAX_BYTES` turn on the read caches where the runtime has a
-Cache API; leave them unset on celld, whose cache always misses.
+Cache API.
 `HOSTTHIS_EDGE_CACHE_MAX_BYTES` (default 8 MiB) caps what the edge cache
 stores. See
 `docs/SPEC.md`, "Public and internal hosts" and "The public surface".
