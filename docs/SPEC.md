@@ -4635,11 +4635,6 @@ own host, the pod address check refuses a name's host as it does a slug's,
 and a room checks the page's origin against the name it was opened on. The
 name never appears in hostthisd's output; the slug's own URL keeps working.
 
-`HOSTTHIS_APEX_DOMAIN` on the Worker turns the split on. Unset or empty, the
-Worker runs only the internal router, exactly as above, whatever the Host and
-headers, and serves nothing public (see "Real-time room relay" for its Room
-cells in that mode). Set, each request is classified in this order:
-
 `HOSTTHIS_INTERNAL_HOSTS` (comma separated hostnames) names the only hosts the
 internal router answers on. A listed host is internal even when it is under the
 apex or looks like an app's flat host, and every other host that is not public
@@ -4648,6 +4643,11 @@ router on a name of its own zone, where the zone's firewall rules apply, and
 nowhere else. Unset or empty, every host that is not public is internal. It has
 no effect without `HOSTTHIS_APEX_DOMAIN`. Pick names that do not parse as a
 slug.
+
+`HOSTTHIS_APEX_DOMAIN` on the Worker turns the split on. Unset or empty, the
+Worker runs only the internal router, exactly as above, whatever the Host and
+headers, and serves nothing public (see "Real-time room relay" for its Room
+cells in that mode). Set, each request is classified in this order:
 
 1. **Public host.** A request whose host is not listed as internal and is the apex or any name under it
    (`<apex>`, `<slug>.<apex>`, `www.<apex>`, `a.b.<apex>`), or an app's host
