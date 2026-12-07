@@ -5054,6 +5054,10 @@ or failed step the process carries on from, a refusal while the screening
 service is unavailable included. `ERROR` is an SSH session that failed on an
 internal error, a server or shutdown failure, or a refusal to start.
 
+Boot logs `hostthisd starting` with a `version` field: the release tag the
+image was built from, `dev` for any other build. The image is built only from
+a tag whose commit is on `main` and passed CI there.
+
 ### Command log on the SSH surface
 
 Every SSH session logs one `ssh: command` record when it ends: the verb, the slug it targets
