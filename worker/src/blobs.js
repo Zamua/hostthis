@@ -7,6 +7,7 @@ const BLOB_DELETE_PREFIX = "uploads/";
 const R2_DELETE_BATCH = 1000;
 
 // The Go adapters' rule: relative, slash-separated, plain segments.
+/** @returns {key is string} */
 function validBlobKey(key) {
   if (typeof key !== "string" || key === "" || /[\\\0]/.test(key)) {
     return false;

@@ -184,6 +184,7 @@ async function cellImage(storage, url) {
   if (start !== null) {
     options.start = start;
   }
+  /** @type {number | null} */
   let limit = null;
   if (url.searchParams.has("limit")) {
     limit = Number(url.searchParams.get("limit"));

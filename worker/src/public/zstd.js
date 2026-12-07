@@ -177,6 +177,7 @@ export function zstdDecoder() {
   let head = new Uint8Array(0);
   let magicSeen = false;
   let inputEnded = false;
+  /** @type {Instance | null} */
   let instance = null;
   let inLen = 0;
   let inPos = 0;
@@ -190,6 +191,14 @@ export function zstdDecoder() {
       release(instance, keep);
     }
     instance = null;
+  };
+
+  // A cancel while next() awaits input releases the instance under it.
+  const live = () => {
+    if (!instance) {
+      throw new DecodeError("zstd: cancelled");
+    }
+    return instance;
   };
 
   async function readInput() {
@@ -217,7 +226,7 @@ export function zstdDecoder() {
         }
       }
       chunk = chunk.subarray(need);
-      head = null;
+      head = new Uint8Array(0);
       magicSeen = true;
       instance = acquire();
     }
@@ -238,14 +247,15 @@ export function zstdDecoder() {
           }
           return null;
         }
-        inLen = queue.drainInto(instance.heap(), instance.inPtr, instance.inCap);
+        inLen = queue.drainInto(live().heap(), live().inPtr, live().inCap);
         inPos = 0;
       }
+      const decoder = live();
       const hadInput = inPos < inLen;
-      const step = instance.step(inLen, inPos);
+      const step = decoder.step(inLen, inPos);
       const consumed = step.inPos - inPos;
       inPos = step.inPos;
-      more = step.produced === instance.outCap;
+      more = step.produced === decoder.outCap;
       // A call after a frame's last byte that only reports the next frame's
       // header size makes no progress and leaves frameEnd as it was.
       if (step.frameEnd) {
@@ -254,7 +264,7 @@ export function zstdDecoder() {
         frameEnd = false;
       }
       if (step.produced > 0) {
-        return instance.heap().slice(instance.outPtr, instance.outPtr + step.produced);
+        return decoder.heap().slice(decoder.outPtr, decoder.outPtr + step.produced);
       }
       if (hadInput && consumed === 0) {
         throw new DecodeError("zstd: no progress");

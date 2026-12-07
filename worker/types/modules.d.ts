@@ -10,7 +10,7 @@ declare module "hostthis:shells" {
     csp?: string;
     assets: Record<string, string>;
   }
-  export const table: { csp: Record<string, string>; kinds: Record<string, string>; shells: Record<string, Shell> };
+  export const table: { csp: Record<string, string>; kinds: Record<string, { shell: string; raw: string }>; shells: Record<string, Shell> };
   export const templates: Record<string, string>;
   export const r2: string[];
 }

@@ -320,6 +320,7 @@ function decodeFiles(value, accounting) {
 }
 
 function decodeEntry(value, accounting) {
+  /** @type {Record<string, any>} */
   const entry = { key: "", offset: 0, length: 0, contentType: "", decodedSize: 0 };
   for (const [name, field] of Object.entries(value === undefined || value === null ? {} : asObject(value))) {
     const known = ENTRY_FIELDS[foldName(name)];

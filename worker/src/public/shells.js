@@ -30,7 +30,7 @@ export function renderShell(kind, title = "") {
   if (title) {
     body = body.replace(GENERIC_TITLE, () => titleTags(escapeHTML(title)));
   }
-  return { body, version: shell.version, csp: table.csp[shell.csp] };
+  return { body, version: shell.version, csp: table.csp[/** @type {string} */ (shell.csp)] };
 }
 
 function titleTags(title) {
