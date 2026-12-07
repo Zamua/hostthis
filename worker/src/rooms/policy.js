@@ -759,6 +759,10 @@ export function byteStringText(bytes) {
 // domain.ParseRoomDenyList: a pattern over the value read as UTF-8, or a byte
 // prefix. A list that does not parse refuses nothing and is logged, since a
 // Worker cannot refuse to start.
+/**
+ * @typedef {{rule: string, message: string} & ({prefix: Uint8Array, pattern?: undefined} | {prefix?: undefined, pattern: RegExp})} DenyRule
+ */
+/** @type {{raw: string | undefined, rules: DenyRule[]}} */
 let denyCache = { raw: undefined, rules: [] };
 
 function parseRoomDeny(raw) {

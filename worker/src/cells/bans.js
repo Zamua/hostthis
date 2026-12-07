@@ -222,6 +222,7 @@ export async function advance(cell, record, now) {
   const purge = [...record.repurge];
   record.repurge = [];
   let fresh = [];
+  /** @type {number | null} */
   let next = null;
   const deleting = record.deleteAfter !== null;
   if (record.state === "active" && deleting && now >= record.deleteAfter) {

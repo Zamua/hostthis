@@ -1340,6 +1340,7 @@ export class Paste {
     const keys = freedKeys.map(([key]) => key)
       .filter((key) => !prefixes.includes(prefixOf(key)))
       .sort();
+    /** @type {any} */
     let changed = null;
     if (next && (next.charge !== undefined || freedKeys.length < mine.size)) {
       let charge = 0;

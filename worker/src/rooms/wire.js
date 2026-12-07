@@ -325,6 +325,7 @@ export function scanJSON(b, start = 0, build = false) {
       if (build) attach(container);
     } else {
       let end;
+      /** @type {{t: string, v?: unknown, raw?: string} | null} */
       let node = null;
       if (c === 0x22) {
         end = scanString(b, i);

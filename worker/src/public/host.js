@@ -53,6 +53,7 @@ export function slugOfHost(host, suffix) {
 // "<name><suffix>", as "<slug><suffix>" does. A name is one DNS label that
 // never parses as a slug (so no generated or claimed slug can take it); an
 // entry that breaks a rule is skipped with a warning. Parsed once per value.
+/** @type {{raw: string | null, names: Map<string, string>}} */
 let namesFor = { raw: null, names: new Map() };
 export function siteNames(env) {
   const raw = String(env?.HOSTTHIS_SITE_NAMES ?? "");

@@ -130,6 +130,28 @@ test("output is decoded on demand, reading the input no further than one batch a
   assert.ok(stats.cancelled, "cancelling the output cancels the input");
 });
 
+test("a cancel while the decoder waits for input is clean, and the next decode works", async () => {
+  const blob = stored("incompressible");
+  let cancelled = false;
+  // The magic and a little data, then silence: less than one input batch.
+  const stalled = new ReadableStream({
+    start(controller) {
+      controller.enqueue(blob.subarray(0, 4096));
+    },
+    cancel() {
+      cancelled = true;
+    },
+  });
+  const reader = stalled.pipeThrough(zstdDecoder()).getReader();
+  const pending = reader.read();
+  await new Promise((resolve) => setTimeout(resolve, 20));
+  await reader.cancel();
+  assert.equal((await pending).done, true);
+  await new Promise((resolve) => setTimeout(resolve, 20));
+  assert.ok(cancelled);
+  assert.ok((await drain(decode(blob))).size > 0);
+});
+
 async function rejects(bytes, pattern, chunkSize) {
   await assert.rejects(drain(decode(bytes, chunkSize)), (error) => {
     assert.ok(error instanceof DecodeError, `${error}`);

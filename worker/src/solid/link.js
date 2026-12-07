@@ -97,6 +97,7 @@ async function readProfile(env, webid) {
   }
   const type = res.headers.get("Content-Type") ?? "";
   const text = await readTextCapped(res);
+  /** @type {string | null | undefined} */
   let issuer = null;
   const storages = [];
   if (type.includes("json")) {

@@ -84,6 +84,7 @@ async function ask(stub, path, { method = "GET", query, body } = {}) {
   }
   const res = await stub.fetch(new Request(url, init));
   const text = await res.text();
+  /** @type {any} */
   let parsed = null;
   try {
     parsed = JSON.parse(text);

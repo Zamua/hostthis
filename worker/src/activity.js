@@ -9,10 +9,12 @@ const HASH_HEX = 16;
 export const SKIP_HEADER = "X-Activity-Skip";
 
 const encoder = new TextEncoder();
-let keyed = { salt: null, key: null };
+/** @type {{salt: string, key: Promise<CryptoKey>} | null} */
+let keyed = null;
 
+/** @param {string} salt */
 async function saltKey(salt) {
-  if (keyed.salt !== salt) {
+  if (keyed?.salt !== salt) {
     const key = crypto.subtle.importKey("raw", encoder.encode(salt), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
     keyed = { salt, key };
   }

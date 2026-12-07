@@ -25,6 +25,7 @@ async function sweep(storage, layouts, step, inspect) {
     return { empty: true, changed: {}, conflicts: [], unconvertible: {} };
   }
   return storage.transaction(async (tx) => {
+    /** @type {{empty: boolean, changed: Record<string, unknown>, conflicts: string[], unconvertible: Record<string, unknown>}} */
     const report = { empty: false, changed: {}, conflicts: [], unconvertible: {} };
     for (const layout of layouts) {
       const done = await layout[step](tx);
