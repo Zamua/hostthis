@@ -2977,13 +2977,22 @@ subscription in one local day is skipped.
 
 Push state lives in the Room cell beside the room document but outside the KV
 namespace: it is not part of a scan or snapshot, does not count against the
-room byte ceiling, and is bounded only by its own caps.
+room byte ceiling, and is bounded only by its own caps. The operator's content
+review does read the schedule, so a schedule with items marks its room changed
+("Change feed and room index").
 
 ### Caps
 
 - 16 subscriptions and 16 schedule items per room.
 - 2 KiB payload; subscription endpoint at most 1 KiB.
 - 8 sends per subscription per local day.
+- 1,000 sends per app per UTC day, across all its rooms, test sends included.
+  The app's cell counts them: before it sends, a room asks for as many as it
+  has subscriptions under their daily cap, and sends only what is granted. A
+  send not granted is dropped, not held, and does not count against its
+  subscription. An app cell that cannot answer grants nothing. The first
+  refusal of a day is logged (`warn: push ceiling reached: <slug>`). A `test`
+  refused this way reports `sent: 0`.
 - One `test` per room per minute (429 with `Retry-After`).
 
 ## Limits
@@ -2992,8 +3001,8 @@ A per-identity quota and an SSH-handshake gate, each enforced atomically
 at the app layer. Storage is bounded per identity (1 GiB) and, for rooms,
 per room and per app; hostthis carries no service-wide total-bytes cap.
 Room push adds its own caps (16 subscriptions and 16 schedule items per
-room, 2 KiB payload, 8 sends per subscription per local day, one test per
-minute); see "Room push".
+room, 2 KiB payload, 8 sends per subscription per local day, 1,000 sends per
+app per UTC day, one test per minute); see "Room push".
 
 ### Per-identity quota: 1 GiB (compressed)
 
@@ -4411,14 +4420,18 @@ An operator's usage scan reads what changed since its last run instead of
 every cell. Two records make that possible, both written where the change
 already happens, and both best-effort: a failed record never fails the write,
 and the scan keeps a periodic full pass as the backstop that catches anything
-they missed.
+they missed. The one exception is a push schedule with items, which no later
+pass would pick out: its PUT marks the room changed first, and stores nothing
+when it cannot. The schedule also records when it was written
+(`scheduledAt`).
 
 **Room index.** Each app's Paste cell keeps `roomIndex:<room UUID>` →
 `{createdAt, touchedAt}` for every room of the app. `roomcreated`, which every
 room creation calls whether or not a room ceiling applies, adds the room;
 `roomdecide`, which every write that changes a room's byte size calls (growth
-and shrink alike), sets `touchedAt` to now; `roomremoved` drops it. A write
-that leaves a room's size unchanged does not touch it. A room older than the
+and shrink alike), sets `touchedAt` to now; so does `roomtouched`, which a
+push schedule with items calls; `roomremoved` drops it. Any other write that
+leaves a room's size unchanged does not touch it. A room older than the
 index enters it on its next size change, or through `roomindexadd`
 (`{rooms: [{room, createdAt, touchedAt}]}`, at most 1000), which adds only the
 rooms the index lacks and answers `{added, present}`, so a repeated or

@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 
 import { Identity, Paste, Room } from "../src/index.js";
-import { LOCAL_FORMAT_CAP, encryptPush, localDate, localFormatCount, nextDue, signVapid, zonedToUTC } from "../src/push.js";
+import { LOCAL_FORMAT_CAP, PUSH_APP_DAILY_CAP, encryptPush, localDate, localFormatCount, nextDue, signVapid, zonedToUTC } from "../src/push.js";
 import { FakeStorage, ROOM_ID, putBody, roomDoc, state } from "./harness.js";
 
 const HOUR = 3600 * 1000;
@@ -144,7 +144,7 @@ function harness({ room = roomDoc({ kv: {} }), push, service = {}, env: extra = 
       get() { return { fetch: (request) => new Identity(state(identityStorage), {}).fetch(request) }; },
     },
   });
-  const transport = { failBefore: 0, calls: [] };
+  const transport = { failBefore: 0, failOp: null, calls: [] };
   const sends = [];
   const env = {
     PASTES: {
@@ -158,7 +158,7 @@ function harness({ room = roomDoc({ kv: {} }), push, service = {}, env: extra = 
               return paste.fetch(request);
             }
             transport.calls.push(new URL(request.url).pathname);
-            if (transport.failBefore-- > 0) {
+            if (transport.failBefore-- > 0 || request.url.includes(transport.failOp)) {
               throw new Error("coordinator unavailable");
             }
             return paste.fetch(request);
@@ -177,7 +177,7 @@ function harness({ room = roomDoc({ kv: {} }), push, service = {}, env: extra = 
     ...extra,
   };
   return {
-    roomStorage, pasteStorage, transport, sends,
+    roomStorage, pasteStorage, transport, sends, paste, env,
     room: () => new Room(state(roomStorage), env),
     push: () => roomStorage.data.get("push"),
     call: async (op, body) => {
@@ -557,9 +557,10 @@ test("Room alarm survives a failed VAPID signing and a throwing push service", a
     now: Date.parse("2026-09-05T15:00:00Z"),
     items: [recurring({ id: "sun", days: [0] })],
   });
-  h.transport.failBefore = 1;
+  h.transport.failOp = "/pushsign";
   await h.room().alarm({ now: Date.parse("2026-09-06T12:00:00Z") });
   assert.equal(h.sends.length, 0);
+  assert.ok(h.transport.calls.includes("/paste/pushsign"));
   assert.equal(h.push().nextFireAt, Date.parse("2026-09-13T12:00:00Z"));
   assert.equal((await h.call("pushsublist")).body.subscriptions.length, 1);
 });
@@ -773,4 +774,84 @@ test("time zone spellings cannot grow the formatter cache without bound", () => 
     assert.ok(localFormatCount() <= LOCAL_FORMAT_CAP, `cache holds ${localFormatCount()} formatters`);
   }
   assert.equal(localDate(0, "America/New_York"), localDate(0, "AMERICA/NEW_YORK"));
+});
+
+// Another room of the same app: its own storage, the same app cell.
+function neighbour(h, ids) {
+  const storage = new FakeStorage(new Map([["state", roomDoc({ kv: {} })]]));
+  return {
+    storage,
+    call: async (op, body) => {
+      const res = await new Room(state(storage), h.env).fetch(new Request(`https://cell/room/${op}?room=${ids}`, {
+        method: "POST", body: JSON.stringify(body),
+      }));
+      return res.headers.get("content-type")?.includes("json") ? res.json() : res.status;
+    },
+  };
+}
+
+test("rooms of one app share its daily send ceiling, test sends included", async () => {
+  const h = harness();
+  const now = Date.parse("2026-09-05T15:00:00Z");
+  h.paste.now = () => now;
+  h.pasteStorage.data.set("pushDay", { day: "2026-09-05", sent: PUSH_APP_DAILY_CAP - 3 });
+  const other = neighbour(h, "y");
+  for (const n of [1, 2]) {
+    await h.call("pushsubput", { ...subscription(n), now });
+    await other.call("pushsubput", { ...subscription(n + 2), now });
+  }
+  assert.deepStrictEqual((await h.call("pushtest", { now })).body, { sent: 2, pruned: 0 });
+  assert.deepStrictEqual(await other.call("pushtest", { now }), { sent: 1, pruned: 0 });
+  assert.equal(h.sends.length, 3);
+  // The send refused is not charged to its subscription.
+  assert.deepStrictEqual(other.storage.data.get("push").subscriptions.map((s) => s.sent), [{ "2026-09-05": 1 }, {}]);
+  assert.deepStrictEqual((await h.call("pushtest", { now: now + 60_000 })).body, { sent: 0, pruned: 0 });
+});
+
+test("a new UTC day starts the app's ceiling again, and the first refusal of a day is logged once", async (t) => {
+  const warned = t.mock.method(console, "warn", () => {});
+  const h = harness();
+  let now = Date.parse("2026-09-05T23:59:00Z");
+  h.paste.now = () => now;
+  h.pasteStorage.data.set("pushDay", { day: "2026-09-05", sent: PUSH_APP_DAILY_CAP });
+  await h.call("pushsubput", { ...subscription(1), now });
+  for (const at of [now, now + 60_000 - 1]) {
+    await h.call("pushtest", { now: at + (at === now ? 0 : 1) });
+  }
+  assert.equal(h.sends.length, 0);
+  assert.deepStrictEqual(warned.mock.calls.map((c) => c.arguments[0]), ["warn: push ceiling reached: appslug1"]);
+  now = Date.parse("2026-09-06T00:01:00Z");
+  await h.call("pushtest", { now });
+  assert.equal(h.sends.length, 1);
+});
+
+test("an app cell that cannot answer grants no send", async () => {
+  const h = harness();
+  const now = Date.parse("2026-09-05T15:00:00Z");
+  await h.call("pushsubput", { ...subscription(1), now });
+  h.transport.failBefore = 1;
+  assert.deepStrictEqual((await h.call("pushtest", { now })).body, { sent: 0, pruned: 0 });
+  assert.equal(h.sends.length, 0);
+});
+
+test("a schedule with items marks its room changed in the app's index", async () => {
+  const h = harness();
+  const now = Date.parse("2026-09-05T15:00:00Z");
+  h.paste.now = () => now;
+  const res = await h.call("pushscheduleput", { tz: "UTC", items: [recurring({ id: "a", days: [0] })], now });
+  assert.equal(res.status, 204);
+  const entries = [...h.pasteStorage.data].filter(([k]) => k.startsWith("roomIndex:"));
+  assert.deepStrictEqual(entries.map(([, v]) => v.touchedAt), [now]);
+  assert.equal(h.push().scheduledAt, now);
+});
+
+test("a schedule that cannot mark its room is not stored, and clearing one needs no mark", async () => {
+  const h = harness();
+  const now = Date.parse("2026-09-05T15:00:00Z");
+  h.transport.failBefore = 1;
+  const res = await h.call("pushscheduleput", { tz: "UTC", items: [recurring({ id: "a", days: [0] })], now });
+  assert.equal(res.status, 502);
+  assert.equal(h.push(), undefined);
+  assert.equal((await h.call("pushscheduleput", { tz: "UTC", items: [], now })).status, 204);
+  assert.deepStrictEqual(h.transport.calls, ["/paste/roomtouched"]);
 });
