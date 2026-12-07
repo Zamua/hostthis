@@ -1,5 +1,5 @@
 {
   // What celld's config sets differently from ../wrangler.jsonc, which is the
   // deploy config. A key here replaces that file's key. See ../../docs/CELLD.md.
-  "compatibility_date": "2025-01-01"
+  "compatibility_date": "2026-07-30"
 }
