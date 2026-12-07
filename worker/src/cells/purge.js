@@ -42,6 +42,8 @@ const WRITE_BATCH = 128;
 // spend what a takedown needs. HOSTTHIS_PURGE_BUDGET is
 // "<per minute>/<burst>,<per minute>/<burst>", ordinary then urgent. The
 // default leaves room under the smallest account limit (5 a minute, burst 25).
+/** @typedef {{perMinute: number, burst: number}} Bucket */
+/** @type {Readonly<{ordinary: Readonly<Bucket>, urgent: Readonly<Bucket>}>} */
 export const DEFAULT_BUDGET = Object.freeze({
   ordinary: Object.freeze({ perMinute: 3, burst: 15 }),
   urgent: Object.freeze({ perMinute: 1, burst: 5 }),
@@ -169,7 +171,8 @@ export class Purge {
     this.state = state;
     this.env = env;
     this.now = () => Date.now();
-    this.fetcher = (...args) => fetch(...args);
+    /** @type {typeof fetch} */
+    this.fetcher = (input, init) => fetch(input, init);
   }
 
   async fetch(request) {
@@ -311,6 +314,7 @@ export class Purge {
 
   // One purge call. ok, or limited (the rate limit) and retryAfterMs when the
   // answer names a wait.
+  /** @returns {Promise<{ok: boolean, limited?: boolean, retryAfterMs?: number}>} */
   async call(cfg, slugs) {
     try {
       const res = await this.fetcher(`https://api.cloudflare.com/client/v4/zones/${cfg.zone}/purge_cache`, {

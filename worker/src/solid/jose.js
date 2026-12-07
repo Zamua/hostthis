@@ -35,9 +35,19 @@ export async function importSigningKey(jwk) {
   return crypto.subtle.importKey("jwk", { ...jwk, key_ops: ["sign"] }, ES256, false, ["sign"]);
 }
 
+/**
+ * An extractable asymmetric key pair; generateKey's type also allows one key.
+ * @param {Parameters<SubtleCrypto["generateKey"]>[0]} algorithm
+ * @param {string[]} usages
+ * @returns {Promise<CryptoKeyPair>}
+ */
+export async function generateKeyPair(algorithm, usages) {
+  return /** @type {CryptoKeyPair} */ (await crypto.subtle.generateKey(algorithm, true, usages));
+}
+
 // A fresh key pair, for a DPoP key that never leaves the isolate.
 export async function generateKey() {
-  const pair = await crypto.subtle.generateKey(ES256, true, ["sign", "verify"]);
+  const pair = await generateKeyPair(ES256, ["sign", "verify"]);
   return { privateKey: pair.privateKey, jwk: publicJwk(await crypto.subtle.exportKey("jwk", pair.publicKey)) };
 }
 

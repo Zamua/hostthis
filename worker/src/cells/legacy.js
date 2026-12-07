@@ -209,6 +209,7 @@ const roomLayout = {
         budgetVersion: 0,
       }
       : null;
+    /** @type {[string, unknown][]} */
     const writes = present.map((key) => [kept(key), null]);
     for (const write of writes) {
       write[1] = await tx.get(write[0].slice(KEPT_PREFIX.length));

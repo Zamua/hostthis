@@ -67,6 +67,11 @@ function goJSON(status, text, headers = {}) {
 const noContent = () => new Response(null, { status: 204, headers: NO_STORE });
 
 // One cell request: { status, body } with body the parsed JSON answer or null.
+/**
+ * @param {DurableObjectStub} stub
+ * @param {string} path
+ * @param {{method?: string, query?: Record<string, string>, body?: unknown}} [options]
+ */
 async function ask(stub, path, { method = "GET", query, body } = {}) {
   const url = new URL(`https://cell${path}`);
   for (const [name, value] of Object.entries(query ?? {})) {

@@ -1,5 +1,5 @@
 .PHONY: help build bundle test smoke dev run docker-build docker-up docker-down docker-smoke \
-        e2e e2e-ci check fuzz require-node \
+        e2e e2e-ci check typecheck fuzz require-node \
         fmt fmt-check vet fix-check lint vuln clean clean-data data-dir-perms rebuild-site-fixtures styles
 
 # Default goal: show the help text rather than silently no-op.
@@ -13,6 +13,7 @@
 help:
 	@echo "Developer targets:"
 	@echo "  make build         build ./bin/hostthisd (local Go)"
+	@echo "  make typecheck     type-check the Worker (JSDoc, no output)"
 	@echo "  make bundle        build the Worker bundle (worker/dist)"
 	@echo "  make check         everything CI's main job gates on: fmt-check, vet,"
 	@echo "                     fix-check, lint, test, fuzz, vuln"
@@ -128,7 +129,11 @@ fix-check:
 # What CI's main job gates on, in one command. CI runs these same targets.
 # The browser suite (make e2e), the zstd module rebuild and the celld
 # contracts are separate CI jobs.
-check: fmt-check vet fix-check lint test fuzz vuln
+check: fmt-check vet fix-check lint typecheck test fuzz vuln
+
+# The Worker's JavaScript, through its JSDoc (worker/tsconfig.json).
+typecheck: require-node worker/node_modules
+	npm --prefix worker run typecheck
 
 # The parsers of untrusted bytes. go test fuzzes one target per run.
 FUZZTIME ?= 30s

@@ -24,6 +24,21 @@ const POOL_MAX_MEMORY = 16 * 1024 * 1024;
 
 export class DecodeError extends Error {}
 
+/**
+ * What vendor/zstd exports; pointers and sizes are numbers.
+ * @typedef {object} Zstd
+ * @property {WebAssembly.Memory} memory
+ * @property {() => void} _initialize
+ * @property {(maxWindowLog: number) => number} zd_create
+ * @property {(code: number) => number} zd_error_name
+ * @property {() => number} zd_in_size
+ * @property {() => number} zd_out_size
+ * @property {(code: number) => number} zd_is_error
+ * @property {(size: number) => number} zd_malloc
+ * @property {(dctx: number) => number} zd_reset
+ * @property {(dctx: number, io: number) => number} zd_stream
+ */
+
 const imports = {
   // wasi-libc's allocator seeds a heap canary from it; nothing here is secret.
   wasi_snapshot_preview1: { random_get: () => 0 },
@@ -38,7 +53,7 @@ function cString(memory, ptr) {
 // keeps an instance's grown heap for the next decode.
 class Instance {
   constructor() {
-    const x = new WebAssembly.Instance(zdModule, imports).exports;
+    const x = /** @type {Zstd} */ (/** @type {unknown} */ (new WebAssembly.Instance(zdModule, imports).exports));
     x._initialize();
     this.x = x;
     this.dctx = x.zd_create(MAX_WINDOW_LOG);

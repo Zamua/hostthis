@@ -7,9 +7,12 @@
   "type": "module",
   "scripts": {
     "build": "node build/build.mjs",
+    "typecheck": "tsc -p tsconfig.json",
     "test": "npm run build && node --import ./test/hooks.mjs --test test/*.test.js"
   },
   "devDependencies": {
-    "esbuild": "0.28.2"
+    "@cloudflare/workers-types": "5.20261203.1",
+    "esbuild": "0.28.2",
+    "typescript": "7.0.2"
   }
 }

@@ -3,7 +3,7 @@
 import {
   clientDocument, issuerConfiguration, jwks, solidEnabled, solidOrigin, solidUrls, webidProfile,
 } from "./identity.js";
-import { b64url, dpopProof, jwtClaims, randomToken, sha256 } from "./jose.js";
+import { b64url, dpopProof, generateKeyPair, jwtClaims, randomToken, sha256 } from "./jose.js";
 import { allowedPodUrl, podNetFetch, readJsonCapped, readTextCapped } from "./net.js";
 import { linkCellName } from "./pod.js";
 
@@ -233,7 +233,7 @@ async function beginLogin(env, id, request) {
   const urls = solidUrls(env);
   const verifier = randomToken(32);
   const state = `${id}.${randomToken(16)}`;
-  const pair = await crypto.subtle.generateKey(ES256, true, ["sign", "verify"]);
+  const pair = await generateKeyPair(ES256, ["sign", "verify"]);
   const dpop = await crypto.subtle.exportKey("jwk", pair.privateKey);
   const client = await signInClient(env, config);
   // Per login: each press of Continue may pick a different pod.
