@@ -7,6 +7,7 @@
 FROM --platform=$BUILDPLATFORM golang:1.27.4-alpine@sha256:70bd7ddea8b6cbe5d6943cde279d6b67feb10cc924fb9100d1d8757c1575b280 AS build
 ARG TARGETOS
 ARG TARGETARCH
+ARG VERSION=dev
 
 # The image only bootstraps the build: go.mod's toolchain line picks the
 # compiler, fetched and checksum-verified by the go command, so a Go patch
@@ -24,7 +25,7 @@ COPY . .
 # No cgo dependencies, so CGO_ENABLED=0 gives a static binary that drops
 # straight into distroless.
 RUN CGO_ENABLED=0 GOOS=$TARGETOS GOARCH=$TARGETARCH \
-    go build -trimpath -ldflags="-s -w" -o /out/hostthisd ./cmd/hostthisd
+    go build -trimpath -ldflags="-s -w -X main.version=$VERSION" -o /out/hostthisd ./cmd/hostthisd
 
 # ---- runtime stage ----------------------------------------------------------
 FROM gcr.io/distroless/static-debian12:nonroot@sha256:afa5c872c891853ca7fcf1f12c3edb23f7eeef36189728842dd51042ff57f7ab

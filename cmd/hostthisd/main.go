@@ -35,6 +35,9 @@ import (
 	"github.com/Zamua/hostthis/internal/storage"
 )
 
+// version is the release tag, stamped by the image build.
+var version = "dev"
+
 func main() {
 	// Before the flags: reading their env defaults can already fail.
 	logger, err := newLogger(os.Stderr, os.Getenv("HOSTTHIS_LOG_FORMAT"))
@@ -70,6 +73,7 @@ func main() {
 		}
 		return
 	}
+	logger.Info("hostthisd starting", "version", version)
 	abuse := abuselog.New(logger)
 
 	// A CPU profile of the whole run, written to a file. The live /debug/pprof
