@@ -38,6 +38,7 @@ WORKDIR /app
 COPY --from=build /out/hostthisd /app/hostthisd
 COPY web/landing.html /app/web/landing.html
 COPY web/llms.txt /app/web/llms.txt
+COPY web/apps.html /app/web/apps.html
 
 EXPOSE 2222 8080
 

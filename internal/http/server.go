@@ -17,6 +17,8 @@ type Server struct {
 	// nil leaves them 404.
 	Solid       http.Handler
 	LandingHTML []byte // optional; apex landing page bytes
+	// AppsHTML is /apps, the page about what a hosted app can use; nil 404s.
+	AppsHTML []byte
 	// AgentNotes is /llms.txt (and /AGENTS.md) beside the landing page; nil 404s.
 	AgentNotes []byte
 	// ApexDomain is the public apex, e.g. "hostthis.dev". A slug's host under it
@@ -56,6 +58,8 @@ func (s *Server) Handler() http.Handler {
 		switch {
 		case r.URL.Path == "/":
 			s.serveLanding(w, r)
+		case r.URL.Path == "/apps" && len(s.AppsHTML) > 0:
+			serveApexPage(w, s.AppsHTML)
 		case (r.URL.Path == "/llms.txt" || r.URL.Path == "/AGENTS.md") && len(s.AgentNotes) > 0:
 			w.Header().Set("Content-Type", "text/markdown; charset=utf-8")
 			w.Header().Set("Cache-Control", "public, max-age=300")
@@ -110,12 +114,17 @@ func (s *Server) serveLanding(w http.ResponseWriter, _ *http.Request) {
 		_, _ = fmt.Fprintln(w, "hostthis - landing page not embedded.")
 		return
 	}
-	// Short max-age: landing copy changes often, and a copy fix should be
+	serveApexPage(w, s.LandingHTML)
+}
+
+// serveApexPage sends one of the apex's HTML pages.
+func serveApexPage(w http.ResponseWriter, page []byte) {
+	// Short max-age: page copy changes often, and a copy fix should be
 	// visible within minutes without hitting origin per visitor.
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
 	w.Header().Set("Cache-Control", "public, max-age=300")
 	setApexHeaders(w.Header())
-	_, _ = w.Write(s.LandingHTML)
+	_, _ = w.Write(page)
 }
 
 // apexPolicy fits the landing page as it is: inline styles, no scripts, no
