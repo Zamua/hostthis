@@ -29,6 +29,7 @@
     "diffshell": {
       "version": "diffshell-v34",
       "csp": "shell",
+      "note": "mdshell lazy-loads highlight.min.js and hljs-*.css under its own version: bump it too when they change.",
       "assets": {
         "diff2html-ui-base.min.js": "text/javascript; charset=utf-8",
         "highlight.min.js": "text/javascript; charset=utf-8",

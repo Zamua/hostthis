@@ -275,8 +275,8 @@
       "Cache-Control": "public, max-age=31536000, immutable",
       "Content-Type": "text/javascript; charset=utf-8"
     },
-    "size": 7900,
-    "sha256": "5f8126c84eb3b0e1f3a690c9e0f703f186f5319d2eb2648c3ba3216fc031a283"
+    "size": 7994,
+    "sha256": "f5d9ca7b45fd80642747dcedc6252b433ebf8f089f7b2368310797bb9803bf04"
   },
   "asset/mdshell/md.js": {
     "status": 200,
@@ -284,8 +284,8 @@
       "Cache-Control": "public, max-age=31536000, immutable",
       "Content-Type": "text/javascript; charset=utf-8"
     },
-    "size": 7900,
-    "sha256": "5f8126c84eb3b0e1f3a690c9e0f703f186f5319d2eb2648c3ba3216fc031a283"
+    "size": 7994,
+    "sha256": "f5d9ca7b45fd80642747dcedc6252b433ebf8f089f7b2368310797bb9803bf04"
   },
   "asset/mermaid.css": {
     "status": 200,

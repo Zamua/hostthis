@@ -94,8 +94,9 @@
       return; // the source is already on screen, uncoloured
     }
     blocks.forEach(function (code) {
-      var lang = /(?:^|\s)language-(\S+)/.exec(code.className)[1];
-      if (!window.hljs.getLanguage(lang) || code.textContent.length > MAX_HIGHLIGHT_CHARS) return;
+      // The selector also matches a class that merely contains "language-".
+      var lang = (/(?:^|\s)language-(\S+)/.exec(code.className) || [])[1];
+      if (!lang || !window.hljs.getLanguage(lang) || code.textContent.length > MAX_HIGHLIGHT_CHARS) return;
       // Highlighted from the text, so markup an author put inside the block is
       // shown as it was rendered, never reparsed.
       code.innerHTML = window.hljs.highlight(code.textContent, { language: lang }).value;

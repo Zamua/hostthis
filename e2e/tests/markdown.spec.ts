@@ -105,3 +105,19 @@ test('markdown long token does not widen a phone page', async ({ server, page, p
   expect(widths.page).toBeLessThanOrEqual(widths.viewport);
   pageErrors.expectNone();
 });
+
+// Highlighting rewrites a block's markup after the sanitizer ran, so markup in
+// the code must stay text, and an odd class must not stop the later fences.
+test('markdown highlighting keeps code as text', async ({ server, page, pageErrors }) => {
+  const hostile = '<img src=x onerror="window.pwned=1">';
+  const paste = server.upload(
+    `# x\n\n<pre><code class="x-language-y">odd</code></pre>\n\n~~~html\n${hostile}\n~~~\n`,
+    { type: 'md' },
+  );
+  await page.goto(paste.url);
+  const code = page.locator('#content code.language-html.hljs');
+  await expect(code).toHaveText(hostile);
+  await expect(page.locator('#content img')).toHaveCount(0);
+  expect(await page.evaluate(() => 'pwned' in window)).toBe(false);
+  pageErrors.expectNone();
+});
