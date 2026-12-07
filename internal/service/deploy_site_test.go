@@ -6,7 +6,9 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"reflect"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -724,5 +726,109 @@ func TestDeployToSlug_FencesAReplacedIncarnation(t *testing.T) {
 	}
 	if ver, _, err := repo.HeadManifest(r1.Paste.Slug); err != nil || ver != 1 {
 		t.Fatalf("replacement head = (v%d, %v), want only v1", ver, err)
+	}
+}
+
+// gatedRepo holds each append until every expected caller has reached it, so
+// all of them commit against the head they read before any of them wrote.
+type gatedRepo struct {
+	DirectoryRepo
+	arrived *sync.WaitGroup
+}
+
+func (r gatedRepo) AppendManifestVersion(ctx context.Context, slug domain.Slug, generation string, kind domain.ContentKind,
+	uploadID string, m domain.Manifest, size int, userCap int64, now time.Time, base int,
+) (domain.AppendResult, error) {
+	r.arrived.Done()
+	r.arrived.Wait()
+	return r.DirectoryRepo.AppendManifestVersion(ctx, slug, generation, kind, uploadID, m, size, userCap, now, base)
+}
+
+// Overlapping redeploys of one slug compare-and-set on the head version each
+// read: one lands, the other is refused and saves nothing.
+func TestDeployToSlug_OverlappingRedeploysKeepExactlyOne(t *testing.T) {
+	d, repo, _, _ := deployStack(t)
+	owner := ownerOf("key:owner")
+	r1, err := d.Deploy(context.Background(), bytes.NewReader(gzipTar(t, map[string]string{"index.html": "v1"})), owner)
+	if err != nil {
+		t.Fatalf("deploy: %v", err)
+	}
+	arrived := &sync.WaitGroup{}
+	arrived.Add(2)
+	d.Pastes = gatedRepo{DirectoryRepo: repo, arrived: arrived}
+
+	errs := make(chan error, 2)
+	for _, body := range []string{"first", "second"} {
+		arc := gzipTar(t, map[string]string{"index.html": body})
+		go func() {
+			_, err := d.DeployToSlug(context.Background(), r1.Paste.Slug, bytes.NewReader(arc), owner)
+			errs <- err
+		}()
+	}
+
+	var landed, refused int
+	for range 2 {
+		switch err := <-errs; {
+		case err == nil:
+			landed++
+		// Busy while the winner's append is still settling, base moved after.
+		case errors.Is(err, domain.ErrBaseMoved), errors.Is(err, domain.ErrBusy):
+			refused++
+		default:
+			t.Fatalf("redeploy: %v", err)
+		}
+	}
+	if landed != 1 || refused != 1 {
+		t.Fatalf("landed %d, refused %d, want one of each", landed, refused)
+	}
+	if ver, _, err := repo.HeadManifest(r1.Paste.Slug); err != nil || ver != 2 {
+		t.Fatalf("head = (v%d, %v), want v2", ver, err)
+	}
+}
+
+// overtakenRepo runs another whole write just before the append, as a second
+// session finishing while this one's archive streams.
+type overtakenRepo struct {
+	DirectoryRepo
+	overtake func()
+}
+
+func (r overtakenRepo) AppendManifestVersion(ctx context.Context, slug domain.Slug, generation string, kind domain.ContentKind,
+	uploadID string, m domain.Manifest, size int, userCap int64, now time.Time, base int,
+) (domain.AppendResult, error) {
+	r.overtake()
+	return r.DirectoryRepo.AppendManifestVersion(ctx, slug, generation, kind, uploadID, m, size, userCap, now, base)
+}
+
+// A redeploy overtaken by another that already landed is refused, and the
+// other's version stays the head.
+func TestDeployToSlug_RefusesWhenAnotherRedeployLandedFirst(t *testing.T) {
+	d, repo, _, _ := deployStack(t)
+	owner := ownerOf("key:owner")
+	r1, err := d.Deploy(context.Background(), bytes.NewReader(gzipTar(t, map[string]string{"index.html": "v1"})), owner)
+	if err != nil {
+		t.Fatalf("deploy: %v", err)
+	}
+	redeploy := func(body string) error {
+		_, err := d.DeployToSlug(context.Background(), r1.Paste.Slug, bytes.NewReader(gzipTar(t, map[string]string{"index.html": body})), owner)
+		return err
+	}
+	var winner domain.Manifest
+	d.Pastes = overtakenRepo{DirectoryRepo: repo, overtake: func() {
+		d.Pastes = repo
+		if err := redeploy("winner"); err != nil {
+			t.Fatalf("overtaking redeploy: %v", err)
+		}
+		if _, winner, err = repo.HeadManifest(r1.Paste.Slug); err != nil {
+			t.Fatalf("head: %v", err)
+		}
+	}}
+
+	if err := redeploy("loser"); !errors.Is(err, domain.ErrBaseMoved) {
+		t.Fatalf("overtaken redeploy = %v, want ErrBaseMoved", err)
+	}
+	ver, head, err := repo.HeadManifest(r1.Paste.Slug)
+	if err != nil || ver != 2 || !reflect.DeepEqual(head, winner) {
+		t.Fatalf("head = (v%d, %+v, %v), want the winner's v2", ver, head, err)
 	}
 }
