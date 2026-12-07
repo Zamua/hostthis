@@ -650,10 +650,10 @@ test("a missing path's 404 is stored no longer than a shorter TTL", async () => 
 
 test("a cache that applies a conditional or a range to a stored 404 is asked again without it", async () => {
   const stored = { "Cache-Control": "public, max-age=60", "X-Hostthis-Miss": "" };
-  const asked = [];
+  const asked = new Map();
   const cache = {
     async match(request) {
-      asked.push([...request.headers.keys()]);
+      asked.set(request.url, [...asked.get(request.url) ?? [], [...request.headers.keys()]]);
       const status = request.headers.has("range") ? 206 : 404;
       return new Response("gone\n", { status, headers: stored });
     },
@@ -665,7 +665,7 @@ test("a cache that applies a conditional or a range to a stored 404 is asked aga
   assert.equal(res.status, 404);
   assert.equal(res.headers.get("Cache-Control"), null);
   assert.equal(res.headers.get("X-Hostthis-Miss"), null);
-  assert.deepEqual(asked, [["range"], []]);
+  assert.deepEqual([...asked.values()], [[["range"], []], [["range"], []]]);
 });
 
 test("a quarantined slug's 404 is stored for the TTL, and the purge of a release serves the paste again", async () => {
@@ -707,5 +707,53 @@ test("an unknown slug's 404 is not stored, so a paste made at it is served at on
     w.row(SLUG, hiRow());
     w.blob("uploads/a/0", "<h1>hi</h1>");
     assert.equal((await w.fetch(at("/"))).status, 200);
+  });
+});
+
+test("a document's 404 off its root is stored once for every path, for a minute", async () => {
+  const cache = new FakeCache();
+  const w = htmlWorld(TTL);
+  await withCaches(cache, async () => {
+    const first = await w.fetch(at("/favicon.ico"));
+    assert.equal(first.status, 404);
+    const sent = headersOf(first);
+    const body = await first.text();
+    await settle(w);
+
+    assert.equal(cache.entries.size, 1);
+    const [[, entry]] = cache.entries;
+    assert.equal(new Headers(entry.headers).get("Cache-Control"), "public, max-age=60");
+
+    const calls = w.cellRequests.length;
+    for (const path of ["/favicon.ico", "/.env", "/wp-login.php", "/a/b?raw=1"]) {
+      for (const init of [{}, { method: "HEAD" }, { headers: { "If-None-Match": "*" } }, { headers: { Range: "bytes=0-1" } }]) {
+        const hit = await w.fetch(at(path), init);
+        assert.equal(hit.status, 404, path);
+        assert.deepEqual(headersOf(hit), sent);
+        assert.equal(await hit.text(), init.method === "HEAD" ? "" : body);
+      }
+    }
+    assert.equal(w.cellRequests.length, calls);
+    assert.equal((await w.fetch(at("/"))).status, 200);
+
+    // The host purge any write sends drops the entry.
+    w.row(SLUG, siteRow(["index.html", ".env"]));
+    w.blob("k-.env", "ok");
+    cache.entries.clear();
+    assert.equal((await w.fetch(at("/.env"))).status, 200);
+  });
+});
+
+test("a site's missing path says nothing about its other paths", async () => {
+  const cache = new FakeCache();
+  const w = world(TTL);
+  w.row(SLUG, siteRow(["index.html", "b.png"]));
+  w.blob("k-b.png", "ok");
+  await withCaches(cache, async () => {
+    const miss = await w.fetch(at("/a.png"));
+    assert.equal(miss.status, 404);
+    await miss.text();
+    await settle(w);
+    assert.equal((await w.fetch(at("/b.png"))).status, 200);
   });
 });

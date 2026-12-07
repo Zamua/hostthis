@@ -16,22 +16,18 @@ export const CONTENT_CACHE_CONTROL = "public, no-cache";
 // A file under a prefix its owner declared immutable (SPEC "Immutable paths").
 export const IMMUTABLE_CACHE_CONTROL = "public, max-age=31536000, immutable";
 
-// The responses that answer a missing path of a slug that exists, which the
-// edge may keep briefly. An unknown slug's 404 is never one.
-const misses = new WeakSet();
-const miss = (res) => {
-  misses.add(res);
+// The 404s the edge may keep (caches.js), by why the read answered one: a path
+// a directory does not hold, any path off a document's root, or a quarantined
+// slug. An unknown slug's 404 is none of them.
+export const MISSING_PATH = "missing-path";
+export const ROOT_ONLY = "root-only";
+export const QUARANTINED = "quarantined";
+const kept404s = new WeakMap();
+const kept = (why, res) => {
+  kept404s.set(res, why);
   return res;
 };
-export const isMissingPath = (res) => misses.has(res);
-
-// Marks a quarantined slug's 404, which only a release changes.
-const takedowns = new WeakSet();
-const takedown = (res) => {
-  takedowns.add(res);
-  return res;
-};
-export const isTakenDown = (res) => takedowns.has(res);
+export const why404 = (res) => kept404s.get(res);
 
 // A shell, and everything else hostthis writes itself, never captures.
 const PERMISSIONS_POLICY = "camera=(), microphone=(), geolocation=(), usb=(), payment=()";
@@ -148,7 +144,7 @@ export function readPath(openBlob) {
       return failure();
     }
     if (answer.found === false) {
-      return answer.quarantined ? takedown(gone(target)) : gone(target);
+      return answer.quarantined ? kept(QUARANTINED, gone(target)) : gone(target);
     }
     if (answer.status === "failed") {
       return statusPage(410, FAILED_PAGE, {});
@@ -245,7 +241,7 @@ export function readPath(openBlob) {
         headers["Content-Length"] = String(size);
       }
       if (method === "HEAD") {
-        return miss(new Response(null, { status: 404, headers }));
+        return kept(MISSING_PATH, new Response(null, { status: 404, headers }));
       }
       let body;
       try {
@@ -258,7 +254,7 @@ export function readPath(openBlob) {
         body = exactLength(body, size);
       }
       const reported = reportingErrors(body, (error) => warn(target, `404 page blob read: ${error.message}`));
-      return miss(new Response(reported, { status: 404, headers }));
+      return kept(MISSING_PATH, new Response(reported, { status: 404, headers }));
     };
 
     const shellPage = async (shellKind, title) => {
@@ -278,7 +274,7 @@ export function readPath(openBlob) {
 
     switch (answer.action) {
       case "notfound":
-        return miss(notFound());
+        return kept(answer.rootOnly ? ROOT_ONLY : MISSING_PATH, notFound());
       case "notfoundpage":
         return notFoundPage();
       case "html":

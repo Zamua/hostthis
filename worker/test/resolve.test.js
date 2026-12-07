@@ -121,7 +121,7 @@ test("resolve answers a stored document", async () => {
     action: "raw", ...common, entry: { key: "uploads/upload-doc/0", contentType: "", decodedSize: 10 },
   });
 
-  assert.deepEqual((await call(paste(), resolvePath("docslug1", "/deeper"))).body, { action: "notfound", ...common });
+  assert.deepEqual((await call(paste(), resolvePath("docslug1", "/deeper"))).body, { action: "notfound", rootOnly: true, ...common });
 });
 
 test("resolve answers a stored site from its served version only", async () => {

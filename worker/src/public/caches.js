@@ -4,7 +4,7 @@
 // a port.
 import { entryValidator } from "../read.js";
 import { statedLength } from "./length.js";
-import { CONTENT_CACHE_CONTROL, IMMUTABLE_CACHE_CONTROL, isMissingPath, isTakenDown } from "./reads.js";
+import { CONTENT_CACHE_CONTROL, IMMUTABLE_CACHE_CONTROL, QUARANTINED, ROOT_ONLY, why404 } from "./reads.js";
 
 // On a stored response whose browser posture is immutable, since its own
 // Cache-Control is the edge's.
@@ -178,6 +178,11 @@ function responseKey(target, build) {
   return `https://${target.host}${target.mount}/?${params}`;
 }
 
+// Where a document keeps the one 404 that answers every path off its root.
+function rootOnlyKey(target, build) {
+  return `https://${target.host}${target.mount}/?${new URLSearchParams({ build, rootOnly: "1" })}`;
+}
+
 const NULL_BODY_STATUSES = new Set([204, 205, 304]);
 
 // What the client gets from a stored response: the browser's cache posture,
@@ -206,9 +211,10 @@ function forBrowser(stored, method) {
 // Whole read responses for ttl seconds. A hit answers GET, HEAD and
 // conditional requests (the cache answers the conditionals itself). Only an
 // unconditional GET fills it, and only with a 200 carrying a content
-// posture, a missing path's 404 (for MISS_TTL_S at most) or a quarantined
-// slug's, of at most maxBytes: never an error, an unknown slug's 404, or the
-// failed page. A fill that would end more than EDGE_FILL_WINDOW_MS after its read
+// posture, a missing path's 404 (for MISS_TTL_S at most, and one entry for
+// all of a document's) or a quarantined slug's, of at most maxBytes: never an
+// error, an unknown slug's 404, or the failed page. A fill that would end more
+// than EDGE_FILL_WINDOW_MS after its read
 // began (by now, in ms) is abandoned. build names the code and shells serving
 // the reads. fixedLengthStream is the runtime's FixedLengthStream class, where
 // there is one: a stored response that states a length keeps it.
@@ -230,14 +236,27 @@ export function withEdgeCache(read, { cache, ttl, build, maxBytes = EDGE_CACHE_M
       const value = request.headers.get(name);
       if (value !== null) asked[name] = value;
     }
-    const lookup = (headers) => cache.match(new Request(key, { headers })).catch(() => undefined);
-    let hit = await lookup(asked);
-    // A miss stays a 404: a cache that answered a conditional or a range from
-    // one is asked again without them.
-    if (hit?.headers.has(MISS_MARK) && hit.status !== 404) {
-      hit.body?.cancel().catch(() => {});
-      hit = await lookup({});
+    const find = async (at) => {
+      const lookup = (headers) => cache.match(new Request(at, { headers })).catch(() => undefined);
+      const found = await lookup(asked);
+      // A miss stays a 404: a cache that answered a conditional or a range
+      // from one is asked again without them.
+      if (found?.headers.has(MISS_MARK) && found.status !== 404) {
+        found.body?.cancel().catch(() => {});
+        return lookup({});
+      }
+      return found;
+    };
+    // Both at once, so a directory's miss waits for no second lookup. A slug
+    // is one kind, so only a lost purge leaves both, and the path's own wins.
+    const [own, shared] = await Promise.all([
+      find(key),
+      target.path === "/" ? undefined : find(rootOnlyKey(target, build)),
+    ]);
+    if (own) {
+      shared?.body?.cancel().catch(() => {});
     }
+    const hit = own ?? shared;
     if (hit) {
       return forBrowser(hit, method);
     }
@@ -247,8 +266,8 @@ export function withEdgeCache(read, { cache, ttl, build, maxBytes = EDGE_CACHE_M
     const fills = method === "GET" && Object.keys(conditional).length === 0;
     const posture = res.headers.get("Cache-Control");
     const content = posture === CONTENT_CACHE_CONTROL || posture === IMMUTABLE_CACHE_CONTROL;
-    const brief = isMissingPath(res);
-    const missed = brief || isTakenDown(res);
+    const why = why404(res);
+    const missed = why !== undefined;
     if (!fills || !res.body || !(missed || (res.status === 200 && content))) {
       return res;
     }
@@ -260,6 +279,7 @@ export function withEdgeCache(read, { cache, ttl, build, maxBytes = EDGE_CACHE_M
     }
     const tee = lockstepTee(res.body);
     const headers = new Headers(res.headers);
+    const brief = missed && why !== QUARANTINED;
     headers.set("Cache-Control", `public, max-age=${brief ? Math.min(ttl, MISS_TTL_S) : ttl}`);
     headers.set("Cache-Tag", target.slug);
     if (missed) {
@@ -268,7 +288,8 @@ export function withEdgeCache(read, { cache, ttl, build, maxBytes = EDGE_CACHE_M
       headers.set(IMMUTABLE_MARK, "1");
     }
     const sized = length !== null && fixedLengthStream ? { length, Stream: fixedLengthStream } : null;
-    keep(ctx, cache, key, tee, { status: res.status, headers }, { maxBytes, deadline, now }, sized);
+    const under = why === ROOT_ONLY ? rootOnlyKey(target, build) : key;
+    keep(ctx, cache, under, tee, { status: res.status, headers }, { maxBytes, deadline, now }, sized);
     return new Response(tee.copies[0], { status: res.status, headers: res.headers });
   };
 }
