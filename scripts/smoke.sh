@@ -365,7 +365,7 @@ step "unsupported content is still rejected"
 # The xtrace of upload's own body lands in the captured stderr; drop it.
 rej=$(printf '\x00\x01\x02binary junk\x00\xff' | upload 2>&1 | grep -Ev '^\++\[trace\]' | head -2)
 case "$rej" in
-  *"only accepts"*) ok "binary refused with the format message" ;;
+  *"unsupported content"*) ok "binary refused with the format message" ;;
   *hostthis.dev*|*"$HOST"*) bad "binary accepted" "the gate became a catch-all: $rej" ;;
   *) ok "binary refused" ;;
 esac

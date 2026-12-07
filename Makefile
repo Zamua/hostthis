@@ -1,5 +1,5 @@
-.PHONY: help build bundle test smoke dev run docker-build docker-up docker-down \
-        e2e e2e-ci check require-node \
+.PHONY: help build bundle test smoke dev run docker-build docker-up docker-down docker-smoke \
+        e2e e2e-ci check fuzz require-node \
         fmt fmt-check vet fix-check lint vuln clean clean-data data-dir-perms rebuild-site-fixtures styles
 
 # Default goal: show the help text rather than silently no-op.
@@ -15,7 +15,8 @@ help:
 	@echo "  make build         build ./bin/hostthisd (local Go)"
 	@echo "  make bundle        build the Worker bundle (worker/dist)"
 	@echo "  make check         everything CI's main job gates on: fmt-check, vet,"
-	@echo "                     fix-check, test, vuln"
+	@echo "                     fix-check, lint, test, fuzz, vuln"
+	@echo "  make fuzz          run each Go fuzz target for FUZZTIME (default 30s)"
 	@echo "  make test          run all unit + integration tests"
 	@echo "  make e2e           run the browser suite (needs Chrome)"
 	@echo "  make e2e-ci        same, plus JUnit + screenshots for the PR report"
@@ -26,6 +27,7 @@ help:
 	@echo "  make docker-build  build the container image (tag hostthis:dev)"
 	@echo "  make docker-up     bring up local compose stack"
 	@echo "  make docker-down   tear it down"
+	@echo "  make docker-smoke  every ssh verb against the compose stack"
 	@echo "  make fmt / vet     gofmt / go vet"
 	@echo "  make rebuild-site-fixtures  rebuild the vite SPA test fixtures (needs npm)"
 	@echo "  make styles        copy web/manpage.css into web/landing.html (after editing it)"
@@ -126,15 +128,26 @@ fix-check:
 # What CI's main job gates on, in one command. CI runs these same targets.
 # The browser suite (make e2e), the zstd module rebuild and the celld
 # contracts are separate CI jobs.
-check: fmt-check vet fix-check lint test vuln
+check: fmt-check vet fix-check lint test fuzz vuln
+
+# The parsers of untrusted bytes. go test fuzzes one target per run.
+FUZZTIME ?= 30s
+fuzz:
+	go test -run '^$$' -fuzz '^FuzzUntar$$' -fuzztime $(FUZZTIME) ./internal/archive
+	go test -run '^$$' -fuzz '^FuzzDetectKind$$' -fuzztime $(FUZZTIME) ./internal/domain
+	go test -run '^$$' -fuzz '^FuzzParseRange$$' -fuzztime $(FUZZTIME) ./internal/domain
 
 # The same linter the pre-commit hook runs, pinned, over the whole module.
 lint:
 	GOWORK=off go run github.com/golangci/golangci-lint/v2/cmd/golangci-lint@v2.15.0 run --max-issues-per-linter 0 --max-same-issues 0 ./...
 
-# Fails when a known vulnerability is reachable from this module's code.
+# Fails when a known vulnerability is reachable from this module's code, or an
+# npm lockfile holds a high one. The latter is what keeps the hand overrides in
+# worker/localrt/package.json current.
+NPM_PACKAGES := worker worker/localrt e2e tab
 vuln:
 	go run golang.org/x/vuln/cmd/govulncheck@v1.9.0 ./...
+	@for dir in $(NPM_PACKAGES); do echo "npm audit: $$dir"; (cd $$dir && npm audit --audit-level=high) || exit 1; done
 
 # Regenerate the committed site-fixture dist/ trees from the demo source
 # (npm ci + vite build for the three framework demos; the plain-static
@@ -155,7 +168,15 @@ docker-build:
 
 docker-up: data-dir-perms
 	docker compose up --build -d
-	@echo "ssh: localhost:12222  http: http://localhost:18080"
+	@echo "ssh: localhost:12222  apex: http://localhost:18080  pastes: http://localhost:8787/p/<slug>"
+
+# Every ssh verb against the running stack. The worker service installs and
+# builds on its first start, so wait for it.
+docker-smoke:
+	curl -fsS --retry 90 --retry-delay 2 --retry-all-errors -o /dev/null http://localhost:8787/healthz
+	curl -fsS --retry 30 --retry-delay 2 --retry-all-errors -o /dev/null http://localhost:18080/readyz
+	HOSTTHIS_HOST=localhost HOSTTHIS_SSH_PORT=12222 \
+		HOSTTHIS_SMOKE_KEY=$${TMPDIR:-/tmp}/hostthis-compose-smoke-key ./scripts/smoke.sh
 
 docker-down:
 	docker compose down

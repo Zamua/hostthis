@@ -66,9 +66,66 @@ const (
 func (k ContentKind) IsDirectory() bool { return k == KindSite || k == KindKnowledgeBase }
 
 // ErrUnsupportedKind is returned when content sniffs outside the accepted set.
-// The message is what the user sees on stderr.
-var ErrUnsupportedKind = errors.New(
-	"hostthis only accepts content it can render (html, markdown, diff, mermaid, pdf, csv, json, flamegraph, log, text)")
+// Callers match it with errors.Is; an *UnsupportedError also names the cause.
+var ErrUnsupportedKind = errors.New("unsupported content (" + accepted() + ")")
+
+// UnsupportedError is ErrUnsupportedKind with the reason this upload was
+// refused. Its message is what the user sees on stderr.
+type UnsupportedError struct{ Cause string }
+
+func (e *UnsupportedError) Error() string {
+	return "unsupported content: " + e.Cause + " (" + accepted() + ")"
+}
+
+// Is makes errors.Is(err, ErrUnsupportedKind) hold.
+func (e *UnsupportedError) Is(target error) bool { return target == ErrUnsupportedKind }
+
+// accepted names what an upload can be, read off the hint table so it cannot
+// drift from what the gate takes.
+func accepted() string {
+	return "accepted: " + strings.Join(TypeNames(), ", ") + ", or a .tar.gz site"
+}
+
+// TypeNames lists the renderers a single-file upload can be, in the words
+// `--type` takes.
+func TypeNames() []string {
+	names := make([]string, 0, len(textHints)+1)
+	for _, h := range textHints {
+		names = append(names, string(h.kind))
+	}
+	return append(names, string(KindPDF))
+}
+
+// ValidTypeHint reports whether DetectKind knows hint, as a bare word or a
+// media type. "" is valid: it asks for sniffing.
+func ValidTypeHint(hint string) bool {
+	hint = normalizeHint(hint)
+	if hint == "" || isArchiveHint(hint) || isPDFHint(hint) {
+		return true
+	}
+	_, ok := textHintKind(hint)
+	return ok
+}
+
+func normalizeHint(hint string) string { return strings.ToLower(strings.TrimSpace(hint)) }
+
+func isArchiveHint(hint string) bool {
+	return hint == "tgz" || hint == "tar.gz" ||
+		hasAnyPrefix(hint, []string{"application/gzip", "application/x-gzip"})
+}
+
+func isPDFHint(hint string) bool {
+	return hint == "pdf" || strings.HasPrefix(hint, "application/pdf")
+}
+
+func textHintKind(hint string) (ContentKind, bool) {
+	for _, h := range textHints {
+		if slices.Contains(h.exact, hint) || hasAnyPrefix(hint, h.prefixes) {
+			return h.kind, true
+		}
+	}
+	return "", false
+}
 
 // MaxPasteBytes is the per-paste size cap in COMPRESSED bytes (post-zstd, as
 // written to the blob store). It bounds what one request can commit to
@@ -132,24 +189,23 @@ type MIMESniffer func(b []byte) string
 // textual-content check, so a binary cannot be labelled `html` to smuggle it
 // through and have it served as `Content-Type: text/html`.
 func DetectKind(b []byte, hint string, sniffMIME MIMESniffer) (ContentKind, error) {
-	hint = strings.ToLower(strings.TrimSpace(hint))
+	hint = normalizeHint(hint)
 
 	// Binary branches, by explicit format signature: the SSH pipe carries no
 	// filename. A text hint disqualifies them, so a gzip or PDF stream cannot
 	// be relabelled as HTML. Magic-gated, never a fallback for bytes that
 	// failed to classify. Whether a tar with web content is inside the gzip
 	// stream is the safe-untar's question.
-	if HasGzipMagic(b) && (hint == "" || hint == "tgz" || hint == "tar.gz" ||
-		strings.HasPrefix(hint, "application/gzip") || strings.HasPrefix(hint, "application/x-gzip")) {
+	if HasGzipMagic(b) && (hint == "" || isArchiveHint(hint)) {
 		return KindSite, nil
 	}
-	if HasPDFMagic(b) && (hint == "" || hint == "pdf" || strings.HasPrefix(hint, "application/pdf")) {
+	if HasPDFMagic(b) && (hint == "" || isPDFHint(hint)) {
 		return KindPDF, nil
 	}
 	// A pdf hint without the signature is a rejection, not a relabelling: the
 	// viewer would fail on the bytes and the Content-Type would be a lie.
-	if hint == "pdf" || strings.HasPrefix(hint, "application/pdf") {
-		return "", ErrUnsupportedKind
+	if isPDFHint(hint) {
+		return "", &UnsupportedError{Cause: "--type pdf, but the input is not a PDF"}
 	}
 
 	sniff := b
@@ -163,15 +219,16 @@ func DetectKind(b []byte, hint string, sniffMIME MIMESniffer) (ContentKind, erro
 	// "html" hint. An unrecognized hint rejects without falling back to
 	// sniffing.
 	if hint != "" {
-		for _, h := range textHints {
-			if slices.Contains(h.exact, hint) || hasAnyPrefix(hint, h.prefixes) {
-				if !strings.HasPrefix(ct, "text/") {
-					return "", ErrUnsupportedKind
-				}
-				return h.kind, nil
-			}
+		kind, ok := textHintKind(hint)
+		switch {
+		case isArchiveHint(hint):
+			return "", &UnsupportedError{Cause: "--type " + hint + ", but the input is not a .tar.gz"}
+		case !ok:
+			return "", &UnsupportedError{Cause: fmt.Sprintf("unknown --type %q", hint)}
+		case !strings.HasPrefix(ct, "text/"):
+			return "", &UnsupportedError{Cause: fmt.Sprintf("--type %s needs text, but the input is binary", kind)}
 		}
-		return "", ErrUnsupportedKind
+		return kind, nil
 	}
 
 	// No hint - pure sniffing. Ordered precision-first, because the cheap
@@ -210,7 +267,7 @@ func DetectKind(b []byte, hint string, sniffMIME MIMESniffer) (ContentKind, erro
 		// with citable lines rather than refused.
 		return KindText, nil
 	default:
-		return "", ErrUnsupportedKind
+		return "", &UnsupportedError{Cause: "the input is binary"}
 	}
 }
 

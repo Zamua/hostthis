@@ -1,41 +1,44 @@
-# Local + production-shaped docker-compose. Same image runs in both.
+# A local hostthis in path mode: hostthisd (ssh on 12222, the apex pages on
+# 18080) and the Worker under Miniflare, the runtime the tests use, which
+# serves every paste at http://localhost:8787/p/<slug>.
 #
-#   docker compose up --build       # build + run; ssh on 12222, http on 18080
-#   docker compose down
+#   make docker-up      # build and start
+#   make docker-smoke   # every ssh verb against the running stack
+#   make docker-down
 #
-# Host ports avoid 2222 / 8080 because those are commonly already
-# taken. Container ports stay :2222 / :8080 - only the host-side
-# mapping shifts.
-#
-# Production: drop these mappings, run with --network=host, and
-# have a TLS-terminating reverse proxy front 127.0.0.1:8080.
-#
-# The worker service builds the Worker bundle and runs it under Miniflare, the
-# same runtime the tests use; production runs it on Cloudflare. Its port is
-# not published.
+# For local use only: production runs the Worker on Cloudflare or celld, in
+# subdomain mode.
 
 services:
   worker:
     image: node:24-slim
-    working_dir: /worker/localrt
+    working_dir: /src/worker/localrt
     command:
       - sh
       - -c
       - >-
-        npm ci --prefix /worker --no-audit --no-fund &&
-        npm --prefix /worker run build &&
+        npm ci --prefix /src/worker --no-audit --no-fund &&
+        npm --prefix /src/worker run build &&
         npm ci --no-audit --no-fund &&
         exec node serve.mjs
     environment:
       HOST: 0.0.0.0
       PORT: "8787"
       PERSIST_DIR: /data
+      HOSTTHIS_WORKER_TOKEN: &token local-compose-token
+      # Turns the public surface on; the printed URLs name this host.
+      HOSTTHIS_LOCALRT_APEX_DOMAIN: localhost
+      HOSTTHIS_LOCALRT_URL_MODE: path
+      HOSTTHIS_LOCALRT_PUBLIC_SCHEME: http
+    ports:
+      - "127.0.0.1:8787:8787"
     volumes:
-      - ./worker:/worker
+      # The build and the runtime read web/ as well as worker/.
+      - .:/src
       # Linux modules and the bundle stay in volumes, apart from the host's own.
-      - worker-modules:/worker/node_modules
-      - worker-dist:/worker/dist
-      - localrt-modules:/worker/localrt/node_modules
+      - worker-modules:/src/worker/node_modules
+      - worker-dist:/src/worker/dist
+      - localrt-modules:/src/worker/localrt/node_modules
       - ./data/worker:/data
     restart: unless-stopped
 
@@ -43,18 +46,17 @@ services:
     build: .
     image: hostthis:dev
     ports:
-      - "12222:2222"
-      - "18080:8080"
+      - "127.0.0.1:12222:2222"
+      - "127.0.0.1:18080:8080"
     volumes:
       - ./data:/var/lib/hostthis
     environment:
-      # In dev we run path-mode so wildcard DNS + certs aren't required.
-      # Production deploys MUST set HOSTTHIS_URL_MODE=subdomain - the
-      # binary logs a loud warning otherwise.
-      HOSTTHIS_APEX_DOMAIN: localhost:18080
+      # The host the printed URLs name, which the Worker serves.
+      HOSTTHIS_APEX_DOMAIN: localhost:8787
       HOSTTHIS_URL_MODE: path
       HOSTTHIS_PUBLIC_SCHEME: http
       HOSTTHIS_WORKER_ENDPOINT: http://worker:8787
+      HOSTTHIS_WORKER_TOKEN: *token
     depends_on:
       - worker
     restart: unless-stopped

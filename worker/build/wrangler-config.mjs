@@ -1,5 +1,5 @@
 // The Worker's wrangler.jsonc as an object, for the tools that run it outside
-// wrangler (worker/localrt, the tab image). JSONC: // comments outside
+// wrangler (worker/localrt, worker/celld). JSONC: // comments outside
 // strings are dropped before parsing.
 import { readFileSync } from "node:fs";
 

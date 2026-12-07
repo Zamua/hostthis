@@ -34,7 +34,7 @@ func sha(s string) string {
 
 func headOf(t *testing.T, d *DeploySite, slug domain.Slug, owner string) (int, domain.Manifest) {
 	t.Helper()
-	ver, man, err := d.Sites.Head(slug, domain.Identity(owner))
+	ver, man, err := d.Pastes.HeadManifest(slug)
 	if err != nil {
 		t.Fatalf("head: %v", err)
 	}
@@ -62,7 +62,7 @@ func TestDeployToSlug_ReusesUnchangedStandaloneFiles(t *testing.T) {
 	if err != nil {
 		t.Fatalf("deploy: %v", err)
 	}
-	slug := r1.Site.Slug
+	slug := r1.Paste.Slug
 	_, head1 := headOf(t, d, slug, owner)
 	charge1 := ownerCharge(t, owner)
 
@@ -94,7 +94,7 @@ func TestDeployToSlug_KeepListCarriesUnsentFiles(t *testing.T) {
 	if err != nil {
 		t.Fatalf("deploy: %v", err)
 	}
-	slug := r1.Site.Slug
+	slug := r1.Paste.Slug
 	_, head1 := headOf(t, d, slug, owner)
 
 	keep := fmt.Sprintf("base 1\n%s  a.m4a\n%s  ./app.js\n", sha(audio), sha("console.log(1)"))
@@ -125,7 +125,7 @@ func TestDeployToSlug_KeepListRefusals(t *testing.T) {
 	if err != nil {
 		t.Fatalf("deploy: %v", err)
 	}
-	slug := r1.Site.Slug
+	slug := r1.Paste.Slug
 	for name, c := range map[string]struct {
 		keep string
 		sent map[string]string
@@ -164,7 +164,7 @@ func TestDeleteVersion_FreesOnlyUnsharedObjects(t *testing.T) {
 	if err != nil {
 		t.Fatalf("deploy: %v", err)
 	}
-	slug := r1.Site.Slug
+	slug := r1.Paste.Slug
 	if _, err := d.DeployToSlug(context.Background(), slug, bytes.NewReader(gzipTar(t, map[string]string{"index.html": "2", "a.m4a": audio})), ownerOf(owner)); err != nil {
 		t.Fatalf("redeploy: %v", err)
 	}
@@ -202,7 +202,7 @@ func TestHave(t *testing.T) {
 	if err != nil {
 		t.Fatalf("deploy: %v", err)
 	}
-	held, err := d.Have(r1.Site.Slug, ownerOf(owner))
+	held, err := d.Have(r1.Paste.Slug, ownerOf(owner))
 	if err != nil {
 		t.Fatalf("have: %v", err)
 	}
@@ -214,7 +214,7 @@ func TestHave(t *testing.T) {
 	if held.Base != 1 || strings.Join(lines, "\n") != strings.Join(want, "\n") {
 		t.Fatalf("have = %d %v, want 1 %v", held.Base, lines, want)
 	}
-	if _, err := d.Have(r1.Site.Slug, ownerOf("key:someone-else")); !errors.Is(err, ErrNotFound) {
+	if _, err := d.Have(r1.Paste.Slug, ownerOf("key:someone-else")); !errors.Is(err, ErrNotFound) {
 		t.Fatalf("foreign have: %v, want not found", err)
 	}
 }
@@ -251,7 +251,7 @@ func TestDeployToSlug_KeepListReadsEachPackOnce(t *testing.T) {
 	if err != nil {
 		t.Fatalf("deploy: %v", err)
 	}
-	_, head1 := headOf(t, d, r1.Site.Slug, owner)
+	_, head1 := headOf(t, d, r1.Paste.Slug, owner)
 	packs := map[string]bool{}
 	for p, e := range head1.Files {
 		if p != "index.html" {
@@ -262,13 +262,13 @@ func TestDeployToSlug_KeepListReadsEachPackOnce(t *testing.T) {
 	counting := &readCountingUnit{BlobUnit: d.Blob}
 	d.Blob = counting
 	arc := gzipTar(t, map[string]string{"index.html": "<h1>two</h1>", ".hostthis-keep": keep})
-	if _, err := d.DeployToSlug(context.Background(), r1.Site.Slug, bytes.NewReader(arc), ownerOf(owner)); err != nil {
+	if _, err := d.DeployToSlug(context.Background(), r1.Paste.Slug, bytes.NewReader(arc), ownerOf(owner)); err != nil {
 		t.Fatalf("keep deploy: %v", err)
 	}
 	if counting.stored != len(packs) || counting.decoded != 0 {
 		t.Fatalf("read %d stored packs and decoded %d files, want %d and 0", counting.stored, counting.decoded, len(packs))
 	}
-	_, head2 := headOf(t, d, r1.Site.Slug, owner)
+	_, head2 := headOf(t, d, r1.Paste.Slug, owner)
 	want := map[string]string{"index.html": "<h1>two</h1>"}
 	for p, b := range files {
 		if p != "index.html" {
@@ -288,7 +288,7 @@ func TestDeployToSlug_KeepListDefinesTheRoot(t *testing.T) {
 	if err != nil {
 		t.Fatalf("deploy: %v", err)
 	}
-	slug := r1.Site.Slug
+	slug := r1.Paste.Slug
 	keep := "base 1\n" + sha("<h1>one</h1>") + "  index.html\n" + sha("a") + "  assets/a.js\n"
 
 	// Only assets/ is sent, so the shared-directory guess would strip it.

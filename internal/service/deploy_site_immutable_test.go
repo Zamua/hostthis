@@ -40,7 +40,7 @@ func TestDeploySite_ImmutablePaths(t *testing.T) {
 	if err != nil {
 		t.Fatalf("deploy: %v", err)
 	}
-	slug := r.Site.Slug
+	slug := r.Paste.Slug
 	if got := marked(slug); !slices.Equal(got, []string{"assets/a.js"}) {
 		t.Fatalf("marked %v", got)
 	}
