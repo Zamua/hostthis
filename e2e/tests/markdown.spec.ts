@@ -66,9 +66,25 @@ test('markdown render', async ({ server, page, pageErrors, shot }) => {
     ['mermaid', 'mermaid.js'],
     ['csv', 'duckdb'],
   ]);
-  expect.soft(got.codeClass).toBe('language-go');
+  expect.soft(got.codeClass).toContain('language-go');
   expect.soft(got.codeText).toContain('fmt.Println("fenced")');
   expect.soft([got.tasks, got.tasksDone]).toEqual([2, 1]);
+  // The go fence is coloured once the highlighter arrives.
+  await expect(page.locator('#content pre code.hljs .hljs-keyword')).toHaveText('func');
+  await shot('highlighted');
+  pageErrors.expectNone();
+});
+
+// Only a fence naming a known language brings the highlighter in, and the
+// text of every block stays what was uploaded.
+test('markdown without a known language loads no highlighter', async ({ server, page, pageErrors }) => {
+  const paste = server.upload('# plain\n\n~~~\nfunc a()\n~~~\n\n~~~diff\n+x\n~~~\n', { type: 'md' });
+  const fetched: string[] = [];
+  page.on('request', (r) => fetched.push(r.url()));
+  await page.goto(paste.url);
+  await expect(page.locator('#content h1.anchored')).toBeVisible();
+  await page.waitForLoadState('networkidle');
+  expect(fetched.filter((u) => u.includes('highlight') || u.includes('hljs'))).toEqual([]);
   pageErrors.expectNone();
 });
 
@@ -87,5 +103,21 @@ test('markdown long token does not widen a phone page', async ({ server, page, p
     viewport: window.innerWidth,
   }));
   expect(widths.page).toBeLessThanOrEqual(widths.viewport);
+  pageErrors.expectNone();
+});
+
+// Highlighting rewrites a block's markup after the sanitizer ran, so markup in
+// the code must stay text, and an odd class must not stop the later fences.
+test('markdown highlighting keeps code as text', async ({ server, page, pageErrors }) => {
+  const hostile = '<img src=x onerror="window.pwned=1">';
+  const paste = server.upload(
+    `# x\n\n<pre><code class="x-language-y">odd</code></pre>\n\n~~~html\n${hostile}\n~~~\n`,
+    { type: 'md' },
+  );
+  await page.goto(paste.url);
+  const code = page.locator('#content code.language-html.hljs');
+  await expect(code).toHaveText(hostile);
+  await expect(page.locator('#content img')).toHaveCount(0);
+  expect(await page.evaluate(() => 'pwned' in window)).toBe(false);
   pageErrors.expectNone();
 });

@@ -5437,7 +5437,10 @@ treat a codepen, a gist, or a github.io page.
 Markdown and diff pastes render in the visitor's browser. A read returns
 a fixed, content-independent HTML shell that loads a vendored client-side
 renderer served from `/_hostthis/...` (no runtime CDN): `marked` plus
-`DOMPurify` for Markdown, `diff2html` plus `highlight.js` for diffs. The
+`DOMPurify` for Markdown, `diff2html` plus `highlight.js` for diffs. A
+fenced block that names a language `highlight.js` knows is syntax-highlighted
+in Markdown too; the markdown shell loads that library (about 42 KB
+compressed, plus a theme) **only when the document has such a fence**. The
 shell fetches the raw bytes via `?raw` and renders them; the server never
 renders on the read path and streams those bytes with `io.Copy`, so its
 memory stays constant regardless of paste size. DOMPurify strips event

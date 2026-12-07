@@ -17,7 +17,7 @@
   },
   "shells": {
     "mdshell": {
-      "version": "mdshell-v9",
+      "version": "mdshell-v10",
       "csp": "shell",
       "assets": {
         "marked.min.js": "text/javascript; charset=utf-8",
@@ -29,6 +29,7 @@
     "diffshell": {
       "version": "diffshell-v34",
       "csp": "shell",
+      "note": "mdshell lazy-loads highlight.min.js and hljs-*.css under its own version: bump it too when they change.",
       "assets": {
         "diff2html-ui-base.min.js": "text/javascript; charset=utf-8",
         "highlight.min.js": "text/javascript; charset=utf-8",
