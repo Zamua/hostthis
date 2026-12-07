@@ -129,12 +129,3 @@ test("retries alone never end an operation, and the happy path always does", () 
     assert.equal(run(kind, ["conflict", "unreachable", ...happy]).done, DROPS.has(kind) ? "finishDrop" : "clear");
   }
 });
-
-test("a pending row's status moves only to ready or failed", async () => {
-  const { Paste } = await import("../src/index.js");
-  const { FakeStorage, state } = await import("./harness.js");
-  const storage = new FakeStorage(new Map([["row", { slug: "s", status: "pending", generation: "g" }]]));
-  const res = await new Paste(state(storage)).setStatus({ generation: "g", status: "archived" });
-  assert.equal(res.status, 400);
-  assert.equal(storage.data.get("row").status, "pending");
-});

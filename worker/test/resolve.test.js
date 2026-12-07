@@ -173,12 +173,12 @@ test("resolve answers a stored knowledge base", async () => {
   assert.deepEqual(list.body.files, ["README.md", "img/a.png"]);
 });
 
-test("a pending document resolves to its status and exists", async () => {
+test("a pending document resolves as failed and exists", async () => {
   const w = world();
   const { paste } = await create(w, "pendslg1", {
     kind: "markdown", status: "pending", uploadId: "upload-pending", files: { "/": "" },
   });
-  assert.deepEqual((await call(paste(), resolvePath("pendslg1", "/"))).body, { status: "pending" });
+  assert.deepEqual((await call(paste(), resolvePath("pendslg1", "/"))).body, { status: "failed" });
   assert.deepEqual((await call(paste(), "/paste/exists?slug=pendslg1")).body, { exists: true });
 });
 

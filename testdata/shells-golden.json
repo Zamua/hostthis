@@ -950,20 +950,6 @@
     "size": 752,
     "sha256": "bd15acea1d56b4bde61e590ff4dd35b369d261fcb844d170f623975b460a3a50"
   },
-  "status/pending": {
-    "status": 200,
-    "header": {
-      "Cache-Control": "no-store",
-      "Content-Type": "text/html; charset=utf-8",
-      "Referrer-Policy": "no-referrer",
-      "Retry-After": "1",
-      "X-Frame-Options": "DENY",
-      "X-Robots-Tag": "noindex, nofollow",
-      "X-Content-Type-Options": "nosniff"
-    },
-    "size": 1081,
-    "sha256": "bbb86f490503bc479ae18b04e2b01362fb6df1f0857a2a3f81dd7238d38ac279"
-  },
   "error/gone": {
     "status": 404,
     "header": {

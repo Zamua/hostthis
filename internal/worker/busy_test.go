@@ -38,9 +38,6 @@ func TestMutationsBehindAnotherPendingOperationAreBusy(t *testing.T) {
 			_, err := busyRepo().Delete("slugone1", "key:owner", time.UnixMilli(7))
 			return err
 		},
-		"fail": func() error {
-			return busyRepo().MarkFailed(domain.Paste{Slug: "slugone1", Generation: "generation-1"})
-		},
 	} {
 		if err := mutate(); !errors.Is(err, domain.ErrBusy) {
 			t.Errorf("%s = %v, want ErrBusy", name, err)

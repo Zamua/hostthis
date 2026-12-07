@@ -87,7 +87,6 @@ async function openTab(context: BrowserContext, url: string, opts: { room?: stri
 // for the peers to connect.
 async function call(server: Server, context: BrowserContext, media: boolean) {
   const app = server.uploadDir({ 'index.html': APP });
-  await server.waitReady(app);
   const a = await openTab(context, app.url, { media });
   const b = await openTab(context, app.url, { room: a.room, media });
   for (const tab of [a, b]) {
@@ -159,7 +158,6 @@ test.describe('capture', () => {
       );
 
     const app = server.uploadDir({ 'index.html': APP });
-    await server.waitReady(app);
     await page.goto(app.url);
     expect(await allows()).toEqual([true, true, true]);
     const tracks = await page.evaluate(async () =>

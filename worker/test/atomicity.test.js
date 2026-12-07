@@ -1078,7 +1078,6 @@ test("Paste refuses a mutation behind another operation's pending work with 423 
     ["remove", () => h.paste().remove({
       opId: "remove-other", generation: "generation-1", identity: "owner", createdAt: 7,
     })],
-    ["fail", () => h.paste().fail({ opId: "fail-other", generation: "generation-1" })],
     ["other generation", () => h.paste().append({
       ...appendBody("append-stuck"), generation: "generation-2", uploadId: "up-2",
     })],
@@ -1109,44 +1108,12 @@ test("Paste rename persists a guarded projection through response loss", async (
   assert.equal(h.pasteStorage.alarm, null);
 });
 
-test("Paste failure converges through target-zero accounting", async () => {
-  const pasteSeed = artifactPasteSeed();
-  pasteSeed.get("row").status = "pending";
-  const identitySeed = artifactIdentitySeed();
-  identitySeed.get("entries").slugone1.status = "pending";
-  const h = artifactHarness({ pasteSeed, identitySeed });
-  h.transport.failBefore = 1;
-  const body = {
-    status: "failed", opId: "fail-generation-1", generation: "generation-1",
-  };
-
-  assert.deepStrictEqual(await responseJSON(await h.paste().setStatus(body)), {
-    status: 200, body: { changed: true, status: "failed" },
-  });
-  assert.equal((await rowOf(h.paste())).status, "failed");
-  assert.equal((await entryOf(h.identityStorage)).chargedSize, 2);
-  assert.notEqual(h.pasteStorage.alarm, null);
-
-  await h.paste().alarm();
-  assert.equal(await entryOf(h.identityStorage), undefined);
-  assert.equal(await holdsPending(h.paste()), false);
-  assert.equal(h.pasteStorage.alarm, null);
-  assert.deepStrictEqual(await responseJSON(await h.paste().setStatus(body)), {
-    status: 200, body: { changed: true, status: "failed" },
-  });
-});
-
 test("Paste removal clears a failed incarnation whose allocation is already absent", async () => {
   const pasteSeed = artifactPasteSeed();
-  pasteSeed.get("row").status = "pending";
+  pasteSeed.get("row").status = "failed";
   const identitySeed = artifactIdentitySeed();
-  identitySeed.get("entries").slugone1.status = "pending";
+  delete identitySeed.get("entries").slugone1;
   const h = artifactHarness({ pasteSeed, identitySeed });
-
-  assert.equal((await h.paste().setStatus({
-    status: "failed", opId: "fail-before-remove", generation: "generation-1",
-  })).status, 200);
-  assert.equal(await entryOf(h.identityStorage), undefined);
 
   const removed = await responseJSON(await h.paste().remove({
     opId: "remove-failed", generation: "generation-1",
@@ -1157,27 +1124,6 @@ test("Paste removal clears a failed incarnation whose allocation is already abse
   assert.equal(await holdsPending(h.paste()), false);
   assert.equal(h.pasteStorage.alarm, null);
   assert.equal(await putIncarnation(h), 204);
-});
-
-test("Paste failure converges after every local commit crash", async () => {
-  await assertCrashConverges({
-    harness() {
-      const pasteSeed = artifactPasteSeed();
-      pasteSeed.get("row").status = "pending";
-      const identitySeed = artifactIdentitySeed();
-      identitySeed.get("entries").slugone1.status = "pending";
-      return artifactHarness({ pasteSeed, identitySeed });
-    },
-    invoke: (h, run) => h.paste().setStatus({
-      status: "failed", generation: "generation-1", opId: `fail-${run}`,
-    }),
-    async converged(h) {
-      assert.equal((await rowOf(h.paste())).status, "failed");
-      assert.equal(await entryOf(h.identityStorage), undefined);
-      assert.equal(await holdsPending(h.paste()), false);
-      assert.equal(h.pasteStorage.alarm, null);
-    },
-  });
 });
 
 test("Identity projection cannot mutate a replacement generation", async () => {

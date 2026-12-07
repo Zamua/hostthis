@@ -178,7 +178,6 @@ async function assertRawIsNotMarkup(
   shot: (label: string) => Promise<void>,
   p: Paste,
 ) {
-  await server.waitReady(p);
   const resp = await fetch(p.url + '?raw=1');
   const ct = resp.headers.get('content-type') ?? '';
   const code = resp.status;

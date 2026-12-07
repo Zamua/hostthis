@@ -46,7 +46,6 @@ test('diff render', async ({ server, page, pageErrors, shot }) => {
   // Sniffing check: the hunk header alone must route an untyped upload to the
   // diff shell, and diff.js is served by no other shell.
   const sniffed = server.upload(diffFixture);
-  await server.waitReady(sniffed);
   const body = await (await fetch(sniffed.url)).text();
   expect.soft(body, `untyped git-diff upload was not served the diff shell; page:\n${body.slice(0, 400)}`)
     .toContain('/_hostthis/diff.js');

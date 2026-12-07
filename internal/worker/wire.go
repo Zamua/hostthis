@@ -65,7 +65,6 @@ var (
 	opPublish = route{http.MethodPost, "/publish/paste", singleton}
 
 	opPasteGet        = route{http.MethodGet, "/paste/get", bySlug}
-	opPasteStatus     = route{http.MethodPost, "/paste/status", bySlug}
 	opPasteRename     = route{http.MethodPost, "/paste/rename", bySlug}
 	opPasteRemove     = route{http.MethodPost, "/paste/remove", bySlug}
 	opPasteAppend     = route{http.MethodPost, "/paste/append", bySlug}
@@ -140,13 +139,6 @@ type linkStartRequest struct {
 type podClearRequest struct{}
 
 // --- paste cell -------------------------------------------------------------
-
-type pasteStatusRequest struct {
-	Generation string `json:"generation"`
-	// Set only by an op the cell must replay idempotently.
-	OpID   string             `json:"opId,omitempty"`
-	Status domain.PasteStatus `json:"status"`
-}
 
 type renameRequest struct {
 	CreatedAt int64  `json:"createdAt"`

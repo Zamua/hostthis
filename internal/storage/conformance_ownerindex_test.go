@@ -4,13 +4,13 @@ package storage_test
 // first-seen an owner sees, plus the repair that removes an entry whose paste
 // is gone.
 //
-// Stated against a narrow interface for the same reason the lifecycle suite is:
-// a partial adapter can be gated by it while it is being built.
+// Stated against a narrow interface so that a partial adapter can be gated by
+// it while it is being built.
 //
 // The property that matters across backends is not how the index is stored but
-// that it AGREES with the pastes: everything inserted appears, nothing failed
-// appears, and an entry whose paste has vanished can be repaired away. The
-// worker adapter keeps a denormalized summary in the identity cell.
+// that it AGREES with the pastes: everything inserted appears, and an entry
+// whose paste has vanished can be repaired away. The worker adapter keeps a
+// denormalized summary in the identity cell.
 
 import (
 	"context"
@@ -23,8 +23,6 @@ import (
 type ownerIndexRepo interface {
 	InsertWithQuotaCheck(ctx context.Context, p domain.Paste, userCap int64, now time.Time) error
 	Get(domain.Slug) (domain.Paste, error)
-	MarkReady(domain.Paste) error
-	MarkFailed(domain.Paste) error
 	ListByOwner(owner string) ([]domain.Paste, error)
 	OwnerSummary(owner string, now time.Time) (domain.OwnerSummary, error)
 	OwnerFirstSeen(owner string) (time.Time, error)
@@ -47,19 +45,14 @@ func chargedBytes(t *testing.T, r ownerIndexRepo, owner string) (int, error) {
 func conformOwnerListExcludesFailed(t *testing.T, r ownerIndexRepo) {
 	const owner = "key:oi-failed"
 	p := pasteOf("oi423456", owner, 10)
-	p.Status = domain.PasteStatusPending
+	p.Status = domain.PasteStatusFailed
 	insert(t, r, p)
-	if err := r.MarkFailed(p); err != nil {
-		t.Fatalf("MarkFailed: %v", err)
-	}
 	got, err := r.ListByOwner(owner)
 	if err != nil {
 		t.Fatalf("ListByOwner: %v", err)
 	}
-	for _, x := range got {
-		if x.Slug == p.Slug {
-			t.Fatalf("failed paste %s still listed for its owner", p.Slug)
-		}
+	if len(got) != 0 {
+		t.Fatalf("failed paste %s still listed for its owner", p.Slug)
 	}
 }
 
@@ -112,69 +105,6 @@ func conformOwnerListReflectsMutation(t *testing.T, r ownerIndexRepo) {
 		t.Fatalf("listing shows name %q after a rename to %q; the index is stale. "+
 			"A denormalised summary must be written by the mutation, not only by the insert.",
 			got[0].Name, "after")
-	}
-}
-
-// A REPEATED DELETE does not double-release.
-//
-// NOTE what this does and does not reach. At the port, the only observable is
-// calling the delete twice, and both backends are protected there by a status
-// guard: the second call sees an already-settled record and does no release at
-// all. So this pins the GUARD, which is real protection worth having pinned.
-//
-// It does NOT pin release itself being idempotent. A resolver replaying after a
-// crash calls release directly, below the guard, and no port-level assertion
-// can see that. Verified the hard way: an arithmetic-release sabotage in the
-// worker adapter PASSED this test, because the guard stopped the second call
-// before it reached the sabotaged code. The internal invariant is pinned in
-// internal/worker instead, where the release can be driven directly.
-//
-// Creation reserves and confirms; deletion RELEASES, and release carries an
-// idempotency requirement reservation does not. A resolver gives at-least-once,
-// so a crash between releasing and discharging its intent means the release
-// runs again. Expressed as arithmetic - "subtract N from the charged total" -
-// that second run under-charges the owner permanently, and nothing surfaces it:
-// the number is simply wrong forever.
-//
-// Expressed as MEMBERSHIP - "ensure this slug is no longer counted" - re-running
-// is a no-op by construction, and the mechanism only has to promise
-// at-least-once. This asserts the observable consequence rather than the
-// implementation: releasing twice must leave the same total as releasing once.
-func conformReleaseIsIdempotent(t *testing.T, r ownerIndexRepo) {
-	const owner = "key:oi-replay"
-	p := pasteOf("oia23456", owner, 700)
-	p.Status = domain.PasteStatusPending
-	insert(t, r, p)
-
-	// A second paste stays live, so the assertion distinguishes "released once"
-	// from "released into the negative": with arithmetic double-release the
-	// total would fall BELOW the survivor's size.
-	keep := pasteOf("oib23456", owner, 300)
-	insert(t, r, keep)
-
-	if err := r.MarkFailed(p); err != nil {
-		t.Fatalf("MarkFailed: %v", err)
-	}
-	after, err := chargedBytes(t, r, owner)
-	if err != nil {
-		t.Fatalf("charged after first release: %v", err)
-	}
-	if after != 300 {
-		t.Fatalf("charged = %d after releasing the 700; want 300, the survivor", after)
-	}
-
-	// The replay. A resolver that ran twice must not charge differently.
-	if err := r.MarkFailed(p); err != nil {
-		t.Fatalf("MarkFailed replay: %v", err)
-	}
-	replayed, err := chargedBytes(t, r, owner)
-	if err != nil {
-		t.Fatalf("charged after replay: %v", err)
-	}
-	if replayed != after {
-		t.Fatalf("charged = %d after a REPLAYED release, was %d. Release must be membership "+
-			"(\"this slug is no longer counted\"), not arithmetic (\"subtract N\"), because a "+
-			"resolver only promises at-least-once.", replayed, after)
 	}
 }
 
@@ -263,7 +193,6 @@ func runOwnerIndexConformance(t *testing.T, name string, newRepo func(t *testing
 	t.Run(name+"/OwnerListReflectsMutation", func(t *testing.T) {
 		conformOwnerListReflectsMutation(t, newRepo(t))
 	})
-	t.Run(name+"/ReleaseIsIdempotent", func(t *testing.T) { conformReleaseIsIdempotent(t, newRepo(t)) })
 	t.Run(name+"/DeleteReleasesAndDelists", func(t *testing.T) { conformDeleteReleasesAndDelists(t, newRepo(t)) })
 	t.Run(name+"/VersionChangesTheCharge", func(t *testing.T) { conformVersionChangesTheCharge(t, newRepo(t)) })
 }

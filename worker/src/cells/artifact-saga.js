@@ -25,6 +25,7 @@ const AFTER_DECIDE = {
   deleteVersion: PROJECT,
   pin: PROJECT,
   remove: DROP,
+  // Nothing starts a fail; a cell may still hold one from an earlier release.
   fail: DROP,
 };
 const KINDS = new Set([...Object.keys(AFTER_DECIDE), "projection"]);

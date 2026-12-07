@@ -101,23 +101,6 @@ export class Server {
       rmSync(dir, { recursive: true, force: true });
     }
   }
-
-  // waitReady blocks until the paste serves its own content. A paste is stored
-  // before its URL is printed, so this only rides out a slow first read.
-  async waitReady(p: Paste, timeoutMs = 20_000) {
-    const deadline = Date.now() + timeoutMs;
-    while (Date.now() < deadline) {
-      try {
-        const r = await fetch(p.url, { redirect: 'manual' });
-        if (r.status === 410) throw new Error(`paste ${p.slug} failed to store\n${this.log}`);
-        if (r.status === 200 && !r.headers.get('retry-after')) return;
-      } catch (e) {
-        if (e instanceof Error && e.message.includes('failed to store')) throw e;
-      }
-      await sleep(50);
-    }
-    throw new Error(`paste ${p.slug} still pending after ${timeoutMs}ms\n${this.log}`);
-  }
 }
 
 // Runtime is the Worker under Miniflare (worker/localrt), one per worker,

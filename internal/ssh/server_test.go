@@ -175,8 +175,6 @@ func (r *blockingPasteRepo) Publish(_ context.Context, paste domain.Paste, _ int
 }
 
 func (r *blockingPasteRepo) Get(domain.Slug) (domain.Paste, error) { return r.paste, nil }
-func (r *blockingPasteRepo) MarkReady(domain.Paste) error          { return nil }
-func (r *blockingPasteRepo) MarkFailed(domain.Paste) error         { return nil }
 
 func TestServerForceCloseWaitsForActiveUploadHandler(t *testing.T) {
 	rawBlobs, err := storage.NewWorkerBlobStore(workertest.Endpoint(t), nil)

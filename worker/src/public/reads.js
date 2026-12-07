@@ -6,7 +6,7 @@ import { notModified } from "./conditional.js";
 import { goStringList } from "./gojson.js";
 import { formatHTTPDate } from "./httpdate.js";
 import { exactLength } from "./length.js";
-import { FAILED_PAGE, LOADING_PAGE } from "./pages.js";
+import { FAILED_PAGE } from "./pages.js";
 import { parseRange, sliceStream } from "./range.js";
 import { goError, methodNotAllowed, notFound, sized } from "./responses.js";
 import { rawContentType, renderShell } from "./shells.js";
@@ -141,9 +141,6 @@ export function readPath(openBlob) {
     }
     if (answer.found === false) {
       return gone(target);
-    }
-    if (answer.status === "pending") {
-      return statusPage(200, LOADING_PAGE, { "Retry-After": "1" });
     }
     if (answer.status === "failed") {
       return statusPage(410, FAILED_PAGE, {});
