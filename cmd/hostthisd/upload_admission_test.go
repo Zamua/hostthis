@@ -11,7 +11,7 @@ import (
 func TestBuildUploadAdmission(t *testing.T) {
 	logger := slog.New(slog.DiscardHandler)
 
-	gate, err := buildUploadAdmission(logger)
+	gate, err := buildUploadAdmission(envConfig(t).uploads, logger)
 	if err != nil {
 		t.Fatalf("defaults: %v", err)
 	}
@@ -21,7 +21,7 @@ func TestBuildUploadAdmission(t *testing.T) {
 
 	t.Setenv("HOSTTHIS_UPLOAD_CONCURRENCY", "3")
 	t.Setenv("HOSTTHIS_UPLOAD_WAIT", "5s")
-	gate, err = buildUploadAdmission(logger)
+	gate, err = buildUploadAdmission(envConfig(t).uploads, logger)
 	if err != nil {
 		t.Fatalf("overrides: %v", err)
 	}
@@ -31,12 +31,12 @@ func TestBuildUploadAdmission(t *testing.T) {
 	}
 	for _, perKey := range []string{"0", "4", "-1"} {
 		t.Setenv("HOSTTHIS_UPLOAD_PER_KEY", perKey)
-		if _, err := buildUploadAdmission(logger); err == nil {
+		if _, err := buildUploadAdmission(envConfig(t).uploads, logger); err == nil {
 			t.Fatalf("per key %q with limit 3 accepted", perKey)
 		}
 	}
 	t.Setenv("HOSTTHIS_UPLOAD_PER_KEY", "2")
-	if gate, err = buildUploadAdmission(logger); err != nil || gate.PerOwner() != 2 {
+	if gate, err = buildUploadAdmission(envConfig(t).uploads, logger); err != nil || gate.PerOwner() != 2 {
 		t.Fatalf("per key override = %v, %v; want 2", gate, err)
 	}
 	if gate.Limit() != 3 || gate.Wait() != 5*time.Second {
@@ -47,7 +47,7 @@ func TestBuildUploadAdmission(t *testing.T) {
 	for _, tc := range []struct{ limit, wait string }{{"0", "30s"}, {"-2", "30s"}, {"4", "-1s"}, {"4", "0s"}} {
 		t.Setenv("HOSTTHIS_UPLOAD_CONCURRENCY", tc.limit)
 		t.Setenv("HOSTTHIS_UPLOAD_WAIT", tc.wait)
-		if _, err := buildUploadAdmission(logger); err == nil {
+		if _, err := buildUploadAdmission(envConfig(t).uploads, logger); err == nil {
 			t.Fatalf("limit %q wait %q accepted", tc.limit, tc.wait)
 		}
 	}

@@ -20,11 +20,12 @@ import (
 // A probe's error is nil when the Worker served it.
 func probeWorker(t *testing.T, logger *slog.Logger) map[string]error {
 	t.Helper()
-	meta, err := buildMetadata("example.com", logger)
+	t.Setenv("HOSTTHIS_APEX_DOMAIN", "example.com")
+	meta, err := buildMetadata(envConfig(t), logger)
 	if err != nil {
 		t.Fatalf("build metadata: %v", err)
 	}
-	blobs, err := buildBlobStore(logger)
+	blobs, err := buildBlobStore(envConfig(t), logger)
 	if err != nil {
 		t.Fatalf("build blob store: %v", err)
 	}

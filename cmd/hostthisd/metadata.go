@@ -4,7 +4,6 @@
 package main
 
 import (
-	"errors"
 	"fmt"
 	"log/slog"
 	"net/http"
@@ -40,12 +39,9 @@ type metadataRepo interface {
 }
 
 // buildMetadata wires the worker adapters.
-func buildMetadata(apex string, logger *slog.Logger) (*metadataBundle, error) {
-	base := envOr("HOSTTHIS_WORKER_ENDPOINT", "")
-	if base == "" {
-		return nil, errors.New("HOSTTHIS_WORKER_ENDPOINT is required")
-	}
-	rt, err := workerTransport(base, http.DefaultTransport)
+func buildMetadata(cfg config, logger *slog.Logger) (*metadataBundle, error) {
+	base := cfg.workerEndpoint
+	rt, err := workerTransport(cfg, http.DefaultTransport)
 	if err != nil {
 		return nil, err
 	}
@@ -54,7 +50,7 @@ func buildMetadata(apex string, logger *slog.Logger) (*metadataBundle, error) {
 	client := &http.Client{Timeout: 30 * time.Second, Transport: rt}
 	repo := worker.NewPasteRepo(base, client)
 	repo.Logger = logger
-	solid, err := worker.NewSolidProxy(base, apex, rt)
+	solid, err := worker.NewSolidProxy(base, cfg.apex, rt)
 	if err != nil {
 		return nil, err
 	}
@@ -69,10 +65,10 @@ func buildMetadata(apex string, logger *slog.Logger) (*metadataBundle, error) {
 	}, nil
 }
 
-// workerTransport is rt sending HOSTTHIS_WORKER_TOKEN, when set, to the Worker
-// at base. Every client that calls the Worker is built over it.
-func workerTransport(base string, rt http.RoundTripper) (http.RoundTripper, error) {
-	authed, err := worker.Authorize(rt, base, envOr("HOSTTHIS_WORKER_TOKEN", ""))
+// workerTransport is rt sending HOSTTHIS_WORKER_TOKEN, when set, to the
+// Worker. Every client that calls the Worker is built over it.
+func workerTransport(cfg config, rt http.RoundTripper) (http.RoundTripper, error) {
+	authed, err := worker.Authorize(rt, cfg.workerEndpoint, cfg.workerToken)
 	if err != nil {
 		return nil, fmt.Errorf("HOSTTHIS_WORKER_TOKEN: %w", err)
 	}

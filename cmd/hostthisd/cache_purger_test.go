@@ -33,7 +33,7 @@ func TestBuildCachePurgerEnqueuesAtTheWorker(t *testing.T) {
 	t.Setenv("HOSTTHIS_CACHE_BACKEND", "worker")
 	t.Setenv("HOSTTHIS_WORKER_ENDPOINT", srv.URL)
 	t.Setenv("HOSTTHIS_WORKER_TOKEN", "token")
-	purger, shutdown, err := buildCachePurger(slog.New(slog.DiscardHandler))
+	purger, shutdown, err := buildCachePurger(envConfig(t), slog.New(slog.DiscardHandler))
 	if err != nil {
 		t.Fatalf("build: %v", err)
 	}
@@ -57,8 +57,10 @@ func TestBuildCachePurgerEnqueuesAtTheWorker(t *testing.T) {
 }
 
 func TestBuildCachePurgerRefusesUnknownBackends(t *testing.T) {
+	validEnv(t)
 	t.Setenv("HOSTTHIS_CACHE_BACKEND", "cloudflare")
-	if _, _, err := buildCachePurger(slog.New(slog.DiscardHandler)); err == nil {
+	cfg := envConfig(t)
+	if err := cfg.validate(); err == nil {
 		t.Fatal("an unknown backend was accepted")
 	}
 }
