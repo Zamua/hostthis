@@ -31,7 +31,7 @@ stderr:
 ```
 $ cat notes.md | ssh -T hostthis.dev
 markdown, 1.2k, v1.
-https://abc12345.hostthis.dev
+https://k7m2p9qx.hostthis.dev
 ```
 
 Share a diff for review:
@@ -39,15 +39,15 @@ Share a diff for review:
 ```
 $ git diff | ssh -T hostthis.dev
 diff, 3.4k, v1.
-https://def67890.hostthis.dev
+https://w4n8c3hd.hostthis.dev
 ```
 
 Publish a new version of the note at the same URL:
 
 ```
-$ cat notes.md | ssh -T hostthis.dev abc12345
+$ cat notes.md | ssh -T hostthis.dev k7m2p9qx
 v2 saved: markdown, 1.3k.
-https://abc12345.hostthis.dev
+https://k7m2p9qx.hostthis.dev
 ```
 
 Host a built static site:
@@ -251,8 +251,8 @@ site     1 GiB unpacked
 
 ```
 0  ok              4  not found            8  refused by screening
-1  error           6  rate limited         9  key at its upload limit
-2  usage           7  banned               10  network at its upload limit
+1  error           6  rate limited         9  key upload limit
+2  usage           7  banned               10  network upload limit
 3  no ssh key      (5 is reserved)
 ```
 

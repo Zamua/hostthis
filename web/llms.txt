@@ -68,7 +68,7 @@ In a browser tab: https://unkernel.hostthis.dev runs a private hostthis in the t
 
 ## Exit status
 
-0 ok, 1 error, 2 usage, 3 no ssh key, 4 not found, 6 rate limited, 7 banned, 8 refused by screening, 9 key at its upload limit, 10 network at its upload limit.
+0 ok, 1 error, 2 usage, 3 no ssh key, 4 not found, 6 rate limited, 7 banned, 8 refused by screening, 9 key upload limit, 10 network upload limit.
 
 ## Environment
 
