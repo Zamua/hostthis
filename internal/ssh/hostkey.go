@@ -10,7 +10,7 @@ import (
 	"os"
 	"path/filepath"
 
-	gossh "github.com/charmbracelet/ssh"
+	gossh "charm.land/ssh"
 	xssh "golang.org/x/crypto/ssh"
 )
 

@@ -6,8 +6,9 @@ import (
 	"strings"
 	"time"
 
+	gossh "charm.land/ssh"
+
 	"github.com/Zamua/hostthis/internal/domain"
-	gossh "github.com/charmbracelet/ssh"
 )
 
 // commandLogMiddleware logs one line per session: verb, slug, outcome and

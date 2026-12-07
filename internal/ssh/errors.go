@@ -6,7 +6,7 @@ import (
 	"errors"
 	"fmt"
 
-	gossh "github.com/charmbracelet/ssh"
+	gossh "charm.land/ssh"
 
 	"github.com/Zamua/hostthis/internal/domain"
 	"github.com/Zamua/hostthis/internal/service"

@@ -4,7 +4,7 @@ import (
 	"fmt"
 	"strings"
 
-	gossh "github.com/charmbracelet/ssh"
+	gossh "charm.land/ssh"
 )
 
 // verbDescriptor is the per-verb metadata behind `help <verb>` and

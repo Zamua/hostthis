@@ -1,7 +1,7 @@
 package ssh
 
 import (
-	gossh "github.com/charmbracelet/ssh"
+	gossh "charm.land/ssh"
 )
 
 // Session hardening. A hostthis session is a short-lived single-command
