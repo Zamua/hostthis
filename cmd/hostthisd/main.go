@@ -403,6 +403,7 @@ func buildBlobStore(logger *slog.Logger) (*storage.CompressedBlobStore, error) {
 	if err != nil {
 		return nil, fmt.Errorf("HOSTTHIS_WORKER_ENDPOINT: %w", err)
 	}
+	bs.Logger = logger // each resent put, so bucket blips can be counted
 	budget := envParse("HOSTTHIS_WORKER_PUT_BUDGET_BYTES", defaultWorkerPutBudget,
 		func(v string) (int64, error) { return strconv.ParseInt(v, 10, 64) }, "an integer")
 	wait := envParse("HOSTTHIS_WORKER_PUT_WAIT", defaultWorkerPutWait, time.ParseDuration, "a duration")
