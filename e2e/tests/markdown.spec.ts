@@ -121,3 +121,13 @@ test('markdown highlighting keeps code as text', async ({ server, page, pageErro
   expect(await page.evaluate(() => 'pwned' in window)).toBe(false);
   pageErrors.expectNone();
 });
+
+// Assets are cached for a year, so one loaded late must carry the version too.
+test('a lazy-loaded asset carries the shell version', async ({ server, page, pageErrors }) => {
+  const paste = server.upload('# x\n\n~~~mermaid\ngraph TD\n  A --> B\n~~~\n', { type: 'md' });
+  const pele = page.waitForRequest((r) => r.url().includes('pele.min.js'));
+  await page.goto(paste.url);
+  expect(new URL((await pele).url()).search).toMatch(/^\?v=mdshell-v\d+$/);
+  await expect(page.locator('#content .mermaid-block svg')).toBeVisible();
+  pageErrors.expectNone();
+});

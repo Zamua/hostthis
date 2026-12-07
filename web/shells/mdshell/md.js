@@ -34,7 +34,7 @@
 
   function loadPele() {
     if (window.pele) return Promise.resolve(window.pele);
-    return loadScript("/_hostthis/pele.min.js").then(function () { return window.pele; });
+    return loadScript("/_hostthis/pele.min.js" + version).then(function () { return window.pele; });
   }
 
   // addCodeCopy gives a code block its copy button, in a strip of its own above
