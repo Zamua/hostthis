@@ -6,7 +6,7 @@
 import "./require-node.mjs";
 
 import { build } from "esbuild";
-import { copyFileSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
+import { copyFileSync, mkdirSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { basename, dirname, join, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -34,7 +34,9 @@ const wasmPlugin = {
   },
 };
 
-rmSync(dist, { recursive: true, force: true });
+// Emptied rather than removed: dist may be a mount point, as under compose.
+mkdirSync(dist, { recursive: true });
+for (const name of readdirSync(dist)) rmSync(join(dist, name), { recursive: true, force: true });
 await build({
   absWorkingDir: workerDir,
   entryPoints: ["src/index.js"],

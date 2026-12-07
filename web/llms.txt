@@ -51,7 +51,7 @@ Web push per room: `GET /api/push/key` for the VAPID key, then `/api/rooms/<id>/
 
 ## Self-hosting
 
-In a browser tab: https://unkernel.hostthis.dev runs a private hostthis in the tab, on the user's own Tailscale network. Traditional: run hostthisd and the Worker from https://github.com/Zamua/hostthis (`docker compose up --build` for local use; production needs a wildcard domain).
+In a browser tab: https://unkernel.hostthis.dev runs a private hostthis in the tab, on the user's own Tailscale network. Traditional: run hostthisd and the Worker from https://github.com/Zamua/hostthis (`make docker-up` for local use; production needs a wildcard domain).
 
 ## Limits
 
