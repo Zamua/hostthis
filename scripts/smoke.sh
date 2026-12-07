@@ -210,10 +210,12 @@ code2=$(curl -sS -o /dev/null -w "%{http_code}" "$URL2")
 
 # The apex's second page, which the front page and llms.txt link. In path
 # mode the paste URL's host need not be the apex, so only subdomain mode says.
+# The apex is $HOST: a paste host can carry a suffix (<slug>-staging.example.com),
+# so stripping its first label does not give the apex.
 case "$URL1" in
   */p/*) ;;
   *)
-    apps_url="$(echo "$URL1" | sed -E 's#//[^./]+\.#//#; s#/+$##')/apps.html"
+    apps_url="${URL1%%://*}://$HOST/apps.html"
     code_apps=$(curl -sS -o /dev/null -w "%{http_code}" "$apps_url")
     [ "$code_apps" = "200" ] && ok "apps page serves 200" || bad "apps page" "got $code_apps from $apps_url"
     ;;
