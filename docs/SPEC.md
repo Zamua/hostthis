@@ -5639,7 +5639,7 @@ changes; `rm <room-id>` works for any room whose id the owner knows.
 Deletion does not stop new rooms from being created: the room-creation rate
 limits above are what bound how fast a cleared app can be filled again.
 
-**Room removal.** Rooms have no delete in the public API; the operator route
+**Room removal.** Rooms have no delete in the public API; the abuse route
 `/abuse/room-delete` removes one. The Room cell releases the room's bytes
 through the ordinary shrink (freeing the app's ceiling and the owner's quota),
 the app cell records the room as gone so it stops counting toward the app's
@@ -5648,14 +5648,14 @@ room is dropped and its sockets closed; reads answer 404. A step that cannot
 finish answers 502 with the room left emptied, and calling again completes it.
 The audit log records the room as a hash of its id.
 
-**Internal credentials.** Four secrets open the internal routes, each
+**Internal credentials.** Five secrets open the internal routes, each
 compared in constant time, and every refusal is the same 401
 (`unauthorized`, `WWW-Authenticate: Bearer`) whatever its reason: no token, a
 wrong one, the full token from an address off its list, or a narrower token
 outside its operations. Nothing logs which token a request carried.
 
-- **The full token**, `HOSTTHIS_WORKER_TOKEN`, reaches everything. It is
-  `hostthisd`'s.
+- **The full token**, `HOSTTHIS_WORKER_TOKEN`, reaches everything but the
+  operator routes under `/operator/`. It is `hostthisd`'s.
   - *Replacing it.* While `HOSTTHIS_WORKER_TOKEN_NEXT` is set the Worker
     accepts either value as the full token. A rotation sets the new value as
     NEXT, moves every client to it, then makes it the main token and unsets
@@ -5677,12 +5677,13 @@ outside its operations. Nothing logs which token a request carried.
   `/purge/status`, and `GET /blob/<key>`. It reads content and owner identities, so it is still a
   secret.
 - **The admin token**, `HOSTTHIS_ADMIN_TOKEN`, for the operator's abuse tools:
-  everything the read token opens, plus the operator routes in the table
+  everything the read token opens, plus the abuse routes in the table
   below, `/denylist/{add,remove}`, the two deletions a takedown makes
   (`/paste/remove` and `DELETE /blob?prefix=`), and `/purge/enqueue`, so a
   takedown's purge goes through the purge queue like every other. It cannot
   create or change content.
 - **The watcher token**, described after the table.
+- **The operator token**, described under "Operator routes".
 
 The read, admin and watcher tokens are replaced the same way as the full one:
 while `HOSTTHIS_READ_TOKEN_NEXT`, `HOSTTHIS_ADMIN_TOKEN_NEXT` or
@@ -5696,7 +5697,7 @@ and internal hosts") with GET or HEAD; only the full token may forward
 anything else, since a forwarded request is trusted for the client address it
 names.
 
-The full token reaches everything, including the operator routes:
+The abuse routes, which the full and admin tokens open:
 
 | route | body | answer |
 | --- | --- | --- |
@@ -5722,7 +5723,7 @@ and nowhere else, for an automated abuse watcher:
 | `GET /watcher/key-subnets?window_min=<n>&min_keys=<n>&limit=<n>` | read-only; `window_min` defaults to 60 (1 to 1440), `min_keys` to 3, `limit` to 50 (1 to 200); 400 `invalid-request` otherwise. 200 `{now, groups: [{subnet, first, last, keys: [{key, owner, at, addr, banned}]}]}`: the subnets (`/24`, `/48`) where at least `min_keys` distinct keys were first seen within the last `window_min` minutes, largest group first. `key` is the first 10 hex digits of the fingerprint, `owner` the first 8 of the owner hash, `addr` the address the key came from (null when it was not recorded), `banned` whether the key is on the denylist now. The data is a ring the Subnet cell feeds when it admits a fresh key: the last 24 hours and at most 2000 events, so it never grows with history; a failed feed costs the ring an event and never the admission |
 
 It cannot release, delete directly, lift a ban, or ban a network. Its actions pass three guards the
-operator routes skip:
+abuse routes skip:
 
 - **Protected owners.** `HOSTTHIS_PROTECTED_OWNERS` lists owners the watcher
   may never act on: each item a full fingerprint or the first 16 hex digits
@@ -5752,6 +5753,35 @@ what it held until its TTL) or the queue could not be reached, which is
 logged; the change itself stands. An owner ban's cascade queues an urgent
 purge of each host it quarantines, releases or deletes, and offers the queue
 again every 15 seconds any it could not hand over.
+
+**Operator routes.** `HOSTTHIS_OPERATOR_TOKEN` opens the paths under
+`/operator/` and nothing else, and nothing else opens them, the full token
+included; while the secret is unset they answer 401. It is replaced through
+`HOSTTHIS_OPERATOR_TOKEN_NEXT` like the others, and it cannot forward a
+request. The routes serve an operator's tools that must look inside cells they
+know only by object id (as the runtime's namespace listing gives them), so the
+tools need no binding to the cells.
+
+| route | body or query | answer |
+| --- | --- | --- |
+| `POST /operator/slugs` | `{ids}`, up to 45 | `{cells: [{id, slug, status, kind, nameOk}]}`; `nameOk`: the row's slug names this cell |
+| `POST /operator/pastes` | `{ids}`, up to 16 | `{reports, owners}`: each paste's row summarized (owner as a hash, quarantine, sizes, file names and types), and each owner hash's quota use |
+| `POST /operator/rooms` | `{ids}`, up to 45 | per room: app, room id and its hash, sizes, key shapes and value classes, whether it has a schedule; no values |
+| `POST /operator/room-samples` | `{ids}`, up to 10 | per room: its schedule items and its values, text and images capped, other bytes by their head |
+| `POST /operator/room-push` | `{ids}`, up to 45 | per room: schedule items and a device count |
+| `POST /operator/ids` | `{pastes: [slug], rooms: [{app, room}]}` | the object ids of those names |
+| `GET /operator/changes?since=<ms>` | | `{entries}`: the change feed from then |
+| `GET /operator/room-index?slug=&since=<ms>` | | `{rooms}`: the app's room index from then |
+| `POST /operator/room-index/add` | `{slug, rooms}` | adds index entries |
+| `POST /operator/room-index/drop` | `{slug, rooms: [id]}` | drops index entries; rooms are untouched |
+| `POST /operator/owner-trace` | `{slug}` | the owner's key, other slugs, and the subnets (up to 40) the key was admitted from |
+
+A cell that cannot be read answers `{id, error}` in its place. No answer
+carries a push endpoint or its keys, and schedule text and click URLs have
+room ids replaced. The only writes are to a room index: no route changes or
+removes a room, a paste or any other cell. Each call that writes an index or
+reads room values, schedules or an owner logs one line with the route, how
+many things it named and the caller's subnet, never which.
 
 ---
 
