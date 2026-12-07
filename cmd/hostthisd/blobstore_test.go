@@ -30,7 +30,7 @@ func TestBuildBlobStoreGatesWorkerWrites(t *testing.T) {
 	t.Setenv("HOSTTHIS_WORKER_PUT_BUDGET_BYTES", "1")
 	t.Setenv("HOSTTHIS_WORKER_PUT_WAIT", "50ms")
 
-	bs, err := buildBlobStore(logger)
+	bs, err := buildBlobStore(envConfig(t), logger)
 	if err != nil {
 		t.Fatalf("worker: %v", err)
 	}
@@ -52,7 +52,7 @@ func TestBuildBlobStoreGatesWorkerWrites(t *testing.T) {
 	for _, tc := range []struct{ budget, wait string }{{"0", "30s"}, {"-5", "30s"}, {"1024", "-1s"}} {
 		t.Setenv("HOSTTHIS_WORKER_PUT_BUDGET_BYTES", tc.budget)
 		t.Setenv("HOSTTHIS_WORKER_PUT_WAIT", tc.wait)
-		if _, err := buildBlobStore(logger); err == nil {
+		if _, err := buildBlobStore(envConfig(t), logger); err == nil {
 			t.Fatalf("budget %q wait %q accepted", tc.budget, tc.wait)
 		}
 	}
