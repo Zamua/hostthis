@@ -5264,7 +5264,10 @@ The purge credential lives only in the Worker (`HOSTTHIS_CF_PURGE_TOKEN`,
 `HOSTTHIS_CF_ZONE_ID`); `hostthisd` holds none. It is narrowly scoped
 (zone-level cache purge only), so its leak costs at worst purges of our own
 cache. A deployment that names no credential queues nothing and answers an
-enqueue `{"configured": false}`.
+enqueue `{"configured": false}`. An urgent one (a takedown, a ban or a
+delete) then logs an error naming the slugs, which the edge keeps serving
+until its TTL; `/purge/status` answers `configured: false` for a monitor to
+alert on.
 
 ### Switching CDN providers
 
