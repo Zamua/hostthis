@@ -93,9 +93,8 @@ func (n namespacedRepo) Get(s domain.Slug) (domain.Paste, error) {
 	}
 	// Hand back BOTH identifiers the caller used, or the suite's assertions
 	// would be reading the harness rather than the adapter. The identity matters
-	// as much as the slug: storage.Sites compares the stored owner against the
-	// caller's on every replace, so a prefix left on one side of that comparison
-	// turns an owned site into a not-found.
+	// as much as the slug: a caller compares the stored owner against its own,
+	// so a prefix left on one side turns an owned paste into a not-found.
 	got.Slug = s
 	got.Identity = domain.Identity(strings.TrimPrefix(got.Identity.String(), n.prefix))
 	return got, nil
@@ -178,11 +177,6 @@ func (n namespacedKeygate) SubnetsForIdentity(identity string, now time.Time, wi
 	return n.inner.SubnetsForIdentity(n.prefix+identity, now, window)
 }
 
-// The site surface needs no Worker-specific adapter: storage.Sites is pure
-// vocabulary over the paste repo, so the worker repo drops straight into it.
-// That this compiles at all is the claim being made.
-var _ storage.SiteBackingRepo = (*worker.PasteRepo)(nil)
-
 // newNamespacedWorker builds a paste+keygate view sharing ONE namespace, so the
 // site suite's cross-quota subtests see a single store.
 func newNamespacedWorker(base string) namespacedRepo {
@@ -241,10 +235,6 @@ func (n namespacedRepo) OwnerSummary(o string, at time.Time) (domain.OwnerSummar
 func TestConformance_Worker(t *testing.T) {
 	base := workertest.Target(t)
 	newRepo := func(t *testing.T) conformanceRepo { return newNamespacedWorker(base) }
-	newSites := func(t *testing.T) (conformanceRepo, conformanceSiteRepo) {
-		r := newNamespacedWorker(base)
-		return r, storage.NewSites(r)
-	}
-	runConformanceWithSites(t, "worker", newRepo, newSites)
+	runConformance(t, "worker", newRepo)
 	runKeygateConformance(t, "worker", func(t *testing.T) keygateRepo { return newNamespacedWorker(base).kg })
 }

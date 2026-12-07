@@ -46,13 +46,6 @@ type PasteReader interface {
 	Get(domain.Slug) (domain.Paste, error)
 }
 
-// SiteReader resolves a deployed static-site slug for `url` / `qr`. Optional:
-// nil means those verbs resolve paste slugs only. Not owner-scoped: the URL is
-// a public capability, so resolving a live slug leaks nothing the URL doesn't.
-type SiteReader interface {
-	Get(domain.Slug) (domain.Site, error)
-}
-
 // Server is the SSH listener.
 type Server struct {
 	Addr        string
@@ -63,7 +56,6 @@ type Server struct {
 	AppRooms    OwnerRooms           // optional; nil answers `rooms` as not found
 	Manage      service.PasteManager
 	Pastes      PasteReader       // by-slug read for the `versions` current-marker
-	Sites       SiteReader        // optional; by-slug site read for `url`/`qr` (nil = paste-only)
 	KeyGate     *service.KeyGate  // optional; nil disables the Sybil rate limit
 	Denylist    *service.DenyGate // optional; nil bans nothing
 	// Allow, when set, admits only sessions matching one of its entries: a
@@ -644,16 +636,16 @@ func (s *Server) emitSite(sess gossh.Session, owner domain.Owner, res service.Si
 	// The archive's shape is what the deploy landed as, so the line names it:
 	// a base of notes deployed as a knowledge base must not report a site.
 	kind := "site"
-	if res.Site.Kind == domain.KindKnowledgeBase {
+	if res.Paste.Kind == domain.KindKnowledgeBase {
 		kind = "knowledge base"
 	}
 	_, _ = fmt.Fprintf(sess.Stderr(), "%s: %d file(s), %s, v%d.\n",
-		kind, len(res.Site.Manifest.Files), humanBytes(res.Site.Manifest.Size()), res.Version)
+		kind, len(res.Paste.Manifest.Files), humanBytes(res.Paste.Manifest.Size()), res.Version)
 	if res.WasPinned {
 		_, _ = fmt.Fprintf(sess.Stderr(), "note: this %s is pinned, so the URL still serves the pinned version, not v%d.\n", kind, res.Version)
-		_, _ = fmt.Fprintf(sess.Stderr(), "  ssh %s unpin %s        # always serve latest\n", s.apex(), res.Site.Slug)
+		_, _ = fmt.Fprintf(sess.Stderr(), "  ssh %s unpin %s        # always serve latest\n", s.apex(), res.Paste.Slug)
 	}
-	s.emitURL(sess, owner, res.Site.Slug)
+	s.emitURL(sess, owner, res.Paste.Slug)
 }
 
 // emitURL ends a successful create or update: the URL alone on stdout, so a
@@ -829,17 +821,12 @@ func (s *Server) verbURL(sess gossh.Session, argv []string, qr bool) {
 }
 
 // resolveExistingURL resolves slug to its shareable URL when it names an
-// existing paste or, failing that, a static site. No ownership check: knowing
-// the slug already grants read access at the URL.
+// existing paste or site. No ownership check: knowing the slug already grants
+// read access at the URL.
 func (s *Server) resolveExistingURL(slug domain.Slug) (string, bool) {
 	if s.Pastes != nil {
 		if p, err := s.Pastes.Get(slug); err == nil {
 			return s.BuildURL(p.Slug), true
-		}
-	}
-	if s.Sites != nil {
-		if site, err := s.Sites.Get(slug); err == nil {
-			return s.BuildURL(site.Slug), true
 		}
 	}
 	return "", false
@@ -1422,7 +1409,11 @@ func (s *Server) emitServiceErr(sess gossh.Session, err error) {
 	case errors.Is(err, service.ErrInvalidName):
 		_, _ = fmt.Fprintln(sess.Stderr(), "hostthis: name must be 1–60 printable chars, no newlines")
 	case errors.Is(err, domain.ErrUnsupportedKind):
-		_, _ = fmt.Fprintln(sess.Stderr(), "hostthis: "+domain.ErrUnsupportedKind.Error())
+		msg := domain.ErrUnsupportedKind
+		if cause, ok := errors.AsType[*domain.UnsupportedError](err); ok {
+			msg = cause
+		}
+		_, _ = fmt.Fprintln(sess.Stderr(), "hostthis: "+msg.Error())
 	case errors.Is(err, domain.ErrUnsafeArchive):
 		_, _ = fmt.Fprintln(sess.Stderr(), "hostthis: "+domain.ErrUnsafeArchive.Error())
 	case errors.Is(err, domain.ErrTooManyFiles):

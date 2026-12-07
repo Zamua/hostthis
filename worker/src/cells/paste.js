@@ -8,7 +8,7 @@ import { USER_QUOTA_BYTES } from "../rooms/policy.js";
 import { DECIDE, DROP, PROJECT, advance, decisionEvent, nextPending, samePending, startPending } from "./artifact-saga.js";
 import { dumpPaste, migratePaste, restorePaste } from "./legacy.js";
 import { cellCall, dispatch, mutation, opOf, read, requireShape } from "./ops.js";
-import { ARTIFACT_PENDING, ARTIFACT_RECEIPT_PREFIX, LEGACY_VERSIONS, chargeOf, createAbortKey, deleteInBatches, fence, isTooBig, isUploadId, latestLive, loadManifest, loadVersions, manifestKey, prefixOf, retryDelay, servedOf, splitLegacyVersions, uploadPrefix, versionKey, withUploadId } from "./records.js";
+import { ARTIFACT_PENDING, ARTIFACT_RECEIPT_PREFIX, LEGACY_VERSIONS, chargeOf, createAbortKey, deleteInBatches, fence, isTooBig, isUploadId, latestLive, loadManifest, loadVersions, manifestKey, prefixOf, retryDelay, servedManifestOf, servedOf, splitLegacyVersions, uploadPrefix, versionKey, wholeRow, withUploadId } from "./records.js";
 
 // The PASTE cell: one row, addressed by slug. Separate from the identity cell
 // because a reader arrives holding a slug and does not know the owner, while
@@ -105,10 +105,11 @@ export class Paste {
   // decoding costs time in proportion to the site's file count, and a site's
   // every file request passes through here. The stamp is a second guard: a
   // row that differs in any of its fields is decoded afresh.
-  servedManifest(row) {
-    const stamp = JSON.stringify([row.generation, row.uploadId, row.updatedAt, row.pinnedVersion]);
+  async servedManifest(row) {
+    const stamp = JSON.stringify([row.generation, row.uploadId, row.updatedAt, row.pinnedVersion, row.servedVer]);
     if (this.served?.stamp !== stamp) {
-      this.served = { stamp, manifest: decodeServedManifest(row.manifest) };
+      const manifest = decodeServedManifest(await servedManifestOf(this.state.storage, row));
+      this.served = { stamp, manifest };
     }
     return this.served.manifest;
   }
@@ -269,6 +270,7 @@ export class Paste {
       delete body.row.contentSha;
       body.row.generation = body.generation;
       body.row.accountingVersion = 0;
+      body.row.servedVer = 1;
       // v1 is SEEDED as a version rather than living only on the row, so no
       // reader special-cases it. An earlier incarnation's history is cleared.
       const stale = [LEGACY_VERSIONS];
@@ -306,7 +308,7 @@ export class Paste {
       if (row?.generation === body.generation) {
         return Response.json({
           present: true,
-          row,
+          row: await wholeRow(tx, row),
           fingerprint: (await tx.get("createFingerprint")) ?? "",
         });
       }
@@ -640,7 +642,7 @@ export class Paste {
     if (await this.state.storage.get("quarantine")) {
       return Response.json({ error: "quarantined", identity: row.identity }, { status: 451 });
     }
-    return Response.json(row);
+    return Response.json(await wholeRow(this.state.storage, row));
   }
 
   // The row and any quarantine record, for operator tools: the takedown of a
@@ -650,7 +652,7 @@ export class Paste {
     if (!row) {
       return new Response("not found\n", { status: 404 });
     }
-    return Response.json({ row, quarantine: quarantine ?? null });
+    return Response.json({ row: await wholeRow(this.state.storage, row), quarantine: quarantine ?? null });
   }
 
   // A quarantined slug keeps its row, versions and bytes; only reads stop.
@@ -686,7 +688,7 @@ export class Paste {
     const served = quarantine ? undefined : row;
     return Response.json(resolveRead(served, {
       path,
-      manifest: served && this.servedManifest(served),
+      manifest: served && await this.servedManifest(served),
       raw: url.searchParams.get("raw") === "1",
       files: url.searchParams.get("files") === "1",
     }));
@@ -1341,6 +1343,7 @@ export class Paste {
     if (!live.length) {
       row.uploadId = "";
       row.manifest = null;
+      row.servedVer = 0;
       row.size = 0;
       row.pinnedVersion = 0;
       return;
@@ -1349,6 +1352,7 @@ export class Paste {
     if (row.pinnedVersion && v.ver !== row.pinnedVersion) {
       row.pinnedVersion = 0;
     }
+    row.servedVer = v.ver;
     row.uploadId = v.uploadId ?? "";
     row.kind = v.kind;
     row.manifest = v.ver === fresh?.ver

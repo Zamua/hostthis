@@ -104,7 +104,31 @@ ssh {{APEX}} <em>command</em> [<em>args</em>]</pre>
 <p>Renders HTML, Markdown, diffs, Mermaid, PDF, CSV, JSON, folded stacks (flame
 graph), NDJSON logs and plain text at a random URL, {{PASTE_URL}}. A gzip-tar is a
 static site. No signup: your ssh key is your identity, and only it can change
-what it uploaded. Everything persists until you delete it.</p>
+what it uploaded. Everything persists until you delete it. A page loads the
+remote images it links, so their host sees each viewer's IP address.</p>
+</div>
+
+<h2>First Run</h2>
+<div class="indent">
+<p>All you need is ssh and a key (<code>ssh-keygen -t ed25519</code> if you have
+none). There is nothing to install or sign up for.</p>
+<p>Paste a note. The URL is on stdout; what was detected and a QR code are on
+stderr:</p>
+<pre class="indent">$ cat notes.md | ssh -T {{APEX}}
+<span class="ink-soft">markdown, 1.2k, v1.</span>
+{{PASTE_URL}}</pre>
+<p>Share a diff for review:</p>
+<pre class="indent">$ git diff | ssh -T {{APEX}}
+<span class="ink-soft">diff, 3.4k, v1.</span>
+{{PASTE_URL}}</pre>
+<p>Publish a new version of the note at the same URL:</p>
+<pre class="indent">$ cat notes.md | ssh -T {{APEX}} <em>slug</em>
+<span class="ink-soft">v2 saved: markdown, 1.3k.</span>
+{{PASTE_URL}}</pre>
+<p>Host a built static site:</p>
+<pre class="indent">$ tar czf - dist/ | ssh -T {{APEX}}
+<span class="ink-soft">site: 4 file(s), 48.0k, v1.</span>
+{{PASTE_URL}}</pre>
 </div>
 
 <h2>Upload</h2>
@@ -265,10 +289,10 @@ folder revokes it, and the versions stored there then fail to load.</p>
   rules grant the tag. Logging in instead makes it a device of your account,
   with the access your devices have.</dd>
   <dt>traditional</dt><dd>run hostthisd (ssh, these pages) and the Worker (every
-  read, the rooms) yourself. docker compose up --build starts both in path mode,
+  read, the rooms) yourself. make docker-up starts both in path mode,
   every paste on one host and so one origin: for local use only. Production runs subdomain mode, which needs a wildcard domain (DNS and
-  TLS) and a TLS-terminating front proxy; the Worker runs on Cloudflare or on
-  celld.</dd>
+  TLS) and a TLS-terminating front proxy; the Worker runs on
+  Cloudflare.</dd>
 </dl>
 <p class="ink-soft">Details: the <a href="https://github.com/Zamua/hostthis#self-hosting">README</a>.</p>
 </div>
@@ -284,9 +308,12 @@ folder revokes it, and the versions stored there then fail to load.</p>
 
 <h2>Exit Status</h2>
 <div class="indent">
-<pre>0  ok              3  no ssh key
-1  error           4  not found
-2  usage           6  rate limited</pre>
+<pre>0  ok            6  rate limited
+1  error         7  banned
+2  usage         8  refused by screening
+3  no ssh key    9  key upload limit
+4  not found    10  network upload limit
+(5 is reserved)</pre>
 </div>
 
 <h2>Environment</h2>

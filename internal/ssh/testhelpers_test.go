@@ -215,8 +215,7 @@ func startStack(t *testing.T, opts ...stackOpt) *stack {
 		sshSrv.Logger = slog.New(slog.NewJSONHandler(o.logOut, nil))
 	}
 	if o.sites {
-		sites := storage.NewSites(repo)
-		deploy := service.NewDeploySite(sites, repo, blobUnit)
+		deploy := service.NewDeploySite(repo, blobUnit)
 		deploy.Screen = o.screen
 		sshSrv.Deploy = service.NewSiteCacheInvalidating(deploy, o.purger, nil)
 	}

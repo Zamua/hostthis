@@ -1,6 +1,8 @@
 package service
 
 import (
+	"crypto/sha256"
+	"encoding/hex"
 	"errors"
 	"fmt"
 	"io"
@@ -24,6 +26,8 @@ type stagedUpload struct {
 	// which is what the format heuristics need rather than what the MIME
 	// sniff needs.
 	Prefix []byte
+	// Digest is the hex SHA-256 of the uncompressed bytes.
+	Digest string
 }
 
 // errRawCapExceeded fires when the raw input crosses HardRawByteCap.
@@ -60,7 +64,8 @@ func streamUpload(r io.Reader, dir string) (stagedUpload, error) {
 	rawCount := &rawCountWriter{limit: domain.HardRawByteCap}
 	prefix := &prefixBuffer{cap: domain.SniffPrefixLen}
 
-	if _, err := io.Copy(io.MultiWriter(zw, rawCount, prefix), r); err != nil {
+	sum := sha256.New()
+	if _, err := io.Copy(io.MultiWriter(zw, rawCount, prefix, sum), r); err != nil {
 		_ = zw.Close()
 		return fail(err)
 	}
@@ -76,6 +81,7 @@ func streamUpload(r io.Reader, dir string) (stagedUpload, error) {
 		RawSize:        rawCount.n,
 		CompressedSize: capped.written - len(zstdenc.Magic),
 		Prefix:         prefix.bytes(),
+		Digest:         hex.EncodeToString(sum.Sum(nil)),
 	}, nil
 }
 
@@ -89,6 +95,7 @@ func documentManifest(key string, kind domain.ContentKind, s stagedUpload) domai
 		CompressedSize: s.CompressedSize,
 		Kind:           string(kind),
 		Title:          domain.DocumentTitle(kind, s.Prefix),
+		Digest:         s.Digest,
 	})
 }
 

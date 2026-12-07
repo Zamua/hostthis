@@ -814,6 +814,8 @@ func TestExitCodes_Characterization(t *testing.T) {
 		t.Fatalf("insert keyless paste: %v", err)
 	}
 
+	const kindList = "html, markdown, diff, mermaid, csv, json, flamegraph, log, text, pdf"
+
 	cases := []struct {
 		name   string
 		anon   bool
@@ -844,6 +846,9 @@ func TestExitCodes_Characterization(t *testing.T) {
 		{name: "ExitCode2_NameNoValue", cmd: "--name", want: 2, stderr: "hostthis: --name needs a value\n", exact: true},
 		{name: "ExitCode2_TypeNoValue", cmd: "--type", want: 2, stderr: "hostthis: --type needs a value\n", exact: true},
 		{name: "ExitCode2_UnexpectedArgument", cmd: "--type html bad", want: 2, stderr: "hostthis: unexpected argument \"bad\"\n", exact: true},
+		{name: "ExitCode2_UnknownType", cmd: "--type docx", stdin: []byte("# hi\n"), want: 2, stderr: "hostthis: unknown --type \"docx\" (use " + kindList + ")\n", exact: true},
+		{name: "ExitCode1_BinaryUpload", cmd: "", stdin: []byte("\x00\x01\xff"), want: 1, stderr: "hostthis: unsupported content: the input is binary (accepted: " + kindList + ", or a .tar.gz site)\n", exact: true},
+		{name: "ExitCode1_TypePDFOnText", cmd: "--type pdf", stdin: []byte("hi"), want: 1, stderr: "--type pdf, but the input is not a PDF"},
 		{name: "ExitCode3_KeylessSession", anon: true, cmd: "whoami", want: 3, stderr: "ssh key required"},
 		{name: "ExitCode4_GetGhostSlug", cmd: "get " + ghost, want: 4, stderr: "not found"},
 		{name: "ExitCode4_GetKeylessRoot", cmd: "get " + keyless.Slug.String(), want: 4, stderr: "hostthis: not found\n", exact: true},

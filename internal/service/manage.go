@@ -189,7 +189,7 @@ func (m *Manage) Update(ctx context.Context, slug domain.Slug, owner domain.Owne
 	// KindSite (a gzip-tar archive) is not a paste: accepting it here would
 	// skip the deploy pipeline's safe-untar guards.
 	if kind == domain.KindSite {
-		return UpdateResult{}, domain.ErrUnsupportedKind
+		return UpdateResult{}, &domain.UnsupportedError{Cause: "a .tar.gz site is uploaded without --type"}
 	}
 	if err := m.Screen.checkStaged(owner, staged, existing.Name); err != nil {
 		return UpdateResult{}, err

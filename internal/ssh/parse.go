@@ -17,7 +17,7 @@ type uploadArgs struct {
 
 // parseUploadFlags consumes the upload argv:
 //
-//	[<slug>] [--name "label"] [--type html|markdown|diff|mermaid|pdf|csv|json]
+//	[<slug>] [--name "label"] [--type <kind>]
 //
 // Flags may come before or after the slug, and a bare "--" anywhere is the
 // option terminator ssh needs before a flag, so it is skipped.
@@ -61,6 +61,9 @@ func parseUploadFlags(argv []string) (uploadArgs, error) {
 			}
 			return out, fmt.Errorf("unexpected argument %q", a)
 		}
+	}
+	if !domain.ValidTypeHint(out.Type) {
+		return out, fmt.Errorf("unknown --type %q (use %s)", out.Type, strings.Join(domain.TypeNames(), ", "))
 	}
 	return out, nil
 }

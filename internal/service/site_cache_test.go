@@ -71,7 +71,7 @@ func TestSiteCacheInvalidating_RealService(t *testing.T) {
 	if err != nil {
 		t.Fatalf("deploy: %v", err)
 	}
-	slug := res.Site.Slug
+	slug := res.Paste.Slug
 	purger.reset()
 
 	if _, err := d.DeployToSlug(context.Background(), slug, arc("<h1>hijack</h1>"), ownerOf("key:someone-else")); err == nil {
@@ -108,10 +108,10 @@ func TestSiteCacheInvalidating_NilPurgerServesMutations(t *testing.T) {
 	if err != nil {
 		t.Fatalf("deploy: %v", err)
 	}
-	if _, err := d.DeployToSlug(context.Background(), res.Site.Slug, bytes.NewReader(gzipTar(t, map[string]string{"index.html": "<h1>v2</h1>"})), owner); err != nil {
+	if _, err := d.DeployToSlug(context.Background(), res.Paste.Slug, bytes.NewReader(gzipTar(t, map[string]string{"index.html": "<h1>v2</h1>"})), owner); err != nil {
 		t.Fatalf("redeploy: %v", err)
 	}
-	if err := d.Delete(res.Site.Slug, owner); err != nil {
+	if err := d.Delete(res.Paste.Slug, owner); err != nil {
 		t.Fatalf("delete: %v", err)
 	}
 }

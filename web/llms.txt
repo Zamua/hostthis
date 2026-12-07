@@ -11,7 +11,16 @@
 
 ## Description
 
-Renders HTML, Markdown, diffs, Mermaid, PDF, CSV, JSON, folded stacks (flame graph), NDJSON logs and plain text. Each upload answers with a `{{PASTE_URL}}` URL. Links are unlisted but public: anyone with the link can open it. Only the uploading SSH key can change what it uploaded. Everything persists until deleted.
+Renders HTML, Markdown, diffs, Mermaid, PDF, CSV, JSON, folded stacks (flame graph), NDJSON logs and plain text. Each upload answers with a `{{PASTE_URL}}` URL. Links are unlisted but public: anyone with the link can open it. Only the uploading SSH key can change what it uploaded. Everything persists until deleted. A page loads the remote images it links, so their host sees each viewer's IP address.
+
+## First run
+
+Any SSH key works (`ssh-keygen -t ed25519` if there is none); nothing to install or sign up for. The URL is the only line on stdout, so `url=$(cat notes.md | ssh -T {{APEX}})` captures it; what was detected and a QR code go to stderr.
+
+- Paste a note: `cat notes.md | ssh -T {{APEX}}` prints `markdown, 1.2k, v1.` and the URL.
+- Share a diff: `git diff | ssh -T {{APEX}}`
+- New version, same URL: `cat notes.md | ssh -T {{APEX}} <slug>` prints `v2 saved: markdown, 1.3k.`
+- Host a static site: `tar czf - dist/ | ssh -T {{APEX}}` prints `site: 4 file(s), 48.0k, v1.`
 
 ## Upload
 
@@ -51,7 +60,7 @@ Web push per room: `GET /api/push/key` for the VAPID key, then `/api/rooms/<id>/
 
 ## Self-hosting
 
-In a browser tab: https://unkernel.hostthis.dev runs a private hostthis in the tab, on the user's own Tailscale network. Traditional: run hostthisd and the Worker from https://github.com/Zamua/hostthis (`docker compose up --build` for local use; production needs a wildcard domain).
+In a browser tab: https://unkernel.hostthis.dev runs a private hostthis in the tab, on the user's own Tailscale network. Traditional: run hostthisd and the Worker from https://github.com/Zamua/hostthis (`make docker-up` for local use; production needs a wildcard domain).
 
 ## Limits
 
@@ -59,7 +68,7 @@ In a browser tab: https://unkernel.hostthis.dev runs a private hostthis in the t
 
 ## Exit status
 
-0 ok, 1 error, 2 usage, 3 no ssh key, 4 not found, 6 rate limited, 7 banned, 8 refused by screening, 9 key at its upload limit.
+0 ok, 1 error, 2 usage, 3 no ssh key, 4 not found, 6 rate limited, 7 banned, 8 refused by screening, 9 key upload limit, 10 network upload limit.
 
 ## Environment
 

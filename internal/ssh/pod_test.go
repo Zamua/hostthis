@@ -93,8 +93,7 @@ func startPodStack(t *testing.T, acp, register bool, storages ...string) *podSta
 	t.Cleanup(upload.WaitFinalize)
 	manage := service.NewManage(repo, blobUnit)
 	manage.UploadIDs = pods.UploadID
-	sites := storage.NewSites(repo)
-	deploy := service.NewDeploySite(sites, repo, blobUnit)
+	deploy := service.NewDeploySite(repo, blobUnit)
 	deploy.UploadIDs = pods.UploadID
 	// The origin passes every request to the Worker with its Host intact, so
 	// the Worker answers it as the apex.
@@ -112,7 +111,6 @@ func startPodStack(t *testing.T, acp, register bool, storages ...string) *podSta
 		ApexDomain: "localhost",
 		Upload:     upload,
 		Deploy:     deploy,
-		Sites:      sites,
 		Manage:     manage,
 		Pastes:     repo,
 		Pods:       pods,

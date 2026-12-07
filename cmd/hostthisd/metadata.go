@@ -12,7 +12,6 @@ import (
 
 	"github.com/Zamua/hostthis/internal/service"
 	hostssh "github.com/Zamua/hostthis/internal/ssh"
-	"github.com/Zamua/hostthis/internal/storage"
 	"github.com/Zamua/hostthis/internal/worker"
 )
 
@@ -23,7 +22,6 @@ type metadataBundle struct {
 	KeyGate service.KeyGateRepo
 	// Denylist is the operator's banned keys and networks.
 	Denylist service.DenylistSource
-	Sites    siteStore
 	// AppRooms lists and removes an app's rooms for its owner.
 	AppRooms *worker.AppRoomsRepo
 	// Solid forwards the apex /_solid/ paths to the Worker: the apex is not
@@ -35,17 +33,10 @@ type metadataBundle struct {
 // metadata plane has to satisfy: a wiring-layer concern.
 type metadataRepo interface {
 	service.PasteRepo
+	service.DirectoryRepo
 	service.PodLinkRepo
 	service.PasteAdmin
 	hostssh.PasteReader
-}
-
-// siteStore is the union of every site-side interface the service / ssh
-// layers consume: the deploy view (service.SiteRepo) and the by-slug read
-// `url` and `qr` use (hostssh.SiteReader).
-type siteStore interface {
-	service.SiteRepo
-	hostssh.SiteReader
 }
 
 // buildMetadata wires the worker adapters.
@@ -73,7 +64,6 @@ func buildMetadata(apex string, logger *slog.Logger) (*metadataBundle, error) {
 		Repo:     repo,
 		KeyGate:  worker.NewKeyGateRepo(base, client),
 		Denylist: worker.NewDenylistRepo(base, client),
-		Sites:    storage.NewSites(repo),
 		AppRooms: worker.NewAppRoomsRepo(base, client),
 		Solid:    solid,
 	}, nil

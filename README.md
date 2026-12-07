@@ -18,7 +18,46 @@ Renders HTML, Markdown, diffs, Mermaid, PDF, CSV, JSON, folded stacks (flame
 graph), NDJSON logs and plain text at a random URL,
 `https://<slug>.hostthis.dev`. A gzip-tar is a
 static site. No signup: your ssh key is your identity, and only it can change
-what it uploaded. Everything persists until you delete it.
+what it uploaded. Everything persists until you delete it. A page loads the
+remote images it links, so their host sees each viewer's IP address.
+
+## FIRST RUN
+
+All you need is ssh and a key (`ssh-keygen -t ed25519` if you have none). There
+is nothing to install or sign up for.
+
+Paste a note. The URL is on stdout; what was detected and a QR code are on
+stderr:
+
+```
+$ cat notes.md | ssh -T hostthis.dev
+markdown, 1.2k, v1.
+https://k7m2p9qx.hostthis.dev
+```
+
+Share a diff for review:
+
+```
+$ git diff | ssh -T hostthis.dev
+diff, 3.4k, v1.
+https://w4n8c3hd.hostthis.dev
+```
+
+Publish a new version of the note at the same URL:
+
+```
+$ cat notes.md | ssh -T hostthis.dev k7m2p9qx
+v2 saved: markdown, 1.3k.
+https://k7m2p9qx.hostthis.dev
+```
+
+Host a built static site:
+
+```
+$ tar czf - dist/ | ssh -T hostthis.dev
+site: 4 file(s), 48.0k, v1.
+https://ghj23456.hostthis.dev
+```
 
 ## UPLOAD
 
@@ -192,12 +231,12 @@ rules grant the tag. Logging in instead makes it a device of your account,
 with the access your devices have. See [tab/README.md](tab/README.md).
 
 **Traditional.** Run hostthisd (SSH, the apex pages) and the Worker (every
-read, the rooms) yourself. `docker compose up --build` starts both in path
-mode (`/p/<slug>` on one host, ssh on 12222, http on 18080): see
+read, the rooms) yourself. `make docker-up` starts both in path
+mode (`/p/<slug>` on port 8787, ssh on 12222, the apex pages on 18080): see
 [docker-compose.yml](docker-compose.yml). Path mode puts every paste on one
 origin, so it is for local use only. Production runs subdomain mode, which
 needs a wildcard domain (`*.<apex>` in DNS and TLS) and a TLS-terminating
-front proxy; the Worker runs on Cloudflare or on celld. See
+front proxy; the Worker runs on Cloudflare. See
 [worker/README.md](worker/README.md) for its settings and
 [docs/SPEC.md](docs/SPEC.md) for the full design.
 
@@ -213,8 +252,8 @@ site     1 GiB unpacked
 
 ```
 0  ok              4  not found            8  refused by screening
-1  error           6  rate limited         9  key at its upload limit
-2  usage           7  banned
+1  error           6  rate limited         9  key upload limit
+2  usage           7  banned               10  network upload limit
 3  no ssh key      (5 is reserved)
 ```
 
