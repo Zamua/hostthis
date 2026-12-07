@@ -1,4 +1,4 @@
-.PHONY: help build bundle test smoke dev run docker-build docker-up docker-down \
+.PHONY: help build bundle test smoke dev run docker-build docker-up docker-down docker-smoke \
         e2e e2e-ci check fuzz require-node \
         fmt fmt-check vet fix-check lint vuln clean clean-data data-dir-perms rebuild-site-fixtures styles
 
@@ -27,6 +27,7 @@ help:
 	@echo "  make docker-build  build the container image (tag hostthis:dev)"
 	@echo "  make docker-up     bring up local compose stack"
 	@echo "  make docker-down   tear it down"
+	@echo "  make docker-smoke  every ssh verb against the compose stack"
 	@echo "  make fmt / vet     gofmt / go vet"
 	@echo "  make rebuild-site-fixtures  rebuild the vite SPA test fixtures (needs npm)"
 	@echo "  make styles        copy web/manpage.css into web/landing.html (after editing it)"
@@ -163,7 +164,15 @@ docker-build:
 
 docker-up: data-dir-perms
 	docker compose up --build -d
-	@echo "ssh: localhost:12222  http: http://localhost:18080"
+	@echo "ssh: localhost:12222  apex: http://localhost:18080  pastes: http://localhost:8787/p/<slug>"
+
+# Every ssh verb against the running stack. The worker service installs and
+# builds on its first start, so wait for it.
+docker-smoke:
+	curl -fsS --retry 90 --retry-delay 2 --retry-all-errors -o /dev/null http://localhost:8787/healthz
+	curl -fsS --retry 30 --retry-delay 2 --retry-all-errors -o /dev/null http://localhost:18080/readyz
+	HOSTTHIS_HOST=localhost HOSTTHIS_SSH_PORT=12222 \
+		HOSTTHIS_SMOKE_KEY=$${TMPDIR:-/tmp}/hostthis-compose-smoke-key ./scripts/smoke.sh
 
 docker-down:
 	docker compose down
