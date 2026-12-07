@@ -15,8 +15,6 @@ require (
 	golang.org/x/sync v0.24.0
 )
 
-replace google.golang.org/genproto => google.golang.org/genproto v0.0.0-20260608224507-4308a22a1bab
-
 require (
 	github.com/anmitsu/go-shlex v0.0.0-20200514113438-38f4b401e2be // indirect
 	github.com/aymanbagabas/go-osc52/v2 v2.0.1 // indirect
