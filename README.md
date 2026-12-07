@@ -18,7 +18,8 @@ Renders HTML, Markdown, diffs, Mermaid, PDF, CSV, JSON, folded stacks (flame
 graph), NDJSON logs and plain text at a random URL,
 `https://<slug>.hostthis.dev`. A gzip-tar is a
 static site. No signup: your ssh key is your identity, and only it can change
-what it uploaded. Everything persists until you delete it.
+what it uploaded. Everything persists until you delete it. A page loads the
+remote images it links, so their host sees each viewer's IP address.
 
 ## UPLOAD
 

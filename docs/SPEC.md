@@ -5407,6 +5407,10 @@ A paste's HTML can:
 - Inline `<script>`, `<style>`, modules
 - Run user-supplied JS that does anything that JS can do
 
+A rendered markdown or diff page loads remote images too, so a linked image's
+host sees each viewer's IP address and user agent (not the paste's URL,
+under `Referrer-Policy: no-referrer`).
+
 A paste's HTML cannot:
 
 - Read cookies from `hostthis.dev` apex or other paste subdomains
