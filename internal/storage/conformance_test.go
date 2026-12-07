@@ -39,6 +39,9 @@ type conformanceRepo interface {
 	service.PasteAdmin
 	service.DirectoryRepo
 	InsertWithQuotaCheck(ctx context.Context, p domain.Paste, userCap int64, now time.Time) error
+	// The Worker still settles rows left pending by an earlier release.
+	MarkReady(domain.Paste) error
+	MarkFailed(domain.Paste) error
 }
 
 // fixedNow is the reference clock for the suite. Truncated to the
@@ -103,6 +106,9 @@ func pasteOf(slug, identity string, size int) domain.Paste {
 // fails the test on error.
 func insert(t *testing.T, r interface {
 	InsertWithQuotaCheck(ctx context.Context, p domain.Paste, userCap int64, now time.Time) error
+	// The Worker still settles rows left pending by an earlier release.
+	MarkReady(domain.Paste) error
+	MarkFailed(domain.Paste) error
 }, p domain.Paste) {
 	t.Helper()
 	if err := r.InsertWithQuotaCheck(context.Background(), p, 0, fixedNow); err != nil {

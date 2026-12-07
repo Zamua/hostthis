@@ -185,7 +185,6 @@ func startStack(t *testing.T, opts ...stackOpt) *stack {
 	blobUnit := storage.NewCompressedBlobStore(raw)
 	repo := worker.NewPasteRepo(endpoint, client)
 	upload := service.NewUpload(repo, blobUnit)
-	t.Cleanup(upload.WaitFinalize)
 	var admin service.PasteAdmin = repo
 	if o.manageRepo != nil {
 		admin = o.manageRepo(repo)
@@ -355,8 +354,6 @@ func (s *stack) runPty(cmd string) (string, string, int) {
 }
 
 // session is the one session runner: (stdout, stderr, exit) for cmd over cli.
-// After the command it drains the upload finalizer, so a read later in the
-// same test sees a ready paste instead of racing the background blob write.
 func (s *stack) session(cli *xssh.Client, cmd string, stdin []byte, pty bool) (string, string, int) {
 	s.t.Helper()
 	sess, err := cli.NewSession()
@@ -387,7 +384,6 @@ func (s *stack) session(cli *xssh.Client, cmd string, stdin []byte, pty bool) (s
 			s.t.Fatalf("run %q: %v\nstderr: %s", cmd, err, stderr.String())
 		}
 	}
-	s.upload.WaitFinalize()
 	return stdout.String(), stderr.String(), exit
 }
 

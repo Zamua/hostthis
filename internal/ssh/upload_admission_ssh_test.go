@@ -456,3 +456,27 @@ func TestUploadAdmission_SlowUploadFailsOverSSH(t *testing.T) {
 		t.Fatalf("upload after the slow one: exit %d, stderr %q", r.exit, r.stderr)
 	}
 }
+
+// The pace counts only waiting on the client, so a store slower than the pace
+// window fails no upload.
+func TestUploadAdmission_ASlowStoreIsNotASlowClient(t *testing.T) {
+	gate, err := hostssh.NewUploadAdmission(1, 1, 30*time.Second)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := gate.RequirePace(1<<20, 300*time.Millisecond); err != nil {
+		t.Fatal(err)
+	}
+	blobs := newSlowBlobs()
+	s := startStack(t, withUploads(gate), withRawBlobs(blobs.wrap))
+	t.Cleanup(blobs.release)
+	blobs.park.Store(true)
+
+	done := runKeyed(s, "", strings.NewReader("# slow store\n"))
+	waitFor(t, func() bool { return blobs.parked.Load() == 1 })
+	time.Sleep(time.Second)
+	blobs.release()
+	if r := await(t, done, 10*time.Second); r.exit != hostssh.ExitOK || !strings.Contains(r.stdout, "http") {
+		t.Fatalf("upload with a slow store: exit %d, stderr %q", r.exit, r.stderr)
+	}
+}

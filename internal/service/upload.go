@@ -10,7 +10,6 @@ import (
 	"fmt"
 	"io"
 	"log/slog"
-	"sync"
 	"time"
 
 	"github.com/Zamua/hostthis/internal/domain"
@@ -24,18 +23,9 @@ type PasteRepo interface {
 	// written in one step, answering the owner's charged total after it.
 	// podLink is the owner's pod link id ("" for none) p's upload id was minted
 	// for; when the owner's link is another, nothing is written and the error
-	// is a *domain.PodMovedError naming it (docs/SPEC.md "Create: the
-	// synchronous half").
+	// is a *domain.PodMovedError naming it (docs/SPEC.md "Create").
 	Publish(ctx context.Context, p domain.Paste, userCap int64, now time.Time, podLink string) (int64, error)
 	Get(domain.Slug) (domain.Paste, error)
-	// MarkReady / MarkFailed advance a still-PENDING paste only (MarkFailed
-	// also releases its reservation), so a late finalizer cannot resurrect a
-	// paste already failed; both no-op on a non-pending paste. MarkReady
-	// reports a paste that is gone, absent or under another generation, as
-	// domain.ErrNotFound; MarkFailed no-ops there. docs/SPEC.md "Paste
-	// lifecycle status".
-	MarkReady(domain.Paste) error
-	MarkFailed(domain.Paste) error
 }
 
 // ErrSlugTaken is returned when the internal slug re-mint retry budget is
@@ -55,19 +45,9 @@ type Upload struct {
 	Sniff domain.MIMESniffer
 	// StagingDir holds upload spill files; "" is the OS temp dir.
 	StagingDir string
-	// finalizeWG tracks this instance's in-flight background finalizers.
-	finalizeWG sync.WaitGroup
-	// Logger records background-finalize outcomes: the blob write runs after
-	// Create returned the URL, so a failure there cannot reach the caller.
-	// nil discards.
+	// Logger records the cleanup of an upload that did not publish; nil
+	// discards.
 	Logger *slog.Logger
-	// onFinalizeDone is called after each background finalize completes,
-	// success or failure. Test seam for waiting on the async half; nil in
-	// production.
-	onFinalizeDone func()
-	// markReadyWaits overrides the package's ready-flip retry pauses. Test
-	// seam; nil in production.
-	markReadyWaits []time.Duration
 }
 
 // NewUpload wires defaults.
@@ -117,21 +97,16 @@ var errStaging = errors.New("staging")
 // captured prefix so the source is never re-read. Unsupported types return
 // domain.ErrUnsupportedKind for the caller to surface verbatim.
 //
-// ctx bounds only the synchronous work: the background write of a new paste
-// outlives the request, so a client that leaves after its URL does not undo it.
+// The bytes are written before the row, so a paste exists only with its bytes
+// (docs/SPEC.md "Create"). ctx ends the write early (a client that left); the
+// metadata commit runs to its end regardless, so its outcome is never left
+// unknown.
 func (u *Upload) Create(ctx context.Context, body io.Reader, owner domain.Owner, name string, typeHint string) (Result, error) {
 	if name != "" && !validName(name) {
 		return Result{}, ErrInvalidName
 	}
 	staged, err := streamUpload(body, u.StagingDir)
-	// Freed here EXCEPT where ownership transfers to the finalize goroutine,
-	// which discards it itself once the background write is done.
-	transferred := false
-	defer func() {
-		if !transferred {
-			staged.discard()
-		}
-	}()
+	defer staged.discard()
 	switch {
 	case errors.Is(err, errRawCapExceeded):
 		return Result{}, ErrRawTooLarge
@@ -156,18 +131,6 @@ func (u *Upload) Create(ctx context.Context, body io.Reader, owner domain.Owner,
 	if err := u.Screen.checkStaged(owner, staged, name); err != nil {
 		return Result{}, err
 	}
-	// The store admits the write before the row is committed: once a URL is
-	// handed out, the background write no longer waits behind other uploads,
-	// and a store too busy to take it refuses the upload here instead.
-	writeCtx, releaseWrite, err := u.Blob.AdmitWrite(context.Background(), staged.encodedSize())
-	if err != nil {
-		return Result{}, err
-	}
-	defer func() {
-		if !transferred {
-			releaseWrite()
-		}
-	}()
 	now := u.Now().UTC()
 	// The upload id decides where the bytes are stored (docs/SPEC.md "Pod
 	// storage"). It is minted for no pod link; the commit checks that against
@@ -177,7 +140,7 @@ func (u *Upload) Create(ctx context.Context, body io.Reader, owner domain.Owner,
 	p := domain.Paste{
 		Identity:      owner.Identity(),
 		Generation:    domain.NewPasteGeneration(),
-		Status:        domain.PasteStatusPending,
+		Status:        domain.PasteStatusReady,
 		Kind:          kind,
 		UploadID:      uploadID,
 		Size:          staged.CompressedSize,
@@ -189,15 +152,22 @@ func (u *Upload) Create(ctx context.Context, body io.Reader, owner domain.Owner,
 	}
 	// Retry on slug collision; SlugAlphabet's 32^8 slugs make a collision
 	// inside 5 retries vanishingly unlikely. The quota check lives INSIDE
-	// Publish so concurrent uploads cannot both pass and both insert, and it
-	// runs before any URL is handed out (docs/SPEC.md "Create: the synchronous
-	// half"). A moved pod link spends an attempt too, so a link that keeps
-	// changing cannot loop.
+	// Publish so concurrent uploads cannot both pass and both insert. A moved
+	// pod link spends an attempt too, so a link that keeps changing cannot
+	// loop.
 	const maxRetries = 5
+	written := "" // the upload id whose object is in the store
 	for attempt := 1; attempt <= maxRetries; attempt++ {
+		if written != p.UploadID {
+			if err := writeUpload(ctx, u.Blob, u.Logger, p.UploadID, staged); err != nil {
+				return Result{}, err
+			}
+			written = p.UploadID
+		}
 		p.Slug = domain.NewRandomSlug()
 		ownerBytes, err := u.Repo.Publish(context.Background(), p, int64(domain.UserQuotaBytes), now, podLink)
 		if moved, ok := errors.AsType[*domain.PodMovedError](err); ok {
+			discardUpload(u.Blob, u.Logger, p.UploadID)
 			podLink = moved.Link
 			p.UploadID = domain.NewUploadIDForLink(podLink)
 			p.Manifest = documentManifest(domain.UploadObjectKey(p.UploadID, 0), kind, staged)
@@ -205,96 +175,18 @@ func (u *Upload) Create(ctx context.Context, body io.Reader, owner domain.Owner,
 		}
 		switch class, terr := classifyCommitErr(err); class {
 		case commitOK:
-			// The bytes land after the row, so the caller gets its URL now and
-			// the finalizer flips the status when they are durable. Ownership
-			// of the spill file transfers to the goroutine.
-			transferred = true
-			u.startFinalize(writeCtx, releaseWrite, p, staged)
 			return Result{Paste: p, OwnerBytes: ownerBytes}, nil
 		case commitSlugTaken:
 			u.log(slog.LevelInfo, "upload: slug taken, re-minting", "slug", p.Slug, "attempt", attempt, "max", maxRetries)
 			continue
 		default:
+			abandonUpload(u.Blob, u.Logger, p.UploadID, err)
 			// The translated refusal sentinel, or the raw error verbatim.
 			return Result{}, terr
 		}
 	}
+	if written == p.UploadID {
+		discardUpload(u.Blob, u.Logger, p.UploadID)
+	}
 	return Result{}, ErrSlugTaken
-}
-
-// WaitFinalize blocks until every background finalize this Upload started has
-// completed, so a graceful shutdown does not strand pending pastes for the
-// reconciler to age out. Per-instance: a package-level WaitGroup would couple
-// unrelated servers and parallel tests.
-func (u *Upload) WaitFinalize() { u.finalizeWG.Wait() }
-
-// startFinalize runs the background half of Create (write the blob, then flip
-// the paste's status) so the SSH/HTTP caller never blocks on the blob write.
-func (u *Upload) startFinalize(writeCtx context.Context, releaseWrite func(), paste domain.Paste, staged stagedUpload) {
-	u.finalizeWG.Go(func() {
-		// The goroutine owns the spill file and the store's admission of its
-		// write: the request has already returned.
-		defer staged.discard()
-		defer releaseWrite()
-		u.finalize(writeCtx, paste, staged)
-		if u.onFinalizeDone != nil {
-			u.onFinalizeDone()
-		}
-	})
-}
-
-// finalize writes the staged bytes and transitions the paste: ready on success,
-// failed (reservation released) otherwise. The repo guards the transitions so a
-// finalize racing the reconciler's age-out cannot resurrect a failed paste.
-// Errors are logged, not returned: the caller already has its URL.
-//
-// Streams from the spill file: buffering would make resident memory scale with
-// concurrent uploads times payload size (docs/SPEC.md "Writes are
-// constant-memory").
-func (u *Upload) finalize(writeCtx context.Context, paste domain.Paste, staged stagedUpload) {
-	if err := u.Blob.StagePrecompressed(writeCtx, paste.RootEntry().Key, staged.File, staged.encodedSize()); err != nil {
-		// Flip to failed and release the reservation so the paste stops
-		// charging quota and a read serves the error page.
-		u.log(slog.LevelWarn, "upload: finalize: blob write failed", "slug", paste.Slug, "err", err)
-		if ferr := u.Repo.MarkFailed(paste); ferr != nil {
-			u.log(slog.LevelWarn, "upload: finalize: mark failed", "slug", paste.Slug, "err", ferr)
-		}
-		// No read ever serves this prefix, including whatever the failed write
-		// left in it.
-		discardUpload(u.Blob, u.Logger, paste.UploadID)
-		return
-	}
-	u.markReady(paste)
-}
-
-// markReadyWaits are the pauses before each retry of a failed ready flip.
-var markReadyWaits = []time.Duration{time.Second, 4 * time.Second, 15 * time.Second}
-
-// markReady flips a finalized paste to ready. The bytes are durable by now, and
-// nothing ages a pending paste out, so a failed flip would leave it a loading
-// page for good; it is retried a bounded number of times instead. A retry is
-// safe: MarkReady no-ops on a paste that is no longer pending.
-func (u *Upload) markReady(paste domain.Paste) {
-	waits := markReadyWaits
-	if u.markReadyWaits != nil {
-		waits = u.markReadyWaits
-	}
-	for attempt := 0; ; attempt++ {
-		err := u.Repo.MarkReady(paste)
-		if err == nil {
-			return
-		}
-		if errors.Is(err, domain.ErrNotFound) {
-			// The paste is gone and nothing else names this upload, so the
-			// object just written would leak.
-			discardUpload(u.Blob, u.Logger, paste.UploadID)
-			return
-		}
-		if attempt == len(waits) {
-			u.log(slog.LevelWarn, "upload: finalize: mark ready: gave up", "slug", paste.Slug, "err", err, "attempts", attempt+1)
-			return
-		}
-		u.log(slog.LevelWarn, "upload: finalize: mark ready: retrying", "slug", paste.Slug, "err", err)
-		time.Sleep(waits[attempt])
-	}
 }

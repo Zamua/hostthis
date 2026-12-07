@@ -44,12 +44,10 @@ func TestUpdate_FailedAppendObjects(t *testing.T) {
 			repo := newRepo(t)
 			blobs, root := realBlobsAt(t)
 			up := NewUpload(repo, blobs)
-			t.Cleanup(up.WaitFinalize)
 			res, err := up.Create(context.Background(), bytes.NewReader([]byte("<!doctype html><p>v1</p>")), ownerOf("key:owner"), "", "")
 			if err != nil {
 				t.Fatalf("create: %v", err)
 			}
-			up.WaitFinalize()
 
 			m := NewManage(scriptedAppendRepo{PasteRepo: repo, appendErr: tc.appendErr}, blobs)
 			_, err = m.Update(context.Background(), res.Paste.Slug, ownerOf("key:owner"), bytes.NewReader([]byte("<!doctype html><p>v2</p>")), "")

@@ -172,7 +172,6 @@ func TestPodStorageAgainstCSS(t *testing.T) {
 	if code != 0 {
 		t.Fatalf("paste: %s", stderr)
 	}
-	s.upload.WaitFinalize()
 	if st, body := httpBody(t, strings.TrimSpace(out)+"?raw"); st != 200 || body != "# hello css\n" {
 		t.Fatalf("paste read: %d %q", st, body)
 	}

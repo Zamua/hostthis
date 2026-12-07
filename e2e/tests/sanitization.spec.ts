@@ -109,8 +109,6 @@ test('sanitization', async ({ server, page, pageErrors, shot }) => {
   // parses them, and Chromium reports each block as a console error.
   pageErrors.ignore(/Executing inline event handler violates .*'script-src 'self''.*\/_hostthis\/purify\.min\.js/);
 
-  // Every paste is uploaded up front, so the finalizer works on the later
-  // ones while the browser is busy with the earlier.
   const control = server.upload(controlHTML, { type: 'html' });
   const pastes = sanitizerCases.map((c) => server.upload(c.md, { type: 'md' }));
 
@@ -180,8 +178,6 @@ async function assertRawIsNotMarkup(
   shot: (label: string) => Promise<void>,
   p: Paste,
 ) {
-  // A header read cannot ride the loading page's meta refresh the way a
-  // browser assertion does, so the paste has to be ready first.
   await server.waitReady(p);
   const resp = await fetch(p.url + '?raw=1');
   const ct = resp.headers.get('content-type') ?? '';

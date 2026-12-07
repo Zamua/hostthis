@@ -3,6 +3,8 @@ package service
 import (
 	"context"
 	"errors"
+	"fmt"
+	"io"
 	"log/slog"
 
 	"github.com/Zamua/hostthis/internal/domain"
@@ -43,6 +45,29 @@ func discardRelease(blob BlobUnit, logger *slog.Logger, rel domain.VersionReleas
 			logger.Warn("object: delete", "key", key, "err", err)
 		}
 	}
+}
+
+// ErrBlobWrite marks a document whose bytes could not be stored: nothing was
+// saved.
+var ErrBlobWrite = errors.New("blob write")
+
+// writeUpload stores a staged document as the one object of uploadID. A failed
+// put can still leave a partial object that no metadata names, so it is
+// deleted.
+func writeUpload(ctx context.Context, blob BlobUnit, logger *slog.Logger, uploadID string, staged stagedUpload) error {
+	// Rewound for a second write of the same body, under another upload id.
+	_, err := staged.File.Seek(0, io.SeekStart)
+	if err == nil {
+		err = blob.StagePrecompressed(ctx, domain.UploadObjectKey(uploadID, 0), staged.File, staged.encodedSize())
+	}
+	if err == nil {
+		return nil
+	}
+	discardUpload(blob, logger, uploadID)
+	if class, terr := classifyCommitErr(err); class != commitOther {
+		return terr
+	}
+	return fmt.Errorf("%w: %w", ErrBlobWrite, err)
 }
 
 // abandonUpload discards the objects staged for a metadata write that failed,

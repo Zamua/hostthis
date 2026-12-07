@@ -15,7 +15,7 @@ func TestUpload_Create_RefusesAnInvalidName(t *testing.T) {
 		"two\nlines", "carriage\rreturn", "tab\there", "bell\a", "nul\x00", "bad\xffutf8",
 		strings.Repeat("x", 61),
 	} {
-		u, repo, _ := newStackWithBlobs(t, newFakeBlobs())
+		u, repo := newStackWithBlobs(t, newFakeBlobs())
 		_, err := u.Create(context.Background(), bytes.NewReader([]byte("<p>x</p>")), ownerOf("key:owner"), name, "")
 		if !errors.Is(err, ErrInvalidName) {
 			t.Fatalf("create with name %q: err = %v, want ErrInvalidName", name, err)
@@ -28,11 +28,10 @@ func TestUpload_Create_RefusesAnInvalidName(t *testing.T) {
 
 func TestUpload_Create_AcceptsAValidName(t *testing.T) {
 	for _, name := range []string{"Acme prototype v3", "café ☕ 日本", strings.Repeat("é", 60)} {
-		u, _, done := newStackWithBlobs(t, newFakeBlobs())
+		u, _ := newStackWithBlobs(t, newFakeBlobs())
 		if _, err := u.Create(context.Background(), bytes.NewReader([]byte("<p>x</p>")), ownerOf("key:owner"), name, ""); err != nil {
 			t.Fatalf("create with name %q: %v", name, err)
 		}
-		waitFinalize(t, done)
 	}
 }
 

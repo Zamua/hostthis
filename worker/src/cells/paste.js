@@ -1545,8 +1545,8 @@ export class Paste {
     }
   }
 
-  // Only a still-PENDING row transitions, so a late finalizer cannot resurrect
-  // a paste the reconciler already failed, and a repeat is harmless.
+  // Only a still-PENDING row transitions, so a late status write cannot resurrect
+  // a failed paste, and a repeat is harmless.
   async setStatus(body) {
     if (!requireShape(body, { generation: "string" })) {
       return Response.json({ error: "missing-generation" }, { status: 400 });
@@ -1554,7 +1554,7 @@ export class Paste {
     if (body.status === "failed") {
       return this.fail(body);
     }
-    // A pending row moves only to ready or failed (docs/SPEC.md "Paste lifecycle status").
+    // A pending row moves only to ready or failed (docs/SPEC.md "Paste creation and status").
     if (body.status !== "ready") {
       return Response.json({ error: "invalid-status" }, { status: 400 });
     }

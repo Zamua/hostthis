@@ -26,7 +26,6 @@ func bytesStack(t *testing.T) (*Upload, *Manage, *worker.PasteRepo, *storage.Com
 	blobs, root := realBlobsAt(t)
 	unit := blobs
 	up := NewUpload(repo, unit)
-	t.Cleanup(up.WaitFinalize)
 	return up, NewManage(repo, unit), repo, blobs, root
 }
 
@@ -36,7 +35,6 @@ func createReady(t *testing.T, up *Upload, body string) domain.Paste {
 	if err != nil {
 		t.Fatalf("create: %v", err)
 	}
-	up.WaitFinalize()
 	return res.Paste
 }
 

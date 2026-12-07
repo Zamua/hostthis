@@ -6,21 +6,19 @@ import (
 	"time"
 )
 
-// PasteStatus is the lifecycle state of a paste's content blob. It lets the
-// slow blob write run in the background after the metadata commits: Create
-// returns the URL while the paste is still pending. See docs/SPEC.md "Paste
-// lifecycle status (async blob write)".
+// PasteStatus is a paste row's lifecycle state. A new paste is ready: its bytes
+// are stored before its row (docs/SPEC.md "Paste creation and status"). The
+// other states are on rows written by earlier releases.
 type PasteStatus string
 
 const (
-	// PasteStatusPending: metadata committed (slug reserved, quota charged),
-	// blob not yet landed. A read serves a loading page.
+	// PasteStatusPending: the bytes were never confirmed. A read serves a
+	// loading page.
 	PasteStatusPending PasteStatus = "pending"
-	// PasteStatusReady: terminal success; the paste serves its content.
+	// PasteStatusReady: the paste serves its content.
 	PasteStatusReady PasteStatus = "ready"
-	// PasteStatusFailed: the blob write failed, or the handling pod died
-	// mid-write and the reconciler aged the paste out. A read serves an error
-	// page; the reservation is released.
+	// PasteStatusFailed: the write failed. A read serves an error page and the
+	// paste charges nothing.
 	PasteStatusFailed PasteStatus = "failed"
 )
 

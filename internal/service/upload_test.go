@@ -132,9 +132,6 @@ func TestUpload_Create_LogsSlugRemint(t *testing.T) {
 	if res.Paste.Slug == "" {
 		t.Fatal("create returned no slug")
 	}
-	// Reading the log buffer races the background finalizer's logf; drain it.
-	u.WaitFinalize()
-
 	if lines := strings.Split(strings.TrimSpace(buf.String()), "\n"); len(lines) != 2 {
 		t.Fatalf("remint log lines: got %d, want one per collision (2)\nlog:\n%s", len(lines), buf.String())
 	}
