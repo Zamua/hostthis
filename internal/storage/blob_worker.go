@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"log/slog"
 	"net/http"
 	"net/url"
 	"strconv"
@@ -38,6 +39,11 @@ type WorkerBlobStore struct {
 	// zero WriteFloor disables the bound.
 	WriteFloor   time.Duration
 	WriteMinRate int64
+	// RetryWaits are the pauses before each resend of a Put the Worker
+	// answered 500, 503 or 504. Empty disables the resend.
+	RetryWaits []time.Duration
+	// Logger records each of those resends; nil records none.
+	Logger *slog.Logger
 }
 
 const (
@@ -50,6 +56,9 @@ const (
 	// make, in bytes per second.
 	DefaultBlobWriteMinRate = 256 << 10
 )
+
+// defaultBlobRetryWaits outlast a blip of the bucket behind the Worker.
+var defaultBlobRetryWaits = []time.Duration{time.Second, 4 * time.Second}
 
 var (
 	// errBlobStalled is the cause of a Put ended by StallTimeout.
@@ -72,6 +81,7 @@ func NewWorkerBlobStore(base string, client *http.Client) (*WorkerBlobStore, err
 	return &WorkerBlobStore{
 		base: strings.TrimRight(base, "/"), client: client, StallTimeout: DefaultBlobStallTimeout,
 		WriteFloor: DefaultBlobWriteFloor, WriteMinRate: DefaultBlobWriteMinRate,
+		RetryWaits: defaultBlobRetryWaits,
 	}, nil
 }
 
@@ -92,9 +102,10 @@ func (s *WorkerBlobStore) objectURL(key string) string {
 }
 
 // Put streams r to key with size as its Content-Length. A negative size sends
-// the body chunked. A seekable body (a spill file) is resent once when the
-// exchange fails before any response: the edge in front of the Worker resets
-// an occasional stream, and a PUT of the same bytes to the same key is
+// the body chunked. A body readable at any offset (a spill file) is resent once
+// when the exchange fails before any response, since the edge in front of the
+// Worker resets an occasional stream, and after each of RetryWaits when the
+// Worker answers 500, 503 or 504. A PUT of the same bytes to the same key is
 // idempotent.
 func (s *WorkerBlobStore) Put(key string, r io.Reader, size int64) error {
 	return s.PutContext(context.Background(), key, r, size)
@@ -117,34 +128,47 @@ func (s *WorkerBlobStore) PutContext(ctx context.Context, key string, r io.Reade
 		return fmt.Errorf("blob worker: put %s: %w", key, err)
 	}
 	req.ContentLength = size
-	switch rs, ok := r.(io.ReadSeeker); {
+	switch rs, ok := r.(seekReaderAt); {
 	case size == 0:
 		req.Body = http.NoBody
-	case ok:
-		// The transport closes a request body; the caller owns the file.
-		req.Body = io.NopCloser(rs)
+	case ok && size > 0:
 		start, err := rs.Seek(0, io.SeekCurrent)
 		if err != nil {
 			return fmt.Errorf("blob worker: put %s: %w", key, err)
 		}
+		// Each attempt reads at its own offset: the transport may still be
+		// reading an attempt the Worker answered early. It also closes a
+		// request body, and the caller owns the file.
 		req.GetBody = func() (io.ReadCloser, error) {
-			if _, err := rs.Seek(start, io.SeekStart); err != nil {
-				return nil, err
-			}
-			return io.NopCloser(rs), nil
+			return io.NopCloser(io.NewSectionReader(rs, start, size)), nil
 		}
+		req.Body, _ = req.GetBody()
 	}
 	req.Header.Set("Content-Type", "application/octet-stream")
 	watch := watchBodyProgress(req, s.StallTimeout, func() {
 		cancel(fmt.Errorf("%w for %s", errBlobStalled, s.StallTimeout))
 	})
 	defer watch.stop()
-	resp, err := s.client.Do(req)
-	if err != nil && req.GetBody != nil && req.Context().Err() == nil {
-		retry := req.Clone(req.Context())
-		if retry.Body, err = req.GetBody(); err == nil {
-			resp, err = s.client.Do(retry)
+	resp, err := s.sendPut(req)
+	replayable := size == 0 || req.GetBody != nil
+	attempts := 1
+	for ; err == nil && replayable && attempts <= len(s.RetryWaits) && transientPut(resp.StatusCode); attempts++ {
+		cause := statusError(resp, "put "+key)
+		if s.Logger != nil {
+			s.Logger.Warn("blob worker: put retrying", "key", key, "attempt", attempts, "status", resp.StatusCode, "err", cause)
 		}
+		select {
+		case <-ctx.Done():
+			return cause
+		case <-time.After(s.RetryWaits[attempts-1]):
+		}
+		retry := req.Clone(ctx)
+		if req.GetBody != nil {
+			if retry.Body, err = req.GetBody(); err != nil {
+				return fmt.Errorf("blob worker: put %s: %w", key, err)
+			}
+		}
+		resp, err = s.sendPut(retry)
 	}
 	if err != nil {
 		if cause := context.Cause(ctx); errors.Is(cause, errBlobStalled) || errors.Is(cause, errBlobDeadline) {
@@ -152,7 +176,35 @@ func (s *WorkerBlobStore) PutContext(ctx context.Context, key string, r io.Reade
 		}
 		return fmt.Errorf("blob worker: put %s: %w", key, err)
 	}
+	if attempts > 1 && resp.StatusCode == http.StatusNoContent && s.Logger != nil {
+		s.Logger.Info("blob worker: put succeeded on retry", "key", key, "attempts", attempts)
+	}
 	return expectNoContent(resp, "put "+key)
+}
+
+// seekReaderAt is a body that can be sent again: a spill file.
+type seekReaderAt interface {
+	io.ReadSeeker
+	io.ReaderAt
+}
+
+// transientPut is a refusal worth resending: an error thrown in the Worker (a
+// bucket blip) or an unavailable edge. A 502 is a pod's refusal.
+func transientPut(status int) bool {
+	return status == http.StatusInternalServerError || status == http.StatusServiceUnavailable || status == http.StatusGatewayTimeout
+}
+
+// sendPut sends req, and once more when the exchange fails before any response.
+func (s *WorkerBlobStore) sendPut(req *http.Request) (*http.Response, error) {
+	resp, err := s.client.Do(req)
+	if err == nil || req.GetBody == nil || req.Context().Err() != nil {
+		return resp, err
+	}
+	retry := req.Clone(req.Context())
+	if retry.Body, err = req.GetBody(); err != nil {
+		return nil, err
+	}
+	return s.client.Do(retry)
 }
 
 // writeDeadline is how long a Put of size bytes may take in all, or zero for
@@ -221,6 +273,9 @@ func (w *bodyWatch) progress(n int, ended bool) {
 func (w *bodyWatch) restart() {
 	w.mu.Lock()
 	w.last, w.sent, w.done = time.Now(), 0, false
+	if w.timer != nil {
+		w.timer.Reset(w.limit)
+	}
 	w.mu.Unlock()
 }
 
