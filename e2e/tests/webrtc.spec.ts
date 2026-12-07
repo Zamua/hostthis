@@ -130,6 +130,8 @@ test.describe('capture', () => {
   // (playwright.config.ts), stand in for a camera and microphone; WebKit's
   // headless build has none to grant.
   test.skip(({ browserName }) => browserName !== 'chromium', 'fake capture devices are a Chromium flag');
+  // macOS asks the logged-in user for microphone access even with fake devices.
+  test.skip(process.platform === 'darwin', 'capture raises a system permission prompt on macOS');
 
   const newContext = (browser: Browser) => browser.newContext({ permissions: ['camera', 'microphone'] });
 
