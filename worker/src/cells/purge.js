@@ -94,12 +94,20 @@ function purgeCell(env) {
   return env.PURGE.get(env.PURGE.idFromName(PURGE_CELL));
 }
 
+// A takedown the edge will not hear of, which nothing else would show.
+function unpurged(slugs) {
+  console.error(`error: no purge credential: ${slugs.join(", ")} stay cached until the TTL`);
+}
+
 // Queues slugs for purging. Answers { configured, queued, sent }: sent is
 // whether every slug's first purge has already gone out. A deployment with no
 // purge credential queues nothing. Throws when the cell refuses or cannot be
 // reached, so the caller keeps the slugs.
 export async function enqueuePurge(env, slugs, { urgent = false } = {}) {
   if (!purgeConfig(env) || !env.PURGE) {
+    if (urgent) {
+      unpurged(slugs);
+    }
     return { configured: false, queued: 0, sent: false };
   }
   const res = await purgeCell(env).fetch(new Request("https://cell/purge/enqueue", {
@@ -139,6 +147,10 @@ export async function purgeRoute(request, env, url) {
   }
   if (url.pathname === "/purge/enqueue" && request.method === "POST") {
     if (!purgeConfig(env) || !env.PURGE) {
+      const body = await request.json().catch(() => null);
+      if (body?.urgent && Array.isArray(body.slugs)) {
+        unpurged(body.slugs);
+      }
       return Response.json({ configured: false, queued: 0, sent: false });
     }
     return purgeCell(env).fetch(new Request("https://cell/purge/enqueue", { method: "POST", body: await request.text() }));
