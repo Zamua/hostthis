@@ -282,3 +282,38 @@ test("a forwarded request reaches the public router only behind the token", asyn
   assert.equal(res.status, 200);
   assert.ok(calls.includes("PASTES.get"));
 });
+
+test("with listed internal hosts the internal router answers on those alone", async () => {
+  const vars = {
+    HOSTTHIS_APEX_DOMAIN: `staging.${APEX}`,
+    HOSTTHIS_SLUG_HOST_SUFFIX: `-staging.${APEX}`,
+    HOSTTHIS_WORKER_TOKEN: TOKEN,
+    HOSTTHIS_INTERNAL_HOSTS: ` internal-staging.${APEX}, Worker.Example.NET. `,
+  };
+  const path = "/paste/get?slug=abc12345";
+  for (const host of [`internal-staging.${APEX}`, "worker.example.net"]) {
+    const calls = [];
+    assert.equal((await call(env(vars, calls), `https://${host}${path}`, { headers: AUTH })).status, 200, host);
+    assert.ok(calls.includes("PASTES.get"), host);
+    assert.equal((await call(env(vars, []), `https://${host}${path}`)).status, 401, host);
+  }
+  for (const host of [`zz-staging.${APEX}`, APEX, "other.example.net"]) {
+    for (const headers of [{}, AUTH, { ...AUTH, [FORWARDED]: `abc12345-staging.${APEX}` }]) {
+      const calls = [];
+      const res = await call(env(vars, calls), `https://${host}${path}`, { headers });
+      assert.equal(res.status, 404, host);
+      assert.deepEqual(calls, [], host);
+    }
+    assert.equal((await call(env(vars, []), `https://${host}/healthz`)).status, 404, host);
+  }
+});
+
+test("a listed internal host under the apex is internal, and its neighbours stay public", async () => {
+  const vars = { HOSTTHIS_APEX_DOMAIN: APEX, HOSTTHIS_WORKER_TOKEN: TOKEN, HOSTTHIS_INTERNAL_HOSTS: `internal.${APEX}` };
+  const path = "/paste/get?slug=abc12345";
+  assert.equal((await call(env(vars, []), `https://internal.${APEX}${path}`, { headers: AUTH })).status, 200);
+  assert.equal((await call(env(vars, []), `https://internal.${APEX}${path}`)).status, 401);
+  const calls = [];
+  await assertPublicNotFound(await call(env(vars, calls), `https://www.${APEX}${path}`, { headers: AUTH }), "www");
+  assert.ok(!calls.includes("PASTES.get"));
+});
