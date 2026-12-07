@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"io"
 	"log/slog"
+	"time"
 
 	"github.com/Zamua/hostthis/internal/domain"
 )
@@ -50,6 +51,22 @@ func discardRelease(blob BlobUnit, logger *slog.Logger, rel domain.VersionReleas
 // ErrBlobWrite marks a document whose bytes could not be stored: nothing was
 // saved.
 var ErrBlobWrite = errors.New("blob write")
+
+// overQuota reports that size more bytes cannot fit the owner's quota, so a
+// write bound to be refused is not made. The commit stays the authority: a
+// total that cannot be read refuses nothing.
+func overQuota(repo interface {
+	SumActiveBytesByOwner(string, time.Time) (int, error)
+}, logger *slog.Logger, owner domain.Owner, size int, now time.Time) bool {
+	used, err := repo.SumActiveBytesByOwner(owner.String(), now)
+	if err != nil {
+		if logger != nil {
+			logger.Warn("upload: quota pre-check unreadable", "err", err)
+		}
+		return false
+	}
+	return int64(size) > domain.Allowance{Cap: int64(domain.UserQuotaBytes), Used: int64(used)}.Remaining()
+}
 
 // writeUpload stores a staged document as the one object of uploadID. A failed
 // put can still leave a partial object that no metadata names, so it is

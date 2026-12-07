@@ -195,6 +195,9 @@ func (m *Manage) Update(ctx context.Context, slug domain.Slug, owner domain.Owne
 		return UpdateResult{}, err
 	}
 	now := m.Now().UTC()
+	if overQuota(m.Repo, m.Logger, owner, staged.CompressedSize, now) {
+		return UpdateResult{}, ErrOverQuota
+	}
 	key := domain.UploadObjectKey(uploadID, 0)
 	if err := writeUpload(ctx, m.Blob, m.Logger, uploadID, staged); err != nil {
 		return UpdateResult{}, err

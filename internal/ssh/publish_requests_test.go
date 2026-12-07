@@ -34,10 +34,10 @@ func (l *workerLog) take() []string {
 	return out
 }
 
-// A plain upload from a known key makes three Worker requests: the Sybil
-// gate's admission, the blob write and one publish. Pinned so a new round trip
+// A plain upload from a known key makes four Worker requests: the Sybil gate's
+// admission, the quota read, the blob write and one publish. Pinned so a new round trip
 // on the path a client waits on cannot land unnoticed.
-func TestPlainUploadMakesThreeWorkerRequests(t *testing.T) {
+func TestPlainUploadMakesFourWorkerRequests(t *testing.T) {
 	log := &workerLog{}
 	s := startStack(t, withKeyGate(20), withDenylist(), withPods(),
 		withTransport(func(rt http.RoundTripper) http.RoundTripper { log.next = rt; return log }))
@@ -64,7 +64,8 @@ func TestPlainUploadMakesThreeWorkerRequests(t *testing.T) {
 	}
 
 	got := log.take()
-	if len(got) != 3 || got[0] != "POST /subnet/admit" || !strings.HasPrefix(got[1], "PUT /blob/uploads/") || got[2] != "POST /publish/paste" {
-		t.Fatalf("requests = %q, want the admission, the blob write, then the publish", got)
+	if len(got) != 4 || got[0] != "POST /subnet/admit" || got[1] != "GET /identity/bytes" ||
+		!strings.HasPrefix(got[2], "PUT /blob/uploads/") || got[3] != "POST /publish/paste" {
+		t.Fatalf("requests = %q, want the admission, the quota read, the blob write, then the publish", got)
 	}
 }

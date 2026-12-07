@@ -26,6 +26,8 @@ type PasteRepo interface {
 	// is a *domain.PodMovedError naming it (docs/SPEC.md "Create").
 	Publish(ctx context.Context, p domain.Paste, userCap int64, now time.Time, podLink string) (int64, error)
 	Get(domain.Slug) (domain.Paste, error)
+	// SumActiveBytesByOwner is the owner's charged total, as Publish checks it.
+	SumActiveBytesByOwner(owner string, now time.Time) (int, error)
 }
 
 // ErrSlugTaken is returned when the internal slug re-mint retry budget is
@@ -132,6 +134,9 @@ func (u *Upload) Create(ctx context.Context, body io.Reader, owner domain.Owner,
 		return Result{}, err
 	}
 	now := u.Now().UTC()
+	if overQuota(u.Repo, u.Logger, owner, staged.CompressedSize, now) {
+		return Result{}, ErrOverQuota
+	}
 	// The upload id decides where the bytes are stored (docs/SPEC.md "Pod
 	// storage"). It is minted for no pod link; the commit checks that against
 	// the owner's link and names the right one when it differs.

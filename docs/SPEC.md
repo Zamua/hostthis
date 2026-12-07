@@ -620,25 +620,28 @@ Before returning the URL, `Create`:
 
 1. streams and compresses the body into a spill file on local disk,
 2. detects the content kind,
-3. mints the upload id and writes the spill file to `uploads/<upload-id>/0`,
+3. reads the owner's charged total and refuses a body that cannot fit the quota,
+   before anything is written (an update does the same). A total that cannot be
+   read refuses nothing: the commit in step 5 is the authority,
+4. mints the upload id and writes the spill file to `uploads/<upload-id>/0`,
    through the store's admission queue and its resends (see "Worker upload
    admission"),
-4. **checks quota and writes the authoritative paste row with
+5. **checks quota and writes the authoritative paste row with
    `status=ready`**, whose manifest names that object.
 
 A failed write (a new paste's or an update's) publishes nothing and charges nothing: what it staged is
 deleted, and the uploader sees `could not store your upload, nothing was saved
 (ref <id>); try again shortly`, or the busy or pod message when that is the
 cause (exit 1). Quota is enforced inside the serialized metadata commit, so an
-over-quota upload is refused there and its object deleted. A commit whose
-outcome is unknown (a lost answer) keeps the object, since the create may still
-complete.
+upload that passed step 3 and lost a race is refused there and its object
+deleted. A commit whose outcome is unknown (a lost answer) keeps the object,
+since the create may still complete.
 
-Step 4 is one request from `hostthisd` to the Worker, its publish route (see
+Step 5 is one request from `hostthisd` to the Worker, its publish route (see
 "The publish route"), which runs the reservation, the row write and the
 confirmation against the cells itself. With the Sybil gate's admission of the
-session (see "Sybil rate limit") and the write in step 3, a plain upload makes
-three Worker requests. The upload id is minted for no pod link, and the commit
+session (see "Sybil rate limit"), the read in step 3 and the write in step 4, a
+plain upload makes four Worker requests. The upload id is minted for no pod link, and the commit
 checks that against the owner's link: when the owner has linked a pod (see
 "Pod storage") the commit refuses, writing nothing and naming the link, and the
 create deletes the first object, writes the bytes again under an id for that
@@ -3441,8 +3444,8 @@ status, a conflict whose body names `slug-taken`, `create-aborted`, or
 success answer stating `reason: "absent"`. Any other status or body, empty ones included, is an error
 the service treats as ambiguous.
 
-A process killed mid-upload leaks its prefix. That rare leak is accepted: there
-is no sweep.
+A process killed mid-upload leaks its prefix, and so does an ambiguous outcome
+whose write never lands. Those rare leaks are accepted: there is no sweep.
 
 ### The Worker payload store
 

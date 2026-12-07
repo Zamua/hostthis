@@ -190,11 +190,45 @@ func TestUpload_Create_UnknownCommitKeepsTheObject(t *testing.T) {
 	}
 }
 
+// totalRepo reports a scripted charged total.
+type totalRepo struct {
+	PasteRepo
+	used int
+	err  error
+}
+
+func (r totalRepo) SumActiveBytesByOwner(string, time.Time) (int, error) { return r.used, r.err }
+
+// An owner with no room left is refused before anything is written; a total
+// that cannot be read leaves the decision to the commit.
+func TestUpload_Create_PreChecksQuotaBeforeWriting(t *testing.T) {
+	for name, tc := range map[string]struct {
+		used int
+		err  error
+		puts int
+		want error
+	}{
+		"full":       {used: domain.UserQuotaBytes, want: ErrOverQuota},
+		"unreadable": {err: errors.New("cell unavailable"), puts: 1},
+	} {
+		t.Run(name, func(t *testing.T) {
+			blobs := newFakeBlobs()
+			u := NewUpload(totalRepo{PasteRepo: newRepo(t), used: tc.used, err: tc.err}, storage.NewCompressedBlobStore(blobs))
+			_, err := u.Create(context.Background(), strings.NewReader("<p>x</p>"), ownerOf("key:owner"), "", "")
+			if !errors.Is(err, tc.want) || blobs.putCalls != tc.puts {
+				t.Fatalf("create = %v with %d writes, want %v with %d", err, blobs.putCalls, tc.want, tc.puts)
+			}
+		})
+	}
+}
+
 // movedRepo refuses the first publish as minted for the wrong pod link.
 type movedRepo struct {
 	PasteRepo
 	published []domain.Paste
 }
+
+func (r *movedRepo) SumActiveBytesByOwner(string, time.Time) (int, error) { return 0, nil }
 
 func (r *movedRepo) Publish(_ context.Context, p domain.Paste, _ int64, _ time.Time, _ string) (int64, error) {
 	r.published = append(r.published, p)

@@ -28,6 +28,10 @@ type slugLookalikeErrRepo struct {
 
 var errSlugLookalike = fmt.Errorf("room slug validation failed")
 
+func (r *slugLookalikeErrRepo) SumActiveBytesByOwner(string, time.Time) (int, error) {
+	return 0, nil
+}
+
 func (r *slugLookalikeErrRepo) Publish(context.Context, domain.Paste, int64, time.Time, string) (int64, error) {
 	if r.failed {
 		return 0, nil
