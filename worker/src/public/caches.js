@@ -4,11 +4,17 @@
 // a port.
 import { entryValidator } from "../read.js";
 import { statedLength } from "./length.js";
-import { CONTENT_CACHE_CONTROL, IMMUTABLE_CACHE_CONTROL } from "./reads.js";
+import { CONTENT_CACHE_CONTROL, IMMUTABLE_CACHE_CONTROL, isMissingPath } from "./reads.js";
 
 // On a stored response whose browser posture is immutable, since its own
 // Cache-Control is the edge's.
 const IMMUTABLE_MARK = "X-Hostthis-Immutable";
+// On a stored 404 for a missing path: the Cache-Control the client gets, empty
+// for none.
+const MISS_MARK = "X-Hostthis-Miss";
+// The longest a missing path stays cached, so a write that adds the file is
+// served within it even if its purge is missed.
+const MISS_TTL_S = 60;
 const CONDITIONALS = ["If-None-Match", "If-Modified-Since"];
 // Passed to the cache lookup too, so a hit answers a range itself. A range
 // request that misses goes to the read path and, not being a 200, fills
@@ -178,7 +184,15 @@ const NULL_BODY_STATUSES = new Set([204, 205, 304]);
 // not the edge's. A 304 or a HEAD gets no body, whatever the cache handed back.
 function forBrowser(stored, method) {
   const headers = new Headers(stored.headers);
-  headers.set("Cache-Control", headers.has(IMMUTABLE_MARK) ? IMMUTABLE_CACHE_CONTROL : CONTENT_CACHE_CONTROL);
+  const missed = headers.get(MISS_MARK);
+  if (missed === null) {
+    headers.set("Cache-Control", headers.has(IMMUTABLE_MARK) ? IMMUTABLE_CACHE_CONTROL : CONTENT_CACHE_CONTROL);
+  } else if (missed) {
+    headers.set("Cache-Control", missed);
+  } else {
+    headers.delete("Cache-Control");
+  }
+  headers.delete(MISS_MARK);
   headers.delete(IMMUTABLE_MARK);
   headers.delete("Cache-Tag");
   let body = stored.body;
@@ -192,7 +206,8 @@ function forBrowser(stored, method) {
 // Whole read responses for ttl seconds. A hit answers GET, HEAD and
 // conditional requests (the cache answers the conditionals itself). Only an
 // unconditional GET fills it, and only with a 200 carrying a content
-// posture and at most maxBytes: never an error, a 404, or a pending or failed
+// posture, or a missing path's 404 (for MISS_TTL_S at most), of at most
+// maxBytes: never an error, an unknown slug's 404, or a pending or failed
 // page. A fill that would end more than EDGE_FILL_WINDOW_MS after its read
 // began (by now, in ms) is abandoned. build names the code and shells serving
 // the reads. fixedLengthStream is the runtime's FixedLengthStream class, where
@@ -215,7 +230,14 @@ export function withEdgeCache(read, { cache, ttl, build, maxBytes = EDGE_CACHE_M
       const value = request.headers.get(name);
       if (value !== null) asked[name] = value;
     }
-    const hit = await cache.match(new Request(key, { headers: asked })).catch(() => undefined);
+    const lookup = (headers) => cache.match(new Request(key, { headers })).catch(() => undefined);
+    let hit = await lookup(asked);
+    // A miss stays a 404: a cache that answered a conditional or a range from
+    // one is asked again without them.
+    if (hit?.headers.has(MISS_MARK) && hit.status !== 404) {
+      hit.body?.cancel().catch(() => {});
+      hit = await lookup({});
+    }
     if (hit) {
       return forBrowser(hit, method);
     }
@@ -225,7 +247,8 @@ export function withEdgeCache(read, { cache, ttl, build, maxBytes = EDGE_CACHE_M
     const fills = method === "GET" && Object.keys(conditional).length === 0;
     const posture = res.headers.get("Cache-Control");
     const content = posture === CONTENT_CACHE_CONTROL || posture === IMMUTABLE_CACHE_CONTROL;
-    if (!fills || res.status !== 200 || !content || !res.body) {
+    const missed = isMissingPath(res);
+    if (!fills || !res.body || !(missed || (res.status === 200 && content))) {
       return res;
     }
     // A stated size over the cap starts no fill; an unstated one is cut off
@@ -236,13 +259,15 @@ export function withEdgeCache(read, { cache, ttl, build, maxBytes = EDGE_CACHE_M
     }
     const tee = lockstepTee(res.body);
     const headers = new Headers(res.headers);
-    headers.set("Cache-Control", `public, max-age=${ttl}`);
+    headers.set("Cache-Control", `public, max-age=${missed ? Math.min(ttl, MISS_TTL_S) : ttl}`);
     headers.set("Cache-Tag", target.slug);
-    if (posture === IMMUTABLE_CACHE_CONTROL) {
+    if (missed) {
+      headers.set(MISS_MARK, posture ?? "");
+    } else if (posture === IMMUTABLE_CACHE_CONTROL) {
       headers.set(IMMUTABLE_MARK, "1");
     }
     const sized = length !== null && fixedLengthStream ? { length, Stream: fixedLengthStream } : null;
-    keep(ctx, cache, key, tee, { status: 200, headers }, { maxBytes, deadline, now }, sized);
+    keep(ctx, cache, key, tee, { status: res.status, headers }, { maxBytes, deadline, now }, sized);
     return new Response(tee.copies[0], { status: res.status, headers: res.headers });
   };
 }

@@ -6,6 +6,7 @@ import (
 	"io"
 	"path"
 	"strings"
+	"unicode/utf8"
 )
 
 // gzipMagic is the two-byte gzip member header (RFC 1952).
@@ -36,7 +37,7 @@ func isJunkPath(rel string) bool {
 
 // cleanArchivePath validates and normalizes one tar entry name to a safe,
 // site-root-relative, slash-separated path. Returns ErrUnsafeArchive for
-// anything absolute, escaping the root via "..", or using a backslash
+// anything absolute, escaping the root via "..", not UTF-8, or using a backslash
 // (Windows-style separators can hide a traversal on some extractors).
 //
 // Returns ("", nil) for entries that clean to the root itself ("." or "./"),
@@ -49,6 +50,11 @@ func cleanArchivePath(name string) (string, error) {
 	}
 	if strings.ContainsRune(name, 0x00) {
 		return "", fmt.Errorf("%w: NUL byte in path", ErrUnsafeArchive)
+	}
+
+	// JSON would rewrite the manifest key, and two such names could collide.
+	if !utf8.ValidString(name) {
+		return "", fmt.Errorf("%w: %q is not valid UTF-8", ErrUnsafeArchive, name)
 	}
 
 	// Absolute paths escape the root by definition.
