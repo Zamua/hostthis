@@ -132,7 +132,8 @@ While a slug is quarantined:
 
 - every public read answers 404, `?raw=1` and `?files=1` included, and the
   slug's host is queued for an urgent purge from the edge cache (see "Purge
-  queue"): at once when the budget allows, and again 15 seconds later;
+  queue"): at once when the budget allows, and again 15 seconds later. The
+  edge cache may keep that 404 until a release purges the host;
 - the Paste cell's `get` answers 451 `{"error":"quarantined"}`, so every SSH
   verb on it fails with `hostthis: this paste is quarantined by the
   operator` (exit 4) and its owner can neither change nor delete it. 451 is

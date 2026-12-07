@@ -25,6 +25,14 @@ const miss = (res) => {
 };
 export const isMissingPath = (res) => misses.has(res);
 
+// Marks a quarantined slug's 404, which only a release changes.
+const takedowns = new WeakSet();
+const takedown = (res) => {
+  takedowns.add(res);
+  return res;
+};
+export const isTakenDown = (res) => takedowns.has(res);
+
 // A shell, and everything else hostthis writes itself, never captures.
 const PERMISSIONS_POLICY = "camera=(), microphone=(), geolocation=(), usb=(), payment=()";
 // Stored bytes may capture on their own origin, for WebRTC (SPEC "WebRTC").
@@ -140,7 +148,7 @@ export function readPath(openBlob) {
       return failure();
     }
     if (answer.found === false) {
-      return gone(target);
+      return answer.quarantined ? takedown(gone(target)) : gone(target);
     }
     if (answer.status === "failed") {
       return statusPage(410, FAILED_PAGE, {});

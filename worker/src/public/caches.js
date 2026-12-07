@@ -4,12 +4,12 @@
 // a port.
 import { entryValidator } from "../read.js";
 import { statedLength } from "./length.js";
-import { CONTENT_CACHE_CONTROL, IMMUTABLE_CACHE_CONTROL, isMissingPath } from "./reads.js";
+import { CONTENT_CACHE_CONTROL, IMMUTABLE_CACHE_CONTROL, isMissingPath, isTakenDown } from "./reads.js";
 
 // On a stored response whose browser posture is immutable, since its own
 // Cache-Control is the edge's.
 const IMMUTABLE_MARK = "X-Hostthis-Immutable";
-// On a stored 404 for a missing path: the Cache-Control the client gets, empty
+// On a stored 404: the Cache-Control the client gets, empty
 // for none.
 const MISS_MARK = "X-Hostthis-Miss";
 // The longest a missing path stays cached, so a write that adds the file is
@@ -206,9 +206,9 @@ function forBrowser(stored, method) {
 // Whole read responses for ttl seconds. A hit answers GET, HEAD and
 // conditional requests (the cache answers the conditionals itself). Only an
 // unconditional GET fills it, and only with a 200 carrying a content
-// posture, or a missing path's 404 (for MISS_TTL_S at most), of at most
-// maxBytes: never an error, an unknown slug's 404, or the failed
-// page. A fill that would end more than EDGE_FILL_WINDOW_MS after its read
+// posture, a missing path's 404 (for MISS_TTL_S at most) or a quarantined
+// slug's, of at most maxBytes: never an error, an unknown slug's 404, or the
+// failed page. A fill that would end more than EDGE_FILL_WINDOW_MS after its read
 // began (by now, in ms) is abandoned. build names the code and shells serving
 // the reads. fixedLengthStream is the runtime's FixedLengthStream class, where
 // there is one: a stored response that states a length keeps it.
@@ -247,7 +247,8 @@ export function withEdgeCache(read, { cache, ttl, build, maxBytes = EDGE_CACHE_M
     const fills = method === "GET" && Object.keys(conditional).length === 0;
     const posture = res.headers.get("Cache-Control");
     const content = posture === CONTENT_CACHE_CONTROL || posture === IMMUTABLE_CACHE_CONTROL;
-    const missed = isMissingPath(res);
+    const brief = isMissingPath(res);
+    const missed = brief || isTakenDown(res);
     if (!fills || !res.body || !(missed || (res.status === 200 && content))) {
       return res;
     }
@@ -259,7 +260,7 @@ export function withEdgeCache(read, { cache, ttl, build, maxBytes = EDGE_CACHE_M
     }
     const tee = lockstepTee(res.body);
     const headers = new Headers(res.headers);
-    headers.set("Cache-Control", `public, max-age=${missed ? Math.min(ttl, MISS_TTL_S) : ttl}`);
+    headers.set("Cache-Control", `public, max-age=${brief ? Math.min(ttl, MISS_TTL_S) : ttl}`);
     headers.set("Cache-Tag", target.slug);
     if (missed) {
       headers.set(MISS_MARK, posture ?? "");

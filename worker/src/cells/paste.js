@@ -710,10 +710,13 @@ export class Paste {
       return Response.json({ error: "invalid-path" }, { status: 400 });
     }
     const [row, quarantine] = await Promise.all(["row", "quarantine"].map((k) => this.state.storage.get(k)));
-    const served = quarantine ? undefined : row;
-    return Response.json(resolveRead(served, {
+    // Told apart from an unknown slug: the edge may keep this one's 404.
+    if (quarantine) {
+      return Response.json({ found: false, quarantined: true });
+    }
+    return Response.json(resolveRead(row, {
       path,
-      manifest: served && await this.servedManifest(served),
+      manifest: row && await this.servedManifest(row),
       raw: url.searchParams.get("raw") === "1",
       files: url.searchParams.get("files") === "1",
     }));
