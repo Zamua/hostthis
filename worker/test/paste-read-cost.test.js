@@ -124,7 +124,7 @@ test("a quarantined paste answers not found even with its manifest decoded and k
   assert.equal(await resolveKey(cell, "/a.txt"), "blobs/one");
   storage.data.set("quarantine", { reason: "abuse", at: 9 });
   const res = await cell.fetch(new Request("https://cell/paste/resolve?slug=abc12345&path=/a.txt"));
-  assert.deepEqual(await res.json(), { found: false });
+  assert.deepEqual(await res.json(), { found: false, quarantined: true });
 });
 
 test("every paste op declares whether it may write", async () => {

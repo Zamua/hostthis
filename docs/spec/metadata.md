@@ -1075,9 +1075,12 @@ off unless configured, and used only where the runtime has a Cache API
   immutable keeps its own, see "Immutable paths"); a 304, or the
   answer to a HEAD, carries no body. A conditional request, a range request
   or a HEAD that misses goes to the read path and fills nothing. Only a `200` with the
-  content posture is stored, and the 404 for a missing path of a slug that
-  exists (bare, or the site's `404.html`): never a 5xx, the 404 of an unknown,
-  deleted or quarantined slug, or the failed page. A missing path's
+  content posture is stored, the 404 for a missing path of a slug that exists
+  (bare, or the site's `404.html`), and a quarantined slug's 404: never a 5xx,
+  the 404 of an unknown or deleted slug, or the failed page. A quarantined
+  slug's 404 is stored for the TTL, and the host purge a release queues drops
+  it; an unknown slug's is not stored, so a new paste is served at once. A
+  missing path's
   404 is stored for 60 s at most (less when the TTL is), reaches the client
   with the headers a miss gets, and stays a 404 whatever conditional or range
   the request carries. So repeated requests for a missing file make one cell

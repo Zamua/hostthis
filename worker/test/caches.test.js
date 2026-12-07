@@ -667,3 +667,45 @@ test("a cache that applies a conditional or a range to a stored 404 is asked aga
   assert.equal(res.headers.get("X-Hostthis-Miss"), null);
   assert.deepEqual(asked, [["range"], []]);
 });
+
+test("a quarantined slug's 404 is stored for the TTL, and the purge of a release serves the paste again", async () => {
+  const cache = new FakeCache();
+  const w = htmlWorld(TTL);
+  w.storageOf(SLUG).data.set("quarantine", { reason: "r", actor: "a", at: 1 });
+  await withCaches(cache, async () => {
+    const first = await w.fetch(at("/"));
+    assert.equal(first.status, 404);
+    const sent = headersOf(first);
+    const body = await first.text();
+    await settle(w);
+
+    const [[, entry]] = cache.entries;
+    const kept = new Headers(entry.headers);
+    assert.equal(kept.get("Cache-Control"), `public, max-age=${TTL.HOSTTHIS_EDGE_CACHE_TTL_S}`);
+    assert.equal(kept.get("Cache-Tag"), SLUG);
+
+    const calls = w.cellRequests.length;
+    const hit = await w.fetch(at("/"));
+    assert.equal(hit.status, 404);
+    assert.deepEqual(headersOf(hit), sent);
+    assert.equal(await hit.text(), body);
+    assert.equal(w.cellRequests.length, calls);
+
+    w.storageOf(SLUG).data.delete("quarantine");
+    cache.entries.clear(); // the host purge a release queues
+    assert.equal((await w.fetch(at("/"))).status, 200);
+  });
+});
+
+test("an unknown slug's 404 is not stored, so a paste made at it is served at once", async () => {
+  const cache = new FakeCache();
+  const w = world(TTL);
+  await withCaches(cache, async () => {
+    assert.equal((await w.fetch(at("/"))).status, 404);
+    await settle(w);
+    assert.equal(cache.entries.size, 0);
+    w.row(SLUG, hiRow());
+    w.blob("uploads/a/0", "<h1>hi</h1>");
+    assert.equal((await w.fetch(at("/"))).status, 200);
+  });
+});
