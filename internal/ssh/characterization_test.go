@@ -23,6 +23,8 @@ import (
 	xssh "golang.org/x/crypto/ssh"
 
 	"github.com/Zamua/hostthis/internal/domain"
+	"github.com/Zamua/hostthis/internal/service"
+	hostssh "github.com/Zamua/hostthis/internal/ssh"
 )
 
 // ---------------------------------------------------------------------------
@@ -94,7 +96,7 @@ func TestUpload_Characterization(t *testing.T) {
 			t.Fatalf("expected exit 1 for empty body, got %d (stdout=%q stderr=%q)",
 				exit, stdout, stderr)
 		}
-		if !strings.Contains(stderr, "empty upload") {
+		if !strings.Contains(stderr, hostssh.UserLine(service.ErrEmptyUpload)) {
 			t.Fatalf("expected 'empty upload' on stderr, got %q", stderr)
 		}
 	})
@@ -237,7 +239,7 @@ func TestShow_Characterization(t *testing.T) {
 		if exit != 4 {
 			t.Fatalf("expected exit 4 for not-found, got %d (%q)", exit, stderr)
 		}
-		if !strings.Contains(stderr, "not found") {
+		if !strings.Contains(stderr, hostssh.UserLine(service.ErrNotFound)) {
 			t.Fatalf("expected 'not found' message, got %q", stderr)
 		}
 	})
@@ -291,7 +293,7 @@ func TestRename_Characterization(t *testing.T) {
 		if exit == 0 {
 			t.Fatalf("expected nonzero exit for newline in name, got 0 (%q)", stderr)
 		}
-		if !strings.Contains(stderr, "1–60") && !strings.Contains(stderr, "printable") {
+		if !strings.Contains(stderr, hostssh.UserLine(service.ErrInvalidName)) {
 			t.Fatalf("expected invalid-name message, got %q", stderr)
 		}
 	})
@@ -850,9 +852,9 @@ func TestExitCodes_Characterization(t *testing.T) {
 		{name: "ExitCode1_BinaryUpload", cmd: "", stdin: []byte("\x00\x01\xff"), want: 1, stderr: "hostthis: unsupported content: the input is binary (accepted: " + kindList + ", or a .tar.gz site)\n", exact: true},
 		{name: "ExitCode1_TypePDFOnText", cmd: "--type pdf", stdin: []byte("hi"), want: 1, stderr: "--type pdf, but the input is not a PDF"},
 		{name: "ExitCode3_KeylessSession", anon: true, cmd: "whoami", want: 3, stderr: "ssh key required"},
-		{name: "ExitCode4_GetGhostSlug", cmd: "get " + ghost, want: 4, stderr: "not found"},
+		{name: "ExitCode4_GetGhostSlug", cmd: "get " + ghost, want: 4, stderr: hostssh.UserLine(service.ErrNotFound)},
 		{name: "ExitCode4_GetKeylessRoot", cmd: "get " + keyless.Slug.String(), want: 4, stderr: "hostthis: not found\n", exact: true},
-		{name: "ExitCode4_UpdateGhostSlug", cmd: ghost, stdin: []byte("<!doctype html><p>x</p>"), want: 4, stderr: "not found"},
+		{name: "ExitCode4_UpdateGhostSlug", cmd: ghost, stdin: []byte("<!doctype html><p>x</p>"), want: 4, stderr: hostssh.UserLine(service.ErrNotFound)},
 	}
 
 	for _, tc := range cases {

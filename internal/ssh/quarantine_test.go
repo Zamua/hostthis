@@ -2,6 +2,8 @@ package ssh_test
 
 import (
 	"bytes"
+	"github.com/Zamua/hostthis/internal/service"
+	hostssh "github.com/Zamua/hostthis/internal/ssh"
 	"net/http"
 	"strings"
 	"testing"
@@ -32,11 +34,11 @@ func TestQuarantine_HidesUntilReleaseAndOnlyTheOwnerIsTold(t *testing.T) {
 		t.Fatalf("quarantined read: %d, want 404", status)
 	}
 	_, stderr, code := g.run("delete "+slug, nil)
-	if code != 4 || !strings.Contains(stderr, "quarantined by the operator") {
+	if code != 4 || !strings.Contains(stderr, hostssh.UserLine(service.ErrQuarantined)) {
 		t.Fatalf("owner delete: exit %d %q, want 4 and the quarantine message", code, stderr)
 	}
 	other, _ := newKeyClient(t, g.sshAddr)
-	if _, stderr, code := g.runOn(other, "delete "+slug, nil); code != 4 || strings.Contains(stderr, "quarantined") {
+	if _, stderr, code := g.runOn(other, "delete "+slug, nil); code != 4 || strings.Contains(stderr, hostssh.UserLine(service.ErrQuarantined)) {
 		t.Fatalf("stranger delete: exit %d %q, want a plain not found", code, stderr)
 	}
 	if listing, _, _ := g.run("list", nil); !strings.Contains(listing, slug) {

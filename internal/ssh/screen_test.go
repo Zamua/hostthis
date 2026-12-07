@@ -12,6 +12,7 @@ import (
 
 	"github.com/Zamua/hostthis/internal/domain"
 	"github.com/Zamua/hostthis/internal/service"
+	hostssh "github.com/Zamua/hostthis/internal/ssh"
 )
 
 // fakeScreener records what it was sent and answers deny when deny says so.
@@ -138,7 +139,7 @@ func TestScreen_FailsClosedAndExemptKeysSkipIt(t *testing.T) {
 	gate := &service.ScreenGate{Screener: f, Exempt: map[string]bool{}}
 	g := startStack(t, withScreen(gate))
 	_, stderr, code := g.run("", []byte("<h1>hi</h1>"))
-	if code != 1 || !strings.Contains(stderr, "content screening is unavailable") {
+	if code != 1 || !strings.Contains(stderr, hostssh.UserLine(service.ErrScreenUnavailable)) {
 		t.Fatalf("screener down: exit %d %q", code, stderr)
 	}
 	gate.Exempt[g.keyedOwner] = true
