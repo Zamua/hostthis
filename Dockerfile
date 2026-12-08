@@ -4,7 +4,7 @@
 # Runs on the build machine's own platform and cross-compiles, so the Go
 # toolchain never runs under emulation when the target is another arch.
 # Pinned by digest; keep the tag equal to go.mod's toolchain line.
-FROM --platform=$BUILDPLATFORM golang:1.27.4-alpine@sha256:70bd7ddea8b6cbe5d6943cde279d6b67feb10cc924fb9100d1d8757c1575b280 AS build
+FROM --platform=$BUILDPLATFORM golang:1.27.5-alpine@sha256:0b07b382df676c9676f48b3a675e0bf1b7fdd9b99d359351f2358fe9244d6eeb AS build
 ARG TARGETOS
 ARG TARGETARCH
 ARG VERSION=dev
