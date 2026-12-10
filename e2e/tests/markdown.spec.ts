@@ -106,6 +106,59 @@ test('markdown long token does not widen a phone page', async ({ server, page, p
   pageErrors.expectNone();
 });
 
+// A table keeps its words whole: columns take the width their longest word
+// needs, and a table wider than the phone scrolls in its own box instead of
+// crushing the columns or widening the page. Prose still wraps a long token.
+const phoneTables = `# Tables
+
+Prose with ${'a1b2c3d4'.repeat(20)} inside it.
+
+| Area | Today | With the new setup |
+| --- | --- | --- |
+| Deploys | A person runs the release steps by hand after checking the staging results | One command runs every step and stops at the first failure |
+| Rollback | Redeploy the previous version | Put the previous version back at one hundred percent |
+
+| Name | Reference |
+| --- | --- |
+| Long | ${'0123456789abcdef'.repeat(8)} |
+`;
+
+test('markdown tables keep words whole and scroll on a phone', async ({ server, page, pageErrors, shot }) => {
+  await page.setViewportSize({ width: 402, height: 874 });
+  const paste = server.upload(phoneTables, { type: 'md', name: 'markdown phone tables' });
+  await page.goto(paste.url);
+  await expect(page.locator('#content h1.anchored')).toBeVisible();
+  await shot('phone tables');
+  const got = await page.evaluate(() => {
+    const tables = Array.from(document.querySelectorAll('#content table'));
+    const box = (t: Element) => ({ client: t.clientWidth, scroll: t.scrollWidth });
+    const firstColumn = (t: Element) => (t.querySelector('th') as HTMLElement).getBoundingClientRect().width;
+    const words = Array.from(tables[0].querySelectorAll('th, td')).map((c) => {
+      // The widest word in the cell, measured as the browser laid it out.
+      const range = document.createRange();
+      range.selectNodeContents(c);
+      return { broken: range.getClientRects().length > 1 && c.scrollWidth > c.clientWidth };
+    });
+    const prose = document.querySelector('#content p') as HTMLElement;
+    return {
+      page: document.documentElement.scrollWidth,
+      viewport: window.innerWidth,
+      wide: { first: firstColumn(tables[0]), ...box(tables[0]) },
+      long: box(tables[1]),
+      cellOverflow: words.filter((w) => w.broken).length,
+      prose: { client: prose.clientWidth, scroll: prose.scrollWidth },
+    };
+  });
+  // "Rollback" is eight characters: a column crushed to one stays under this.
+  expect(got.wide.first).toBeGreaterThan(60);
+  // The unbroken token is wider than the phone, so its table scrolls.
+  expect(got.long.scroll).toBeGreaterThan(got.long.client);
+  expect(got.cellOverflow).toBe(0);
+  expect(got.page).toBeLessThanOrEqual(got.viewport);
+  expect(got.prose.scroll).toBeLessThanOrEqual(got.prose.client);
+  pageErrors.expectNone();
+});
+
 // Highlighting rewrites a block's markup after the sanitizer ran, so markup in
 // the code must stay text, and an odd class must not stop the later fences.
 test('markdown highlighting keeps code as text', async ({ server, page, pageErrors }) => {

@@ -17,7 +17,7 @@
   },
   "shells": {
     "mdshell": {
-      "version": "mdshell-v12",
+      "version": "mdshell-v13",
       "csp": "shell",
       "assets": {
         "marked.min.js": "text/javascript; charset=utf-8",
