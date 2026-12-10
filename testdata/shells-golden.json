@@ -293,8 +293,8 @@
       "Cache-Control": "public, max-age=31536000, immutable",
       "Content-Type": "text/css; charset=utf-8"
     },
-    "size": 6028,
-    "sha256": "66c909c169b6b4ec30754661b7180a318b6ce35add67d94b5d5b57c59e16f677"
+    "size": 6244,
+    "sha256": "71e50b18af41f735d44def735575ea85120fb74eaafa0157734b73881560c2f5"
   },
   "asset/md.js": {
     "status": 200,
@@ -875,7 +875,7 @@
       "Cache-Control": "public, no-cache",
       "Content-Security-Policy": "default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: http: https:; media-src 'self' data: http: https:; font-src 'self' data: https:; connect-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'",
       "Content-Type": "text/html; charset=utf-8",
-      "Etag": "\"mdshell-v12\"",
+      "Etag": "\"mdshell-v13\"",
       "Last-Modified": "Sun, 07 Jun 2026 14:00:00 GMT",
       "Permissions-Policy": "camera=(), microphone=(), geolocation=(), usb=(), payment=()",
       "Referrer-Policy": "no-referrer",
@@ -884,7 +884,7 @@
       "X-Content-Type-Options": "nosniff"
     },
     "size": 821,
-    "sha256": "682d22b359cdd6a06e72ff205536dc9fae5c9c488cbbb6ecd87feaed412e056a"
+    "sha256": "8d44365ce421f9cebd3948951bb1e91a93379108033125dba28f74062a1ee9f9"
   },
   "shell/mermaid": {
     "status": 200,

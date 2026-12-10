@@ -18,7 +18,9 @@ body {
   -webkit-text-size-adjust: 100%;
 }
 /* A long unbroken token (a URL, a hash) wraps instead of widening the page;
-   pre and table scroll inside their own box. */
+   pre and table scroll inside their own box. A table cell is the exception:
+   "anywhere" would let a column shrink to one character, so cells break only
+   between words and a table too wide for the page scrolls. */
 article { overflow-wrap: anywhere; }
 article > *:first-child { margin-top: 0; }
 h1, h2, h3, h4, h5, h6 {
@@ -89,6 +91,8 @@ th, td {
   border: 1px solid var(--rule);
   padding: 0.4rem 0.85rem;
   text-align: left;
+  overflow-wrap: normal;
+  word-break: normal;
 }
 th { font-weight: 600; background: var(--zebra); }
 tr:nth-child(2n) { background: var(--zebra); }
