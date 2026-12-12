@@ -360,6 +360,7 @@ tools need no binding to the cells.
 | --- | --- | --- |
 | `POST /operator/slugs` | `{ids}`, up to 45 | `{cells: [{id, slug, status, kind, nameOk}]}`; `nameOk`: the row's slug names this cell |
 | `POST /operator/pastes` | `{ids}`, up to 16 | `{reports, owners}`: each paste's row summarized (owner as a hash, quarantine, sizes, file names and types), and each owner hash's quota use |
+| `GET /operator/version-manifest?slug=&ver=` | one slug and positive version number | one retained version's file metadata, pin state and tombstones (below) |
 | `POST /operator/rooms` | `{ids}`, up to 45 | per room: app, room id and its hash, sizes, key shapes and value classes, whether it has a schedule; no values |
 | `POST /operator/room-samples` | `{ids}`, up to 10 | per room: its schedule items and its values, text and images capped, other bytes by their head |
 | `POST /operator/room-push` | `{ids}`, up to 45 | per room: schedule items and a device count |
@@ -376,3 +377,33 @@ room ids replaced. The only writes are to a room index: no route changes or
 removes a room, a paste or any other cell. Each call that writes an index or
 reads room values, schedules or an owner logs one line with the route, how
 many things it named and the caller's subnet, never which.
+
+**Per-version manifest export.** `GET /operator/version-manifest` requires an
+explicit valid slug and positive safe-integer `ver`; invalid inputs answer 400,
+other methods 405, and an absent version 404. It reads one version, including
+a tombstoned version or a quarantined paste, without reading payload objects,
+scanning storage or changing any state. The operator credential is required.
+
+The answer includes `slug`, `ver`, `generation`, `uploadId`, `kind`, `size`,
+`charge`, `createdAt`, `base` (the recorded base, or null when not recorded),
+`deleted` (the version tombstone), `artifactDeleted`, `pinnedVersion`,
+`servedVersion`, and `quarantined`. Missing recorded metadata is null; a
+recorded zero pin means unpinned. No base is inferred from adjacent versions.
+`artifactDeleted` reports whether the artifact tombstone is present. Once
+artifact deletion has removed the history, the version answers 404.
+
+`manifestStatus` is `ok`, `missing` or `invalid`. `files` is a complete list
+when ok, otherwise null, never an empty-list substitute for unreadable data.
+Each file has `path`, `digest` (null when absent), `key`, `decodedSize`,
+`compressedSize` (null when absent), and `pack` (null for a standalone object,
+otherwise `{key, offset, length}`). Sizes and pack ranges are bytes. Entries
+use the same decoding rules as public reads. The export has no file-count
+truncation. Its size is bounded by one stored manifest, not the whole history.
+It exposes neither owner credentials nor file contents. Responses use
+`Cache-Control: no-store`. Each export logs its route, count and caller subnet,
+without the slug, file paths, object keys or digests.
+
+Each response is a snapshot of one cell read. Separate exports are not a
+transaction across versions: a cleanup must revalidate retained references
+before deleting objects and must not treat missing or invalid data as proof
+that objects are unreferenced.

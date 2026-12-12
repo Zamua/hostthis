@@ -73,6 +73,19 @@ async function roomIndex(env, _body, url) {
   return Response.json({ rooms: await allPages(app, `/paste/roomindex?slug=${slug}&since=${since(url)}&limit=${PAGE}`, "rooms") });
 }
 
+async function versionManifest(env, _body, url) {
+  const slug = url.searchParams.get("slug") ?? "";
+  const ver = url.searchParams.get("ver") ?? "";
+  if (!SLUG.test(slug) || !/^[1-9][0-9]*$/.test(ver) || !Number.isSafeInteger(Number(ver))) {
+    return bad("slug and positive integer ver required");
+  }
+  const cell = env.PASTES.get(env.PASTES.idFromName(slug));
+  const res = await cell.fetch(`https://cell/paste/operatormanifest?slug=${slug}&ver=${ver}`);
+  const headers = new Headers(res.headers);
+  headers.set("Cache-Control", "no-store");
+  return new Response(res.body, { status: res.status, headers });
+}
+
 // Adds or drops entries of an app's room index; never touches a room.
 const roomIndexWrite = (op) => (env, { slug, rooms }) =>
   SLUG.test(slug ?? "") ? cellCall(env.PASTES, slug, `/paste/${op}`, "slug", { rooms }) : bad("slug");
@@ -85,6 +98,7 @@ async function trace(env, { slug }) {
 // one request inside the runtime's subrequest limit; samples carry content, so
 // theirs is smaller.
 export const OPERATOR_ROUTES = {
+  "/operator/version-manifest": { method: "GET", run: versionManifest, logged: true },
   "/operator/slugs": { method: "POST", run: batch(45, slugReport, (cells) => ({ cells })) },
   "/operator/pastes": { method: "POST", run: batch(16, pasteReport, pastesAnswer) },
   "/operator/rooms": { method: "POST", run: batch(45, roomReport) },
