@@ -64,3 +64,46 @@ test("a paste and a room are read by the ids their names give", { skip }, async 
   const [bad] = await operator("rooms", { ids: ["0".repeat(64)] });
   assert.ok(bad.error, "an id of no room namespace");
 });
+
+test("per-version export reads retained manifests and tombstones under workerd", { skip }, async () => {
+  const slug = "export01";
+  const mutate = async (op, body) => {
+    const res = await mf.dispatchFetch(`http://worker.internal/paste/${op}?slug=${slug}`, {
+      method: "POST", headers: { Authorization: `Bearer ${TOKEN}` }, body: JSON.stringify(body),
+    });
+    assert.ok(res.ok, `${op}: ${await res.clone().text()}`);
+    return res;
+  };
+  const manifest = { Files: {
+    "index.html": { Key: "uploads/first/0", Digest: "a".repeat(64), DecodedSize: 15, CompressedSize: 22, Length: 22 },
+    "a.txt": { Key: "uploads/first/0", Digest: "b".repeat(64), DecodedSize: 3, CompressedSize: 10, Offset: 22, Length: 10 },
+  } };
+  const created = await mf.dispatchFetch("http://worker.internal/publish/paste", {
+    method: "POST", headers: { Authorization: `Bearer ${TOKEN}` },
+    body: JSON.stringify({ generation: "export-generation", fingerprint: "export-fingerprint",
+      intentId: "export-intent", userCap: 1000, now: 1, row: {
+    slug, identity: "export-owner", status: "ready", kind: "site", size: 32,
+    uploadId: "first", manifest, createdAt: 1, updatedAt: 1, pinnedVersion: 0,
+  } }),
+  });
+  assert.equal(created.status, 200, await created.text());
+  const first = await operator(`version-manifest?slug=${slug}&ver=1`);
+  assert.equal(first.manifestStatus, "ok");
+  assert.equal(first.files.length, 2);
+  assert.deepEqual(first.files[1].pack, { key: "uploads/first/0", offset: 22, length: 10 });
+  assert.equal(first.base, null);
+  await mutate("append", { generation: "export-generation", opId: "append-two", kind: "site", size: 5, now: 2, uploadId: "second",
+    manifest: { Files: { "index.html": { Key: "uploads/second/0", DecodedSize: 1, CompressedSize: 5 } } },
+  });
+  await mutate("pin", { generation: "export-generation", opId: "pin-one", ver: 1 });
+  const second = await operator(`version-manifest?slug=${slug}&ver=2`);
+  assert.equal(second.pinnedVersion, 1);
+  assert.equal(second.servedVersion, 1);
+  assert.equal(second.files[0].key, "uploads/second/0");
+  await mutate("delversion", { generation: "export-generation", opId: "delete-two", ver: 2 });
+  await mutate("quarantine", { reason: "test", actor: "operator", at: 3 });
+  const removed = await operator(`version-manifest?slug=${slug}&ver=2`);
+  assert.equal(removed.deleted, true);
+  assert.equal(removed.quarantined, true);
+  assert.deepEqual(removed.files, second.files);
+});

@@ -1,7 +1,7 @@
 import { notePublish, noteRoomCreated } from "../activity.js";
 import { b64url, generateKeyPair } from "../solid/jose.js";
 import { ECDSA_P256, PUSH_APP_DAILY_CAP, VAPID_KEY, VAPID_TTL_MS, httpsOrigin, rawPoint, signVapid } from "../push.js";
-import { decodeServedManifest, manifestObjects, resolveRead } from "../read.js";
+import { decodeServedManifest, exportManifest, manifestObjects, resolveRead } from "../read.js";
 import { noteChange } from "./feed.js";
 import { cellRoute } from "./image.js";
 import { USER_QUOTA_BYTES } from "../rooms/policy.js";
@@ -21,6 +21,7 @@ export const PASTE_OPS = {
   resolve: read((self, _body, url) => self.resolve(url)),
   exists: read((self) => self.exists()),
   operatorrow: read((self) => self.operatorRow()),
+  operatormanifest: read((self, _body, url) => self.operatorManifest(url)),
   quarantine: mutation((self, body) => self.quarantine(body)),
   release: mutation((self) => self.release()),
   put: mutation((self, body) => self.put(body)),
@@ -678,6 +679,36 @@ export class Paste {
       return new Response("not found\n", { status: 404 });
     }
     return Response.json({ row: await wholeRow(this.state.storage, row), quarantine: quarantine ?? null });
+  }
+
+  async operatorManifest(url) {
+    const ver = Number(url.searchParams.get("ver"));
+    if (!Number.isSafeInteger(ver) || ver < 1) {
+      return Response.json({ error: "ver" }, { status: 400 });
+    }
+    // A single multi-key read keeps the pin, tombstone and version coherent.
+    const snapshot = await this.state.storage.get([
+      "row", "quarantine", "artifactTombstone", LEGACY_VERSIONS, versionKey(ver), manifestKey(ver),
+    ]);
+    const legacy = snapshot.get(LEGACY_VERSIONS);
+    const version = legacy ? legacy.find((v) => v?.ver === ver) : snapshot.get(versionKey(ver));
+    if (!version) {
+      return Response.json({ error: "version-not-found" }, { status: 404 });
+    }
+    const row = snapshot.get("row");
+    const tombstone = snapshot.get("artifactTombstone");
+    const manifest = legacy ? version.manifest : snapshot.get(manifestKey(ver));
+    return Response.json({
+      slug: url.searchParams.get("slug"), ver,
+      generation: row?.generation ?? tombstone?.generation ?? null,
+      uploadId: version.uploadId ?? null, kind: version.kind ?? null,
+      size: version.size ?? null, charge: version.charge ?? null,
+      createdAt: version.createdAt ?? null, base: version.base ?? null,
+      deleted: version.deleted ?? null, artifactDeleted: Boolean(tombstone),
+      pinnedVersion: row?.pinnedVersion ?? null, servedVersion: row?.servedVer ?? null,
+      quarantined: Boolean(snapshot.get("quarantine")),
+      ...exportManifest(manifest),
+    });
   }
 
   // A quarantined slug keeps its row, versions and bytes; only reads stop.

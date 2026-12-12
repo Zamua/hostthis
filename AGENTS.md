@@ -224,6 +224,11 @@ runtime on every `go test ./...`, and against a real celld node when
 `WORKER_TEST_ENDPOINT` names one (the CI `celld` job, see
 [`docs/CELLD.md`](docs/CELLD.md)), along with the blob contract.
 
+Operator storage audits use the read-only, per-version manifest export under
+`/operator/` (see `docs/spec/moderation.md`, "Per-version manifest export").
+Preserve explicit missing/invalid manifest status: unreadable metadata must
+never be reported as an empty set of object references.
+
 ### The public surface: the Worker
 
 hostthisd serves no paste, site, shell or room. Its HTTP listener answers the

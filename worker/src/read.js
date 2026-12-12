@@ -263,6 +263,26 @@ export function decodeServedManifest(value) {
   return decodeManifest(value);
 }
 
+// Audit reads distinguish undecodable data from a genuinely empty manifest.
+export function exportManifest(value) {
+  if (value === null || value === undefined) {
+    return { manifestStatus: "missing", files: null };
+  }
+  try {
+    const files = [...decodeFiles(value, true)].map(([path, entry]) => ({
+      path, key: entry.key, digest: entry.digest ?? null,
+      decodedSize: entry.decodedSize, compressedSize: entry.compressedSize ?? null,
+      pack: entry.length > 0 ? { key: entry.key, offset: entry.offset, length: entry.length } : null,
+    }));
+    return { manifestStatus: "ok", files };
+  } catch (error) {
+    if (error instanceof Undecodable) {
+      return { manifestStatus: "invalid", files: null };
+    }
+    throw error;
+  }
+}
+
 // An entry's validator, the same as Go's ManifestEntry.Validator: its
 // content digest when it has one, else its key, plus its offset when several
 // files share one pack.

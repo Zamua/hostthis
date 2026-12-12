@@ -169,3 +169,93 @@ test("calls that write or read content are logged without naming anything", asyn
   assert.deepEqual(lines.map((l) => [JSON.parse(l).route, JSON.parse(l).count]), [["/operator/room-samples", 1], ["/operator/owner-trace", 1]]);
   assert.doesNotMatch(lines.join(), new RegExp(`${APP}|${ROOM_ID}|SHA256`));
 });
+
+const manifestPath = (ver = 2) => `/operator/version-manifest?slug=${APP}&ver=${ver}`;
+
+async function manifestWorld(legacy = false) {
+  const env = await world();
+  const storage = env.PASTES.cell(APP).storage;
+  const manifest = { Files: {
+    'a.txt': { Key: 'uploads/old/0', Digest: 'a'.repeat(64), DecodedSize: 12, CompressedSize: 20 },
+    'b.txt': { Key: 'uploads/new/0', Digest: 'b'.repeat(64), DecodedSize: 4, CompressedSize: 9, Length: 9 },
+    'c.txt': { Key: 'uploads/new/0', DecodedSize: 5, CompressedSize: 10, Offset: 9, Length: 10 },
+  } };
+  const version = { ver: 2, uploadId: 'new', kind: 'site', size: 39, charge: 19, createdAt: 7, deleted: true, base: 1 };
+  await storage.put({ row: { slug: APP, generation: 'g1', pinnedVersion: 1, servedVer: 1 }, quarantine: { at: 8 } });
+  await storage.put(legacy ? { versions: [{ ...version, manifest }] } : { 'ver:2': version, 'manifest:2': manifest, maxVer: 1000000 });
+  return { env, storage };
+}
+
+test('manifest export reads one complete version without scans, mutations or payload reads', async () => {
+  for (const legacy of [false, true]) {
+    const { env, storage } = await manifestWorld(legacy);
+    const before = structuredClone(storage.data);
+    const commits = storage.commits;
+    storage.list = () => { throw new Error('no scans'); };
+    const reads = [];
+    const get = storage.get.bind(storage);
+    storage.get = (keys) => { reads.push(keys); return get(keys); };
+    const result = await call(env, manifestPath());
+    assert.equal(result.status, 200);
+    assert.deepEqual(result.body, {
+      slug: APP, ver: 2, generation: 'g1', uploadId: 'new', kind: 'site', size: 39, charge: 19,
+      createdAt: 7, base: 1, deleted: true, artifactDeleted: false,
+      pinnedVersion: 1, servedVersion: 1, quarantined: true, manifestStatus: 'ok',
+      files: [
+        { path: 'a.txt', key: 'uploads/old/0', digest: 'a'.repeat(64), decodedSize: 12, compressedSize: 20, pack: null },
+        { path: 'b.txt', key: 'uploads/new/0', digest: 'b'.repeat(64), decodedSize: 4, compressedSize: 9, pack: { key: 'uploads/new/0', offset: 0, length: 9 } },
+        { path: 'c.txt', key: 'uploads/new/0', digest: null, decodedSize: 5, compressedSize: 10, pack: { key: 'uploads/new/0', offset: 9, length: 10 } },
+      ],
+    });
+    assert.equal(reads.length, 1, 'one storage snapshot');
+    assert.deepEqual(storage.data, before);
+    assert.equal(storage.commits, commits);
+  }
+});
+
+test('manifest export distinguishes missing, malformed and empty manifests', async () => {
+  for (const [manifest, status] of [[null, 'missing'], ['broken', 'invalid'], [{ Files: { x: { Key: 12 } } }, 'invalid'], [{ Files: {} }, 'ok']]) {
+    const { env, storage } = await manifestWorld();
+    await storage.put('manifest:2', manifest);
+    await storage.put('ver:2', { ver: 2 });
+    const { body } = await call(env, manifestPath());
+    assert.equal(body.manifestStatus, status);
+    assert.deepEqual(body.files, status === 'ok' ? [] : null);
+    assert.equal(body.base, null, 'do not infer base from ver');
+  }
+});
+
+test('manifest export validates scope and method and handles absent versions', async () => {
+  const { env, storage } = await manifestWorld();
+  for (const query of ['', '?slug=abcd2345', '?ver=2', '?slug=../x&ver=2', ...['0', '-1', '1.5', '1e2', '9007199254740992', 'NaN', ''].map(v => `?slug=${APP}&ver=${v}`)]) {
+    assert.equal((await call(env, `/operator/version-manifest${query}`)).status, 400, query);
+  }
+  assert.equal((await call(env, manifestPath(), { method: 'POST', body: {} })).status, 405);
+  assert.equal((await call(env, manifestPath(3))).status, 404);
+  await storage.delete('row');
+  await storage.put('artifactTombstone', { generation: 'g1', owner: 'must-not-leave' });
+  const { body } = await call(env, manifestPath());
+  assert.equal(body.artifactDeleted, true);
+  assert.equal(body.generation, 'g1');
+  assert.equal(body.pinnedVersion, null);
+  assert.doesNotMatch(JSON.stringify(body), /must-not-leave/);
+});
+
+test('manifest export preserves every file and uses public-read decoding rules', async () => {
+  const { env, storage } = await manifestWorld();
+  const files = Object.fromEntries(Array.from({ length: 5000 }, (_, i) => [`${i}.txt`, { key: `uploads/new/${i}`, decodedSize: i }]));
+  await storage.put('manifest:2', { files });
+  const { body } = await call(env, manifestPath());
+  assert.equal(body.files.length, 5000);
+  assert.equal(body.files.find(f => f.path === '4999.txt').decodedSize, 4999);
+});
+
+test('manifest export is not cacheable and logs no scoped identifiers', async (t) => {
+  const { env } = await manifestWorld();
+  const log = t.mock.method(console, 'log', () => {});
+  const res = await worker.fetch(new Request(`http://worker.internal${manifestPath()}`, { headers: { Authorization: `Bearer ${TOKEN}` } }), env);
+  assert.equal(res.headers.get('Cache-Control'), 'no-store');
+  const lines = log.mock.calls.map(c => String(c.arguments[0]));
+  assert.equal(JSON.parse(lines[0]).route, '/operator/version-manifest');
+  assert.doesNotMatch(lines.join(), new RegExp(`${APP}|uploads/|a.txt|${'a'.repeat(64)}`));
+});
