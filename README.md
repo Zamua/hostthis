@@ -141,7 +141,7 @@ grep -vFxf held local | cut -c67- | tar czf - -C dist -T - .hostthis-keep | ssh 
 ## APPS
 
 A page you host can keep shared state and talk between its visitors: key-value
-rooms, WebSockets, WebRTC signaling and web push. See [docs/APPS.md](docs/APPS.md).
+rooms, four-letter invites, WebSockets, WebRTC signaling and web push. See [docs/APPS.md](docs/APPS.md).
 
 ## PODS
 

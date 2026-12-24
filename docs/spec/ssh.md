@@ -818,7 +818,7 @@ LIMITS
     1 GiB unpacked. HTML, Markdown, diff, Mermaid, PDF, CSV, JSON,
     folded stacks, NDJSON logs, plain text, or a gzip-tar site archive.
 
-    Apps can persist + sync state: https://hostthis.dev/  (rooms, realtime + push API)
+    Apps: rooms, four-letter invites, realtime + push. https://hostthis.dev/apps.html
 ```
 
 `get` and `versions`/`pin`/`unpin` per-verb help comes from `help <verb>` /
