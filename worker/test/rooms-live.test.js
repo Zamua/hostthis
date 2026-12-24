@@ -387,3 +387,71 @@ test("off mode: the frames carry each value's stored text byte for byte, as the 
   }
   client.ws.close(1000);
 });
+
+test("invited players share the relay without a host capability", { skip }, async (t) => {
+  const roomId = await newRoom();
+  const url = `http://${APP}.${APEX}/api/rooms`;
+  const call = (path, body, method = "POST") => mf.dispatchFetch(url + path, {
+    method, body: JSON.stringify(body), headers: { "Content-Type": "application/json" },
+  });
+  const issue = () => call("/invites", { roomId });
+  const [a, b] = await Promise.all([issue(), issue()]);
+  assert.equal(a.status, 200);
+  const invite = await a.json();
+  assert.deepEqual(await b.json(), invite);
+  assert.match(invite.code, /^[A-Z]{4}$/);
+  assert.ok(Math.abs(Date.parse(invite.expiresAt) - Date.now() - 900000) < 5000);
+  const joined = await call("/join", { code: " " + invite.code.toLowerCase() + " " });
+  assert.equal(joined.status, 200);
+  assert.equal(joined.headers.get("cache-control"), "no-store");
+  const player = await joined.json();
+  assert.deepEqual(Object.keys(player).sort(), ["expiresAt", "ticket"]);
+  assert.ok(!JSON.stringify(player).includes(roomId));
+  const dial = (ticket) => mf.dispatchFetch(url + "/player/ws", {
+    headers: { Upgrade: "websocket", "Sec-WebSocket-Protocol": "hostthis-player, " + ticket },
+  });
+  const host = await connect(roomId);
+  t.after(() => host.ws.close());
+  const guest = await accepted(await dial(player.ticket));
+  assert.equal(guest.res.status, 101);
+  assert.equal(guest.res.headers.get("sec-websocket-protocol"), "hostthis-player");
+  for (let i = 0; i < 2; i++) assert.equal((await call("/invites", { roomId }, "DELETE")).status, 204);
+  assert.equal((await call("/join", { code: invite.code })).status, 404);
+  guest.ws.send("move");
+  assert.equal(await host.next(), "move");
+  await putValue(roomId, "score", "42");
+  assert.equal(JSON.parse(await guest.next()).value, 42);
+  guest.ws.close();
+  const back = await accepted(await dial(player.ticket));
+  t.after(() => back.ws.close());
+  assert.deepEqual(JSON.parse(back.snapshot).state, { score: 42 });
+  assert.equal((await dial(player.ticket + "x")).status, 404);
+  assert.equal((await call("/" + player.ticket + "/score", 0, "PUT")).status, 400);
+  assert.equal((await call("/invites", { roomId: player.ticket })).status, 400);
+  assert.notEqual((await (await issue()).json()).code, invite.code);
+});
+
+test("only a UUID holder can opt into room handoff and must rotate codes", { skip }, async () => {
+  const roomId = await newRoom();
+  const url = `http://${APP}.${APEX}/api/rooms`;
+  const send = (path, body, method = "POST") => mf.dispatchFetch(url + path, { method, body: JSON.stringify(body) });
+  const initial = await (await send("/invites", { roomId })).json();
+  assert.equal(initial.access, "player");
+  const full = { roomId, access: "room" };
+  assert.equal((await send("/invites", full)).status, 409);
+  assert.equal((await send("/join", { code: initial.code, access: "room" })).status, 400);
+  assert.equal((await send("/invites", { roomId }, "DELETE")).status, 204);
+  const invite = await (await send("/invites", full)).json();
+  assert.equal(invite.access, "room");
+  assert.notEqual(invite.code, initial.code);
+  assert.equal((await send("/invites", { roomId })).status, 409);
+  assert.equal((await send("/join", { code: initial.code })).status, 404);
+  const successor = await (await send("/join", { code: invite.code })).json();
+  assert.deepEqual(successor, { roomId });
+  const ice = await mf.dispatchFetch(url + "/" + successor.roomId + "/ice");
+  assert.equal(ice.status, 200);
+  assert.ok((await ice.json()).iceServers.length > 0);
+  assert.equal((await send("/invites", successor, "DELETE")).status, 204);
+  assert.equal((await send("/invites", successor)).status, 200);
+  assert.equal((await send("/" + successor.roomId + "/turn", 1, "PUT")).status, 204);
+});

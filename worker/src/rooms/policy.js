@@ -68,6 +68,8 @@ export function roomsRoute(path) {
   if (rest === "") {
     return { kind: "collection" };
   }
+  if (rest === "invites" || rest === "join") return { kind: rest };
+  if (rest === "player/ws") return { kind: "player" };
   const slash = rest.indexOf("/");
   const id = parseRoomID(slash < 0 ? rest : rest.slice(0, slash));
   if (!id) {

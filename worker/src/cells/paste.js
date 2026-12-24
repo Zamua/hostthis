@@ -1,3 +1,4 @@
+import { admission } from "../rooms/invites.js";
 import { notePublish, noteRoomCreated } from "../activity.js";
 import { b64url, generateKeyPair } from "../solid/jose.js";
 import { ECDSA_P256, PUSH_APP_DAILY_CAP, VAPID_KEY, VAPID_TTL_MS, httpsOrigin, rawPoint, signVapid } from "../push.js";
@@ -27,6 +28,7 @@ export const PASTE_OPS = {
   put: mutation((self, body) => self.put(body)),
   abortcreate: mutation((self, body) => self.abortCreate(body)),
   rename: mutation((self, body) => self.rename(body)),
+  admission: mutation((self, body) => admission(self.state.storage, body, self.now())),
   roomcreated: mutation((self, body) => self.roomCreated(body)),
   roomtouched: mutation((self, body) => self.roomTouched(body)),
   roomremoved: mutation((self, body) => self.roomRemoved(body)),
@@ -397,7 +399,7 @@ export class Paste {
     const total = await this.roomTotal();
     await this.state.storage.transaction(async (tx) => {
       await tx.put({ roomTotal: Math.max(0, total - 1), [marker]: true });
-      await tx.delete([allocation, ROOM_INDEX + body.room]);
+      await tx.delete([allocation, ROOM_INDEX + body.room, "inviteRoom:" + body.room]);
     });
     return Response.json({ counted: true });
   }

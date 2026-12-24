@@ -51,7 +51,7 @@ Three nouns, in a strict containment hierarchy:
   returned verbatim.
 
 There is no login, no password, no per-user account anywhere in this
-tier. Possession of the room UUID is the whole access model.
+tier. The UUID grants full access. The host may invite players as described below.
 
 **Collaborative on refresh.** Because a room is one shared namespace keyed
 by `(app, room-uuid)` and every participant addresses that same namespace,
@@ -96,9 +96,8 @@ isolation guarantees that fall out of that key shape:
   real UUID learning "this room exists but is empty" reveals nothing they
   could not already write into existence.
 
-This is the same posture as the rest of hostthis: an unguessable
-identifier is the capability, and the storage layer enforces the namespace
-boundary so a forged or guessed identifier addresses nothing.
+The UUID is the storage capability. Hosts opting into full room invites
+allow a short, guessable code to disclose it while the invite is active.
 
 ### In-room identity is the APP's concern, not hostthis's
 
@@ -133,8 +132,8 @@ mode the same routes live under `<apex>/p/<app-slug>/api/rooms/...`.)
 
 The Worker's public router answers these routes once the Worker has
 `HOSTTHIS_APEX_DOMAIN` set (see "Public and internal hosts"). It takes the app
-from the host (or the path-mode prefix) and the room from the parsed UUID,
-never from a body or query.
+from the host (or the path-mode prefix) and normally the room from the parsed UUID.
+Invite management accepts the host UUID in JSON. Players use a code or ticket.
 
 ```
 POST   /api/rooms                  mint a UUIDv4, create the room, return { "id": "<uuid>" }
@@ -405,6 +404,51 @@ subdomain. A live paste's slug is also a valid app to host rooms under (a
 paste is an app per the "an app" definition above); a slug that names no
 live site or paste names no app, so room creation under it is a 404.
 
+### Optional game invites
+
+See the [game integration examples](../GAME-INVITES.md).
+
+No room is discoverable by code until a UUID holder asks. The app slug
+selects the Paste cell. Its serialized mutations reserve one live code per
+room and one room per code, using point reads. All routes use the existing
+private-room gate, require a live app and room, and answer no-store.
+
+- POST /api/rooms/invites with JSON `{"roomId":"<uuid>"}` returns 200
+  `{"code":"MINT","expiresAt":"<UTC ISO timestamp>","access":"player"}`. Pick a random four-letter word from a curated list,
+  falling back on collision to easy-to-read uppercase letters. Repeat calls return the same code and
+  deadline. It expires after 15 minutes. DELETE on the same path with the
+  same body closes admission immediately (204, idempotent). Reserve the
+  code until 15 minutes after its original deadline even on early close.
+- Only the host issuing an invite selects access. Omission defaults to
+  `"player"`. Explicit `"room"` issues from the larger four-letter alphabet
+  pool and returns `access:"room"`. Any other access value is invalid.
+  A different mode on a live invite returns 409 until explicitly closed.
+  For room access, redemption returns only `{"roomId":"<uuid>"}`, equivalent
+  to sharing a link including full read, write, delete, ICE, relay and invite
+  authority. Closing or expiry cannot revoke a disclosed UUID.
+- POST /api/rooms/join accepts only the code field. For player access, a request with `{"code":"mint"}` ignores surrounding whitespace
+  and ASCII case. Return 200 `{"ticket":"<opaque>","expiresAt":"<UTC ISO timestamp>"}`.
+  Unknown, expired and closed codes give the same 404. Invalid input is
+  400 and JSON bodies over 1024 bytes give 413.
+- GET /api/rooms/player/ws uses the normal relay upgrade checks and two
+  offered subprotocols, `hostthis-player` and the ticket. Select only the
+  first. Missing, invalid, wrong-app or expired tickets give 404. A ticket
+  admits reconnects for two hours from redemption. Closing or expiring
+  an invite leaves tickets intact. Neither expiry kicks existing sockets.
+  Tickets and invites are scoped to the app generation. Room deletion
+  prevents further admission. Player credentials grant no HTTP room access.
+- Per fixed UTC minute and app, limit joins to 60 per client subnet (stop after
+  10 misses) and 120 overall, invite management to 30 and 240, and player handshakes
+  to 60 and 600. Refuse excess attempts with 429 and Retry-After.
+  Use the existing creation subnet rules. Malformed inputs cannot look up
+  a code. Exhausted random allocation retries give 503.
+  Ticket storage rotates over 121 minute buckets of at most 120 entries each.
+
+The ticket never carries the UUID. The relay delivers the same full snapshot,
+durable mirrors and untrusted peer messages as the UUID socket. Use only for
+shared game data. Codes can be guessed. Never store host secrets in the
+room or transmit them to players. The host must validate moves.
+
 ## Real-time room relay (WebSocket)
 
 Rooms expose one generic same-origin WebSocket endpoint:
@@ -431,8 +475,7 @@ with a 426, after the method check. The origin is checked
 before the upgrade: a missing `Origin`, one whose host equals the request's
 host, and one whose host (port included, compared lowercase) matches
 `<apex>` or the glob `*.<apex>` are allowed; any other origin, or one that
-does not parse, is a 403. The room UUID remains the entire participant
-capability.
+does not parse, is a 403. The existing UUID handshake retains full participant access.
 
 ### Cell-owned fan-out
 
