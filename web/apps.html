@@ -88,7 +88,7 @@ a { color: var(--accent); }
 <h2>Persistence</h2>
 <div class="indent">
 <p>Key-value rooms at {{PASTE_URL}}/api/, under your page's own
-URL. No auth: a room id, issued by POST, is the only key. Rooms belong to
+URL. No login. A room id grants full access. Rooms belong to
 the paste or site whose URL they hang off and are deleted with it.</p>
 <p>Who can read and write what:</p>
 <ul>
@@ -141,6 +141,22 @@ the paste or site whose URL they hang off and are deleted with it.</p>
 <p class="ink-soft">In whole-room reads a value that parses as JSON nests as JSON;
 any other value is a string. 256 KiB and 256 keys per room, 64 MiB per app.
 Errors are <code>{"error": "..."}</code> with the HTTP status.</p>
+</div>
+
+<h2>Invites</h2>
+<div class="indent">
+<p>Share a four-letter code. It works only in this app, in either case.</p>
+<dl>
+  <dt>POST /api/rooms/invites</dt><dd>{"roomId":"&lt;id&gt;"} → code, expiresAt, access</dd>
+  <dt>POST /api/rooms/join</dt><dd>{"code":"MINT"} → ticket, expiresAt</dd>
+  <dt>DELETE /api/rooms/invites</dt><dd>{"roomId":"&lt;id&gt;"} close the code</dd>
+</dl>
+<p>Codes last 15 min. Closing or expiry stops new joins. By default, players
+get a relay-only ticket. Reuse it to reconnect for 2 h.</p>
+<pre>new WebSocket("wss://" + location.host + "/api/rooms/player/ws",
+  ["hostthis-player", ticket])</pre>
+<p>For full access, the host adds <code>"access":"room"</code> when issuing. Anyone who
+enters the code gets <code>roomId</code> instead, with read, write and delete access. Codes are guessable.</p>
 </div>
 
 <h2>Websockets</h2>
