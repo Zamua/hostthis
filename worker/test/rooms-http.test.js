@@ -990,3 +990,29 @@ test("a private instance serves the rooms API only to a listed address or the to
   open.app();
   assert.equal((await open.fetch(url("/api/rooms"), { method: "POST", headers: { "CF-Connecting-IP": "198.51.100.9" } })).status, 201);
 });
+
+test("game admission checks app, room, input, origin and private gates", async () => {
+  const w = world();
+  w.app();
+  w.app(OTHER);
+  const roomId = await w.room();
+  const post = (path, data, slug = APP) => w.fetch(url("/api/rooms/" + path, slug),
+    { method: "POST", body: JSON.stringify(data) });
+  assert.equal((await post("invites", { roomId }, OTHER)).status, 404);
+  assert.equal((await post("invites", { roomId, access: "admin" })).status, 400);
+  assert.equal((await post("join", { code: "ßAB" })).status, 400);
+  assert.equal((await post("join", { code: "A".repeat(1024) })).status, 413);
+  const { code } = await (await post("invites", { roomId })).json();
+  assert.equal((await post("join", { code }, OTHER)).status, 404);
+  const { ticket } = await (await post("join", { code })).json();
+  const dial = (slug) => w.fetch(url("/api/rooms/player/ws", slug), {
+    headers: { "Sec-WebSocket-Protocol": "hostthis-player, " + ticket, Origin: "https://outsider.invalid",
+      Upgrade: "websocket", Connection: "Upgrade", "Sec-WebSocket-Key": "AAAAAAAAAAAAAAAAAAAAAA==",
+      "Sec-WebSocket-Version": "13" },
+  });
+  assert.equal((await dial(OTHER)).status, 404);
+  assert.equal((await dial(APP)).status, 403);
+  w.env.HOSTTHIS_ROOMS_TOKEN = "private";
+  assert.equal((await post("join", { code })).status, 403);
+  assert.equal((await dial(APP)).status, 403);
+});

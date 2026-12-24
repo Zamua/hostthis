@@ -239,6 +239,11 @@ not behind the edge, so no Worker route reaches them); everything else is a
 the Worker's, chosen by Host (`docs/spec/metadata.md` "The public surface"), and the
 URLs hostthisd prints name the Worker's host.
 
+Room invites are opt-in. The Paste cell serializes code assignment and
+ticket redemption. Keep the default player path relay-only. Only a UUID
+holder can issue a full room invite. Test both modes and reconnects under
+Miniflare when changing admission.
+
 The read surface is tested where it lives: `worker/test` (`npm --prefix worker
 test`, part of `make test`), with the `*-live` suites under Miniflare. Go tests
 that upload over SSH and read the result back (`internal/ssh`,

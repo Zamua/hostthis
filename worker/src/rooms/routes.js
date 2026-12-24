@@ -27,6 +27,7 @@ import {
   decodeSubscription,
   goTime,
   originRefusal,
+  parseRoomID,
   pushEndpointProblem,
   pushItemWire,
   pushScheduleProblem,
@@ -192,6 +193,10 @@ async function serveRoute(request, env, app, route, client) {
     return refused;
   }
   switch (route.kind) {
+    case "invites":
+    case "join":
+    case "player":
+      return inviteRoute(request, env, app, route.kind, client);
     case "collection":
       return method === "POST" ? createRoom(request, env, app, client) : methodNotAllowed("POST");
     case "malformed":
@@ -363,9 +368,60 @@ async function roomValue(request, env, room, key) {
   return res.status >= 300 ? internalError() : noContent();
 }
 
+async function inviteRoute(request, env, app, kind, client) {
+  const subnet = clientSubnet(clientAddress(request.headers, env.HOSTTHIS_CLIENT_IP_SOURCE, client.forwarded));
+  const call = (body) => ask(app.paste, "/paste/admission", { method: "POST", body: { ...body, subnet } });
+  let result;
+  if (kind === "player") {
+    const protocols = request.headers.get("Sec-WebSocket-Protocol")?.split(",").map((x) => x.trim());
+    if (protocols?.length !== 2 || protocols[0] !== "hostthis-player" ||
+        !/^[0-9a-f]{2}[A-Za-z0-9_-]{43}$/.test(protocols[1])) return notFound();
+    result = await call({ action: "player", ticket: protocols[1] });
+  } else {
+    const close = kind === "invites" && request.method === "DELETE";
+    if (!close && request.method !== "POST") {
+      return kind === "join" ? methodNotAllowed("POST") : methodNotAllowed("POST", "DELETE");
+    }
+    const raw = await readCapped(request, 1025);
+    if (raw.length > 1024) return failure(413, "invite body too large");
+    let input;
+    try {
+      input = JSON.parse(new TextDecoder("utf-8", { fatal: true, ignoreBOM: false }).decode(raw));
+    } catch {
+      return malformedBody();
+    }
+    if (!input || typeof input !== "object" || Array.isArray(input)) return malformedBody();
+    if (kind === "join") {
+      const code = typeof input.code === "string" ? input.code.trim() : "";
+      if (Object.keys(input).length !== 1 || !/^[a-zA-Z]{4}$/.test(code)) return failure(400, "invalid invite code");
+      result = await call({ action: "join", code: code.toUpperCase() });
+    } else {
+      const roomId = typeof input.roomId === "string" && parseRoomID(input.roomId);
+      if (!roomId) return failure(400, "malformed room id");
+      const access = input.access === undefined ? "player" : input.access;
+      if (access !== "player" && access !== "room") return failure(400, "invalid invite access");
+      result = await call({ action: close ? "close" : "create", roomId, access });
+      if (result.status === 200) {
+        if (close) return noContent();
+        if ((await ask(app.room(roomId), "/room/meta")).status !== 200) return notFound();
+        return goJSON(200, JSON.stringify(result.body));
+      }
+    }
+  }
+  if (result.status === 429) return failure(429, "invite rate limit reached", { "Retry-After": "60" });
+  if (result.status === 409) return failure(409, "close the active invite before changing access");
+  if (result.status === 503) return failure(503, "invite codes busy");
+  if (result.status === 404) return failure(404, "invalid or expired invite");
+  if (result.status !== 200 || !result.body?.roomId) return internalError();
+  const { roomId, access, ticket, expiresAt } = result.body;
+  if (kind === "player") return joinRoom(request, env, app, roomId, client, true);
+  if ((await ask(app.room(roomId), "/room/meta")).status !== 200) return notFound();
+  return goJSON(200, JSON.stringify(access === "room" ? { roomId } : { ticket, expiresAt }));
+}
+
 // The checks hostthisd makes before its 101, then the cell's own answer to a
 // join built from the slug and the UUID alone.
-async function joinRoom(request, env, app, id, client) {
+async function joinRoom(request, env, app, id, client, player = false) {
   if (!(await app.exists())) {
     return notFound();
   }
@@ -389,7 +445,8 @@ async function joinRoom(request, env, app, id, client) {
   join.searchParams.set("room", `${app.slug}|${id}`);
   const res = await room.fetch(new Request(join, { headers: { Upgrade: "websocket" } }));
   if (res.status === 101 && res.webSocket) {
-    return new Response(null, { status: 101, webSocket: res.webSocket, headers: NO_STORE });
+    return new Response(null, { status: 101, webSocket: res.webSocket,
+      headers: player ? { ...NO_STORE, "Sec-WebSocket-Protocol": "hostthis-player" } : NO_STORE });
   }
   if (res.status === 429) {
     return failure(429, "room connection limit reached");
